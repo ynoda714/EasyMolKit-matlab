@@ -1,13 +1,8 @@
-# RP03: Graph Neural Network — GCN on BBBP Classification
+# RP03: Graph Neural Network - GCN on BBBP Classification
 
-[日本語版 README](./README.jp.md)
+[Japanese README](./README.jp.md)
 
-> **Goal**: Reproduce Blood-Brain Barrier (BBB) permeability classification using a
-> Graph Convolutional Network (GCN) following Yang et al. (2019) Chemprop, and compare
-> against the ECFP4+LR baseline from RP02 (sklearn LR AUC CV = 0.912).
-> This RP tests whether graph learning improves over fixed-length fingerprints on BBBP.
-> It also compares a MATLAB Deep Learning Toolbox (DLT) GCN implementation against
-> the Python/PyG reference.
+> **Goal**: Reproduce BBB permeability classification from Yang et al. (2019) with a GCN on the BBBP dataset, compare it against the RP02 ECFP4+LR baseline, and check whether a MATLAB Deep Learning Toolbox implementation remains numerically consistent with the Python reference.
 
 ---
 
@@ -15,19 +10,33 @@
 
 | Item | Content |
 |---|---|
-| Paper | Yang, K. et al. (2019). Analyzing Learned Molecular Representations for Property Prediction. *J. Chem. Inf. Model.* 59(8):3370–3388. |
+| Paper | Yang, K. et al. (2019). Analyzing Learned Molecular Representations for Property Prediction. *J. Chem. Inf. Model.* 59(8):3370-3388. |
 | DOI | [10.1021/acs.jcim.9b00237](https://doi.org/10.1021/acs.jcim.9b00237) |
-| Task | Binary classification — BBB permeability (BBB+ = permeable, BBB- = non-permeable) |
-| Model | Python: 3-layer GCNConv + BatchNorm1d + ReLU + Dropout(0.3) + GlobalMeanPool + 2FC. MATLAB: same topology in DLT, with BN optional and disabled in the validated Run-12 pass. |
-| Data | BBBP / MoleculeNet (Wu et al. 2018, 2039 molecules) |
+| Task | Binary classification of BBB permeability |
+| Model | Python reference: 3-layer GCNConv + BatchNorm1d + ReLU + Dropout(0.3) + GlobalMeanPool + 2FC. MATLAB branch: same high-level topology in DLT, with the accepted Run-12 using `UseBN=false`. |
+| Data | BBBP / MoleculeNet (2039 valid molecules; 2050 source rows) |
 | Published metric | Yang et al. scaffold split: Chemprop 0.919, ECFP 0.877 |
-| RP02 baseline | ECFP4+sklearn LR random 5-fold CV: AUC = 0.9118 |
+| Local comparison target | RP02 random 5-fold CV, ECFP4 + sklearn LR: AUC = 0.9118 |
+
+---
+
+## Scope / Experiment Structure
+
+This RP is a composite repro with two validated branches and one diagnostic history:
+
+| Branch | Role | Canonical result | Status |
+|---|---|---|---|
+| Python GCN (`rp03_gnn.m`) | Main reproduction and acceptance branch | ROC-AUC CV = **0.9038 +/- 0.0203** | **Validated** |
+| MATLAB DLT GCN (`rp03_gnn_matlab.m`) | Cross-implementation reproduction against the Python reference | ROC-AUC CV = **0.8872 +/- 0.0151** | **Validated** |
+| `R2_SPEC.md` diagnostics | Design history, BUG-5 investigation, and run log | Run-12 accepted on **2026-06-27** | Reference document |
+
+README keeps only stable guidance and accepted summary values. Detailed run history, failed runs, and the full BUG-5 investigation remain in `R2_SPEC.md`.
 
 ---
 
 ## Environment (RF02 Version Lock)
 
-Actual versions are recorded in `result/runs/<timestamp>/lock_snapshot.json` after each run.
+Actual versions are written after each run to `result/runs/<timestamp>/lock_snapshot.json`.
 
 ### Python GCN (`rp03_gnn.m`)
 
@@ -36,241 +45,145 @@ Actual versions are recorded in `result/runs/<timestamp>/lock_snapshot.json` aft
 | MATLAB | R2025a or later |
 | Python | 3.10 (EasyMolKit Embedded Python) |
 | RDKit | 2022.03 or later |
-| PyTorch | 2.0 or later (CPU-only) |
+| PyTorch | 2.0 or later |
 | torch_geometric | 2.0 or later |
-| Toolbox | None (all computation runs in Python via `pyrun`) |
+| Toolbox | None required for training; MATLAB calls Python through `pyrun` |
 
 ### MATLAB DLT GCN (`rp03_gnn_matlab.m`)
 
 | Item | Requirement |
 |---|---|
-| MATLAB | R2025a or later + Deep Learning Toolbox |
-| Python | 3.10 (featurization only) |
+| MATLAB | R2025a or later |
+| Toolbox | Deep Learning Toolbox |
+| Python | 3.10 for featurization only |
 | RDKit | 2022.03 or later |
-| GPU | Recommended (~9 min); CPU also works (~30–60 min) |
+| GPU | Recommended for the full 5-fold run; CPU is slower but supported |
 
-### Feature Definitions (RF01 Required)
+### Feature Definition (RF01 Required)
 
 | Feature | Tool | Version | Definition |
 |---|---|---|---|
-| Atom features (25-dim) | RDKit | logged | Atom type onehot x12 + degree onehot x6 + formal charge onehot x5 + `is_aromatic` x1 + H count (0-4 normalized) x1 |
+| Atom feature vector (25-dim) | RDKit | logged at runtime | Atom type onehot x12 + degree onehot x6 + formal charge onehot x5 + `is_aromatic` x1 + H count normalized x1 |
 
-> **Note**: GCNConv does not use edge features; bond information is represented only
-> through graph topology. Extensions to MPNN or GATConv with explicit edge features
-> are future RP candidates.
+> `GCNConv` uses graph topology only; bond features are not passed explicitly in this RP.
 
 ---
 
 ## Data
 
-- **Source**: MoleculeNet (Wu et al. 2018) / DeepChem distribution (same file as RP02)
+- **Source**: MoleculeNet BBBP via DeepChem, same source file as RP02
 - **URL**: `https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/BBBP.csv`
-- **License**: MoleculeNet benchmark (research and educational use)
-- **Cache path**: `data/benchmark/bbbp.csv` (shared with RP02; auto-downloaded by `emk.dataset.bbbp()`)
-- **Count**: 2039 molecules (valid SMILES) / 2050 total (matches RP02)
-- **Data hash**: see `result/runs/<ts>/lock_snapshot.json`
+- **License**: MoleculeNet benchmark data for research and educational use
+- **Cache path**: `data/benchmark/bbbp.csv`
+- **Count**: 2050 source rows, 2039 valid SMILES retained for analysis
+- **Data hash**: recorded as `dataset_sha256` in `result/runs/<ts>/lock_snapshot.json`
 
 ---
 
-## Scripts
+## Script
 
 ```text
-repro/rp03_gnn/rp03_gnn.m              Python GCN orchestration (MATLAB -> Python)
-repro/rp03_gnn/rp03_gnn_core.py        Python core (graph construction + GCN + 5-fold CV)
-repro/rp03_gnn/rp03_gnn_matlab.m       MATLAB DLT GCN orchestration
-repro/rp03_gnn/rp03_gnn_matlab_core.m  MATLAB DLT GCN core (runMatlabGcn + local functions)
-repro/rp03_gnn/rp03_gnn_matlab_smoke.m Quick smoke test (50 molecules, 5 epochs)
-repro/rp03_gnn/diag1_matlab_forward.m  MATLAB single-molecule forward diagnostic
-repro/rp03_gnn/diag1_python_forward.py Python counterpart for diag1 weight-aligned forward check
-repro/rp03_gnn/diag3_weight_transfer.py Python weight-transfer diagnostic for MATLAB best-model verification
+repro/rp03_gnn/rp03_gnn.m
+repro/rp03_gnn/rp03_gnn_core.py
+repro/rp03_gnn/rp03_gnn_matlab.m
+repro/rp03_gnn/rp03_gnn_matlab_core.m
 ```
 
-**How to run**: Open MATLAB with the project root as CWD and execute section by section with Ctrl+Enter.  
-**Note**: Full 5-fold training takes about 9 minutes on GPU or 30–60 minutes on CPU.
+Run from the project root in MATLAB and execute section by section with Ctrl+Enter.
 
-**Python GCN** (`rp03_gnn.m`):
-
-| Section | Content |
-|---|---|
-| Section 0 | Setup (`emk.setup.snapshot()` for RF02 version capture) |
-| Section 1 | Resolve BBBP CSV path and auto-discover RP02 fold indices |
-| Section 2 | Python: SMILES->graph conversion, GCN training, and 5-fold CV AUC |
-| Section 3 | Comparison report (RP02 orig / RP02-rev / RP03 audit values) |
-| Section 4 | RF03 verification (`emk.repro.verify()`) |
-| Section 5 | Visualization (learning curves, fold AUC comparison, RP02 baseline reference line) |
-| Section 6 | Save results (`makeRunDir()` -> `metrics.json` / `learning_curves.csv` / lockfile) |
-
-**MATLAB DLT GCN** (`rp03_gnn_matlab.m`):
+### Python branch (`rp03_gnn.m`)
 
 | Section | Content |
 |---|---|
-| Section 0a | Parameter definitions (`hidden=128`, `lr=1e-3`, `n_epochs=150`, ...) |
-| Section 0b | Setup and run-directory creation |
-| Section 1 | Auto-discover RP02 fold indices (A2 alignment) |
-| Section 2 | Python featurization (`featurize_bbbp` -> `featurized.json`) |
-| Section 3 | MATLAB GCN 5-fold CV training |
-| Section 4 | Python vs MATLAB comparison report |
-| Section 5 | Visualization (per-fold AUC with Python reference line) |
-| Section 6 | Save results (`metrics_matlab.json` / `fold_predictions.csv`) |
+| Section 0 | Environment capture with `emk.setup.snapshot()` |
+| Section 1 | Resolve BBBP data path and RP02 fold indices |
+| Section 2 | Graph construction, leak-free nested CV training, and fold AUC calculation |
+| Section 3 | Comparison report against RP02 baselines |
+| Section 4 | RF03 Cat A verification with `emk.repro.verify()` |
+| Section 5 | Learning-curve and fold-AUC visualization |
+| Section 6 | Save `metrics.json`, `learning_curves.csv`, and `lock_snapshot.json` |
 
----
+### MATLAB branch (`rp03_gnn_matlab.m`)
 
-## Results
-
-### Python GCN (PyG / torch_geometric)
-
-| Metric | Value | Status |
-|---|---|---|
-| **ROC-AUC CV (5-fold)** | **0.9038 +/- 0.0203** | **PASS (>= 0.85)** |
-| vs RP02 sklearn LR (delta) | -0.0080 | gap < 1 std (practically comparable) |
-
-**Reference note**: This is the canonical Python reference used for the validated MATLAB comparison
-(`R2_SPEC.md` Run-12 Ref; `seed=42`, `batch_size=64`, `dropout=0.3`, `StepLR`, `n_epochs=150`).
-Later direct reruns can differ slightly and should not replace this reference in cross-implementation
-comparisons without being labeled explicitly.
-The corresponding per-fold AUC values for this pinned reference are not restated here because the
-README should not mix them with later rerun fold values.
-
-**Example later direct-rerun environment (not the canonical reference above)**:
-
-| Item | Value |
+| Section | Content |
 |---|---|
-| MATLAB | not recorded in the direct `python_env` rerun |
-| Python | 3.10.11 |
-| RDKit | 2024.03.6 |
-| PyTorch | 2.11.0+cpu |
-| torch_geometric | 2.7.0 |
-| Commit | 4033717 |
+| Section 0a | Hyperparameter definition |
+| Section 0b | Environment capture and run directory creation |
+| Section 1 | Resolve RP02-compatible fold indices |
+| Section 2 | Python featurization to `featurized.json` |
+| Section 3 | MATLAB DLT GCN 5-fold CV training |
+| Section 4 | Comparison report against the Python reference |
+| Section 5 | Fold-AUC visualization |
+| Section 6 | Save `metrics_matlab.json`, `fold_predictions.csv`, and `lock_snapshot.json` |
 
-### MATLAB DLT GCN
-
-| Metric | Value | Status |
-|---|---|---|
-| **ROC-AUC CV (5-fold)** | **0.8872 +/- 0.0151** | **PASS (>= 0.85)** |
-| vs Python GCN (delta) | -0.0166 | gap < 1 std (practically equivalent) |
-| Runtime (all 5 folds) | ~9 min (GPU) | - |
-
-Per-fold test AUC: 0.8994 / 0.8641 / 0.8796 / 0.8962 / 0.8967
+`lock_template.json` currently defines the Python reference lock schema. MATLAB-specific diagnostics and result fields are stored in `metrics_matlab.json`.
 
 ---
 
-## Evaluation Design
+## Current Status (validated 2026-06-27)
 
-### Early Stopping and Inner Validation Split
+### Accepted summary
 
-Each outer fold (shared with RP02) is further split 80/20 into sub-train and inner validation.
+| Branch | Metric | Canonical value | Acceptance role |
+|---|---|---|---|
+| Python GCN | ROC-AUC CV (5-fold) | **0.9038 +/- 0.0203** | Primary RP03 reference |
+| MATLAB DLT GCN | ROC-AUC CV (5-fold) | **0.8872 +/- 0.0151** | Cross-implementation check |
 
-- Early stopping monitors inner validation AUC only; the test fold is never accessed during training
-- The best model by validation AUC is saved with `copy.deepcopy` and restored after early stopping
-- Each test fold is evaluated exactly once after training completes
-- Validation split uses a distinct seed per outer fold: `train_test_split(random_state=seed+fold_idx)`
+### Canonical provenance
 
-> **Training-size note**: RP03 sub-train (about 80% of the RP02 outer-train set) is smaller
-> than the RP02 training set. The paired comparison remains valid on the shared outer test
-> folds, but the models are trained on different effective sample sizes. See
-> `metrics.json -> fold_curves[].train_size` and `val_size` for exact counts.
+| Item | Provenance |
+|---|---|
+| Python reference | Pinned Run-12 reference described in `R2_SPEC.md`, with `seed=42`, `batch_size=64`, `dropout=0.3`, `StepLR`, `n_epochs=150` |
+| MATLAB reference | Run-12 after the BUG-5 fix, recorded in `R2_SPEC.md` and emitted by `metrics_matlab.json` |
+| MATLAB per-fold test AUC | `0.8994 / 0.8641 / 0.8796 / 0.8962 / 0.8967` |
 
-### Reproducibility
-
-- Model initialization RNG: `torch.manual_seed(seed + fold_idx)` provides fold-specific weight initialization
-- DataLoader shuffling also uses a fold-specific generator (`fold_gen`)
-- `pos_weight` is computed from sub-train only so validation label balance does not leak into the loss scale
+The Python canonical value is intentionally pinned. Later ad hoc reruns may produce slightly different values and should not silently replace this README reference.
 
 ---
 
-## Verification (RF03 Numerical Criteria)
+## Verification (RF03 Numerical Acceptance Criteria)
 
-> RF03 category: **Cat A (absolute threshold)**. No Cat B or Cat C.  
-> RF04: compliant (RF01 / RF02 / RF03 Cat A satisfied)
+> RF03 role in this RP: **Cat A only** for pass/fail.  
+> Comparisons to RP02 and to the MATLAB branch are contextual checks, not additional pass gates.
+
+### Cat A - Absolute threshold
 
 | Metric | Criterion | Rationale |
 |---|---|---|
-| ROC-AUC CV | >= 0.85 | Same data and split method as RP02. GCN is expected to be at least comparable to LR+ECFP4 (0.8826). The threshold is set conservatively, accounting for Yang et al.'s scaffold-split GNN gain (+0.042). |
+| ROC-AUC CV | `>= 0.85` | Same data family and split style as RP02, while allowing for architecture and implementation differences from the paper's directed MPNN setup |
 
-**Result**: The pinned Python reference (0.9038) and MATLAB DLT GCN (0.8872) both **PASS**.
+**Result**: Python GCN `0.9038` and MATLAB DLT GCN `0.8872` both pass Cat A.
 
-**Tolerance rationale**:
-1. This repro uses GCNConv (undirected, no edge features), whereas the paper uses a more expressive directed MPNN
-2. Random split tends to yield higher AUC than scaffold split
-3. On small datasets (2039 molecules), GNNs can underperform LR+ECFP4 (Hu et al. 2020)
+### Contextual comparisons (reference only)
+
+| Comparison | Delta | Interpretation |
+|---|---|---|
+| Python GCN vs RP02 LR | `-0.0080` | Practically comparable on BBBP random 5-fold CV |
+| MATLAB DLT GCN vs Python GCN | `-0.0166` | Within 1 standard deviation of the Python reference |
+
+### Tolerance rationale
+
+1. The paper uses directed MPNN/Chemprop on scaffold split, while RP03 uses GCN on random 5-fold CV.
+2. The dataset is small enough that ECFP4 + LR can remain competitive with GNNs.
+3. MATLAB and Python use different tensor and batching backends even when the high-level topology matches.
 
 ---
 
 ## Discussion
 
-### Key Differences from Yang et al.
+### Differences from the paper
 
 | Difference | Details |
 |---|---|
-| Architecture | Paper: directed MPNN (D-MPNN / Chemprop). This repro: 3-layer GCNConv (undirected, no edge features). |
-| Split | Paper: Bemis-Murcko scaffold split (train 80% / val 10% / test 10%, 20 runs). This repro: random 5-fold CV. |
-| Metric | Paper: mean test-set score over 20 runs. This repro: 5-fold CV mean. |
-| Implementation | Paper: Chemprop (custom). This repro: torch_geometric GCNConv. |
+| Architecture | Paper: directed MPNN / Chemprop. RP03: 3-layer GCNConv without explicit edge features. |
+| Split | Paper: scaffold split with repeated runs. RP03: random stratified 5-fold CV aligned to RP02. |
+| Metric role | Paper: reported test-set benchmark. RP03: local CV acceptance metric plus cross-implementation comparison. |
 
-### GNN vs Fingerprints (Comparison to RP02)
+### Interpretation
 
-GCN processes molecules as atom graphs and preserves structural context that ECFP4 discards,
-including local chemical environments and relative atom connectivity. A simple expectation would
-be GCN >= LR+ECFP4, but several counterarguments apply:
-
-- ECFP4 is unlikely to overfit at n=2039 because it is lower-dimensional and heavily regularized
-- GCN has many more parameters and may generalize poorly on small datasets
-- Prior MoleculeNet benchmarks already show that ECFP baselines remain competitive
-
-**Outcome**: GCN reference AUC = 0.9038 vs LR-rev AUC = 0.9118, delta = -0.0080 (< 1 std = 0.0203).  
-**"FP < GNN" is not supported on BBBP random 5-fold CV at n = 2039 (FP approx. GNN).**
-
-### MATLAB DLT GCN vs Python/PyG
-
-MATLAB DLT GCN (0.8872) is within 1 std of the pinned Python/PyG reference (0.9038), so the two
-implementations are practically equivalent for this RP.
-
-Key implementation differences:
-
-- Mini-batch representation: 3D padded tensors (MATLAB) vs PyG DataLoader (Python)
-- BatchNorm: not required for the MATLAB pass result (`BN=off` still reaches 0.8872)
-- Runtime: MATLAB about 9 min (GPU) vs Python about 109 sec in a later direct `python_env` rerun
-- The Python runtime note is not a like-for-like timing baseline for the pinned reference; `rp03_gnn.m`
-  still documents an expected CPU runtime of about 8-15 min, so environment differences should be assumed
-
-### Lessons Learned
-
-- **"FP < GNN" is not supported**: the pinned GCN reference (0.9038) and LR-rev (0.9118) remain close on BBBP random CV
-- **Early stopping matters**: the shortest fold converged at epoch 30 out of 150
-- **`BCEWithLogitsLoss` with `pos_weight`** handles the 76.5% / 23.5% class imbalance without collapsing AUC
-- **MATLAB `table()`** should receive `VariableNames` as a named argument, not as a string literal
-- **PyTorch scalar conversion** should use `loss.item()` instead of `float(loss)` to avoid `requires_grad` warnings
-
----
-
-## MATLAB DLT Implementation Notes
-
-### `pagemtimes` vs `reshape`
-
-This was not a minor implementation detail. In Run-1 through Run-11, the MATLAB path used
-`reshape(AX, N*B, Fin) * W` inside `gcnConvBatch`, which is BUG-5 in `R2_SPEC.md`.
-Because MATLAB is column-major, that reshape broke the batch/node-to-row correspondence and
-invalidated the earlier MATLAB runs; after switching to `pagemtimes`, AUC improved from
-Run-11 `0.5995` to validated Run-12 `0.8872`.
-
-The MATLAB DLT GCN implementation uses `pagemtimes` for the linear transform after
-adjacency-based message aggregation:
-
-```matlab
-AX = pagemtimes(A, X);       % N x Fin x B
-H  = pagemtimes(AX, W) + b;  % N x Fout x B
-```
-
-`reshape(AX, N*B, Fin) * W` is not valid here. Because MATLAB is column-major,
-`reshape(N x Fin x B, N*B, Fin)` interleaves pages and breaks the node/batch-to-row mapping.
-`pagemtimes` correctly broadcasts `W` (`Fin x Fout`) across all pages.
-
-### `dlarray` Constraints
-
-| Constraint | Details | Workaround |
-|---|---|---|
-| No sparse support | `dlarray` does not accept sparse matrices | Convert with `full()` during preprocessing (acceptable at BBBP scale) |
-| No built-in graph BN | `batchNormalizationLayer` targets image/sequence pipelines | Custom `applyBNLayer`; `BN=off` still achieves PASS |
+- RP03 reproduces a strong BBBP GNN baseline, but it does **not** support a stronger claim that graph learning clearly beats the RP02 fingerprint baseline on this random-CV setup.
+- The accepted MATLAB port is numerically close to the Python reference, so this RP supports implementation-level reproducibility across the two stacks.
+- Earlier MATLAB runs before **2026-06-27** are not valid acceptance evidence. `R2_SPEC.md` documents that BUG-5 in `gcnConvBatch` invalidated Run-1 through Run-11, and Run-12 is the accepted post-fix result.
 
 ---
 
@@ -280,20 +193,14 @@ H  = pagemtimes(AX, W) + b;  % N x Fout x B
 |---|---|
 | `README.md` | English canonical README |
 | `README.jp.md` | Japanese companion README |
-| `rp03_gnn.m` | Python GCN orchestration |
-| `rp03_gnn_core.py` | Python core (validation split + 5-fold CV) |
-| `rp03_gnn_matlab.m` | MATLAB DLT GCN orchestration |
-| `rp03_gnn_matlab_core.m` | MATLAB DLT GCN core (runMatlabGcn + local functions) |
-| `diag1_matlab_forward.m` | MATLAB single-molecule forward diagnostic used in Section 9 Step 1 of `R2_SPEC.md` |
-| `diag1_python_forward.py` | Python counterpart for the diag1 forward-equivalence check |
-| `diag3_weight_transfer.py` | Python diagnostic used to verify MATLAB best-model weights and expose BUG-5 |
-| `lock_template.json` | RF02 version-lock schema |
-| `R2_SPEC.md` | Detailed MATLAB DLT implementation notes and diagnostic history |
-| `result/runs/<ts>/lock_snapshot.json` | Runtime version info |
-| `result/runs/<ts>/metrics.json` | Python GCN metrics (AUC CV / fold AUCs) |
-| `result/runs/<ts>/metrics_matlab.json` | MATLAB GCN metrics |
-| `result/runs/<ts>/fold_predictions.csv` | Test predictions for all folds (`fold / mol_idx / score / label`) |
-| `result/runs/<ts>/featurized.json` | Python featurization cache for MATLAB |
-| `result/runs/<ts>/learning_curves.csv` | Per-epoch train loss / validation AUC |
-| `result/runs/<ts>/fold_auc_matlab.png` | Per-fold AUC bar chart with Python reference line |
-| `repro/rp02_bbbp/` | RP02 ECFP4+LR comparison target |
+| `rp03_gnn.m` | Python-branch orchestration |
+| `rp03_gnn_core.py` | Python GCN core |
+| `rp03_gnn_matlab.m` | MATLAB-branch orchestration |
+| `rp03_gnn_matlab_core.m` | MATLAB GCN core |
+| `diag1_matlab_forward.m` | Single-molecule MATLAB forward diagnostic |
+| `diag1_python_forward.py` | Python counterpart for diag1 |
+| `diag3_weight_transfer.py` | Diagnostic used to expose and verify the BUG-5 fix |
+| `lock_template.json` | Python reference lock schema |
+| `R2_SPEC.md` | Detailed run history, diagnostics, and BUG-5 investigation |
+| `result/runs/<ts>/metrics.json` | Python branch metrics |
+| `result/runs/<ts>/metrics_matlab.json` | MATLAB branch metrics |

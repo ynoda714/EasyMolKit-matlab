@@ -1,0 +1,73 @@
+{
+  "_usage": "RF02 Version Lock template for RP06 FreeSolv (ECFP4 + Ridge). Run rp06_freesolv.m to generate lock_snapshot.json with actual values in result/runs/<ts>/. After the first run, verify dataset.sha256 in lock_snapshot.json matches the downloaded freesolv.csv to confirm data integrity (RF02).",
+  "_note": "This file defines the lock schema. Actual values are filled in by emk.setup.lockfile(snap, filePath) after each successful run.",
+  "repro_id": "rp06_freesolv",
+  "paper_data": {
+    "title": "FreeSolv: a database of experimental and calculated hydration free energies, with input files",
+    "authors": "Mobley, D.L. & Guthrie, J.P.",
+    "year": 2014,
+    "doi": "10.1007/s10822-014-9747-x",
+    "journal": "J. Comput.-Aided Mol. Des.",
+    "volume": 28,
+    "pages": "711-720"
+  },
+  "paper_ml_baseline": {
+    "title": "MoleculeNet: A Benchmark for Molecular Machine Learning",
+    "authors": "Wu, Z. et al.",
+    "year": 2018,
+    "doi": "10.1039/C7SC02664A",
+    "journal": "Chem. Sci.",
+    "volume": 9,
+    "pages": "513-530"
+  },
+  "model": "Ridge Regression (fitrlinear) with Morgan ECFP4 (radius=2, nBits=2048)",
+  "dataset": {
+    "name": "FreeSolv (MoleculeNet / DeepChem SAMPL)",
+    "url": "https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/SAMPL.csv",
+    "n_molecules_total": 642,
+    "target": "DeltaG_exp (experimental hydration free energy, kcal/mol)",
+    "cache_path": "data/benchmark/freesolv.csv",
+    "sha256": "FILL_IN_AFTER_FIRST_RUN"
+  },
+  "split": {
+    "method": "random 5-fold CV",
+    "seed": 42
+  },
+  "fingerprint": {
+    "type": "Morgan ECFP4",
+    "radius": 2,
+    "n_bits": 2048,
+    "rdkit_api": "rdFingerprintGenerator.GetMorganGenerator"
+  },
+  "ridge_lambda_full": null,
+  "ridge_lambda_cv_per_fold": [],
+  "run_date": "YYYY-MM-DD",
+  "environment": {
+    "_note": "minimum requirement: MATLAB R2025a or later; fill in actual versions after run",
+    "matlab": "R20XXx",
+    "matlab_minimum": "R2025a",
+    "python": "3.10.x",
+    "rdkit": "20XX.XX.X",
+    "commit": "xxxxxxx",
+    "toolboxes": {
+      "Statistics_and_Machine_Learning_Toolbox": "XX.X"
+    }
+  },
+  "rf03_criteria": {
+    "rmse_cv": {"upper": 2.5},
+    "r2_cv":   {"lower": 0.50}
+  },
+  "results": {
+    "rmse_train": null,
+    "mae_train":  null,
+    "r2_train":   null,
+    "rmse_cv":    null,
+    "rmse_cv_std": null,
+    "mae_cv":     null,
+    "mae_cv_std": null,
+    "r2_cv":      null,
+    "r2_cv_std":  null,
+    "n_molecules": null
+  },
+  "rf03_pass": null
+}

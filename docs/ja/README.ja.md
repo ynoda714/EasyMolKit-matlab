@@ -29,7 +29,7 @@ RDKit の機能を通常の MATLAB 関数として提供します — Python の
 - **MATLAB ネイティブ**: 結果は `table` / `struct` / `double` で返却 — ワークスペースで即利用可能
 - **Desktop & Online 対応**: Windows Desktop および MATLAB Online をサポート（macOS / Linux Desktop は未検証）
 - **豊富な API**: 15 モジュール 76 関数 — 記述子・フィンガープリント・スキャフォルド・フィルター・クラスタリング・3D コンフォーマーなど
-- **再現可能研究**: `repro/` に環境ロック付きで 6 本の論文再現実験（RP00〜RP05）を収録
+- **再現可能研究**: `repro/` に環境ロック付きで 8 本の論文再現実験（RP00〜RP07）を収録
 
 ## 対象ユーザー
 
@@ -132,7 +132,7 @@ EasyMolKit は `examples/` 配下に段階的な学習コンテンツを提供�
 
 ## 再現可能研究
 
-`repro/` に公開論文の MATLAB 再現実験（6 本）を収録しています。
+`repro/` に公開論文の MATLAB 再現実験（8 本）を収録しています。
 各エントリに環境ロックスナップショット（RF02）と成功基準（RF03）を定義しています。
 
 手法・データセット・結果の詳細は [docs/ja/repro.ja.md](repro.ja.md) を参照してください。
@@ -195,7 +195,7 @@ EasyMolKit/
 ├─ examples/
 │   ├─ japanese/              # 配布教材（日本語版、plain-text Live Code）
 │   └─ english/               # 配布教材（英語版、コメントのみ異なる）
-├─ repro/                     # 再現可能研究（RP00〜RP05）
+├─ repro/                     # 再現可能研究（RP00〜RP07）
 ├─ src/
 │   └─ +emk/                  # メインパッケージ（15 モジュール、76 関数）
 ├─ tests/
@@ -228,8 +228,8 @@ EasyMolKit: [MIT License](../../LICENSE)
 | ファイル | 説明 |
 |---|---|
 | [docs/ja/quickstart.ja.md](quickstart.ja.md) | セットアップ手順・Track 2 設定・FAQ（日本語版） |
-| [docs/ja/tutorials.ja.md](tutorials.ja.md) | チュートリアル全覧（F01〜R10、RP00〜RP05） |
-| [docs/ja/repro.ja.md](repro.ja.md) | 再現可能研究一覧（RP00〜RP05 手法・結果付き） |
+| [docs/ja/tutorials.ja.md](tutorials.ja.md) | チュートリアル全覧（F01〜R10、RP00〜RP07） |
+| [docs/ja/repro.ja.md](repro.ja.md) | 再現可能研究一覧（RP00〜RP07 手法・結果付き） |
 | [docs/ja/function_catalog.ja.md](function_catalog.ja.md) | コンパクト関数カタログ（76 関数） |
 | [docs/ja/function_reference.ja.md](function_reference.ja.md) | 全関数シグネチャリファレンス |
 | [docs/ja/test_catalog.ja.md](test_catalog.ja.md) | テストクラスカタログ |

@@ -86,10 +86,12 @@ All modules run on MATLAB Online Basic (free tier).
 | ID | Paper | Method | Result |
 |---|---|---|---|
 | RP00 | Delaney (2004) ESOL — aqueous solubility | Linear regression on physicochemical descriptors | CV RMSE=1.017, R²=0.762 |
-| RP01 | Delaney (2004) ESOL — extended | Linear regression + TPSA / QED / SA Score | CV RMSE=0.584, R²=0.906 |
+| RP01 | Delaney (2004) ESOL — extended | Linear regression + TPSA / QED / SA Score | CV RMSE=0.980, R²=0.780 |
 | RP02 | Wu et al. (2018) MoleculeNet BBBP baseline | Morgan FP (ECFP4) + Random Forest | ROC-AUC CV=0.883 |
-| RP03 | Yang et al. (2019) GNN on BBBP | Graph Convolutional Network | ROC-AUC CV=0.915 |
+| RP03 | Yang et al. (2019) GNN on BBBP | Graph Convolutional Network | ROC-AUC CV=0.904 |
 | RP04 | Chithrananda et al. (2020) ChemBERTa | Frozen CLS embedding + Logistic Regression | ROC-AUC CV=0.927 |
-| RP05 | SHAP explainability on BBBP | shap.LinearExplainer + LR model | ROC-AUC CV=0.909, Spearman ρ=0.902 |
+| RP05 | SHAP explainability on BBBP | shap.LinearExplainer + LR model | ROC-AUC CV=0.909, Spearman ρ=0.927 |
+| RP06 | Mobley & Guthrie (2014) FreeSolv | Morgan ECFP4 + explicit least-squares Ridge | RMSE CV=2.102, R²=0.699 |
+| RP07 | Wu et al. (2018) MoleculeNet Lipophilicity | Morgan ECFP4 + MATLAB Random Forest (`TreeBagger`) | pooled OOF RMSE CV=0.846 |
 
-Each entry lives under `repro/rp*/` and includes a MATLAB script, environment lock (`lock_template.json`), and `README.en.md` with full context and results.
+Each entry lives under `repro/rp*/` and includes a MATLAB script, environment lock (`lock_template.json`), canonical English `README.md`, and optional Japanese `README.jp.md`.

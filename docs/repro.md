@@ -1,4 +1,4 @@
-# Reproducible Research: RP00–RP05
+# Reproducible Research: RP00–RP07
 
 > Full listing of MATLAB reproductions of published Chemoinformatics papers.
 > Each entry has a locked environment snapshot (RF02) and defined success criteria (RF03).
@@ -11,9 +11,11 @@
 | [RP00](../repro/rp00_esol/) | Delaney (2004) | Regression (solubility) | Linear regression on physicochemical descriptors | ESOL 1,128 cpds | CV RMSE=1.017, R²=0.762 | A |
 | [RP01](../repro/rp01_esol/) | Delaney (2004) extended | Regression (solubility) | Linear regression + TPSA / QED / SA Score | ESOL 1,128 cpds | CV RMSE=0.980, R²=0.780 | A |
 | [RP02](../repro/rp02_bbbp/) | Wu et al. (2018) MoleculeNet | Classification (BBBP) | ECFP4 (2048-bit) + Logistic Regression (Scaffold 5-fold) | BBBP 2,039 cpds | ROC-AUC CV=0.883 | B/C |
-| [RP03](../repro/rp03_gnn/) | Yang et al. (2019) | Classification (BBBP) | Graph Convolutional Network (3-layer) | BBBP 2,039 cpds | ROC-AUC CV=0.915 | C |
+| [RP03](../repro/rp03_gnn/) | Yang et al. (2019) | Classification (BBBP) | Graph Convolutional Network (3-layer) | BBBP 2,039 cpds | ROC-AUC CV=0.904 | C |
 | [RP04](../repro/rp04_chemberta/) | Chithrananda et al. (2020) | Classification (BBBP) | ChemBERTa CLS embedding + Logistic Regression | BBBP 2,039 cpds | ROC-AUC CV=0.927 | C |
-| [RP05](../repro/rp05_shap/) | SHAP analysis on BBBP | Explainability | shap.LinearExplainer + LR model | BBBP 2,039 cpds | ROC-AUC CV=0.909, Spearman ρ=0.902 | B/D |
+| [RP05](../repro/rp05_shap/) | SHAP analysis on BBBP | Explainability | shap.LinearExplainer + LR model | BBBP 2,039 cpds | ROC-AUC CV=0.909, Spearman ρ=0.927 | B/D |
+| [RP06](../repro/rp06_freesolv/) | Mobley & Guthrie (2014) | Regression (hydration free energy) | Morgan ECFP4 + explicit least-squares Ridge | FreeSolv 642 cpds | RMSE CV=2.102, R² CV=0.699 | B/C |
+| [RP07](../repro/rp07_lipophilicity/) | Wu et al. (2018) MoleculeNet | Regression (LogD) | Morgan ECFP4 + MATLAB Random Forest (`TreeBagger`) | Lipophilicity 4,200 cpds | pooled OOF RMSE CV=0.846 | B/C |
 
 ## Zone Legend
 

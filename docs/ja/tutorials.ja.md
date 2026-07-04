@@ -86,10 +86,12 @@ MATLAB Online Basic（無料枠）で完全動作します。
 | ID | 論文 | 手法 | 結果 |
 |---|---|---|---|
 | RP00 | Delaney (2004) ESOL — 水溶性 | 物理化学記述子による線形回帰 | CV RMSE=1.017, R²=0.762 |
-| RP01 | Delaney (2004) ESOL — 拡張版 | 線形回帰 + TPSA / QED / SA Score | CV RMSE=0.584, R²=0.906 |
+| RP01 | Delaney (2004) ESOL — 拡張版 | 線形回帰 + TPSA / QED / SA Score | CV RMSE=0.980, R²=0.780 |
 | RP02 | Wu et al. (2018) MoleculeNet BBBP ベースライン | Morgan FP (ECFP4) + Random Forest | ROC-AUC CV=0.883 |
-| RP03 | Yang et al. (2019) GNN on BBBP | Graph Convolutional Network | ROC-AUC CV=0.915 |
+| RP03 | Yang et al. (2019) GNN on BBBP | Graph Convolutional Network | ROC-AUC CV=0.904 |
 | RP04 | Chithrananda et al. (2020) ChemBERTa | 凍結 CLS 埋め込み + ロジスティック回帰 | ROC-AUC CV=0.927 |
-| RP05 | SHAP 説明可能 AI on BBBP | shap.LinearExplainer + LR モデル | ROC-AUC CV=0.909, Spearman ρ=0.902 |
+| RP05 | SHAP 説明可能 AI on BBBP | shap.LinearExplainer + LR モデル | ROC-AUC CV=0.909, Spearman ρ=0.927 |
+| RP06 | Mobley & Guthrie (2014) FreeSolv | Morgan ECFP4 + 明示的最小二乗 Ridge | RMSE CV=2.102, R²=0.699 |
+| RP07 | Wu et al. (2018) MoleculeNet Lipophilicity | Morgan ECFP4 + MATLAB Random Forest（`TreeBagger`） | pooled OOF RMSE CV=0.846 |
 
-各エントリは `repro/rp*/` 以下に MATLAB スクリプト・環境ロック（`lock_template.json`）・結果詳細（`README.en.md`）を含みます。
+各エントリは `repro/rp*/` 以下に MATLAB スクリプト・環境ロック（`lock_template.json`）・英語正本 `README.md`・必要に応じて日本語副本 `README.jp.md` を含みます。

@@ -29,7 +29,7 @@ users can access RDKit functionality as standard MATLAB functions — no Python 
 - **MATLAB native**: Results are returned as MATLAB `table` / `struct` / `double` — immediately usable in your workspace
 - **Desktop & Online**: Supports Windows Desktop and MATLAB Online (macOS / Linux Desktop untested)
 - **Rich API**: 76 functions across 15 modules — descriptors, fingerprints, scaffolds, filters, clustering, 3D conformers, and more
-- **Reproducible research**: 6 published papers reproduced with locked environments under `repro/`
+- **Reproducible research**: 8 published papers reproduced with locked environments under `repro/`
 
 ## Target Users
 
@@ -136,7 +136,7 @@ see [docs/tutorials.md](docs/tutorials.md).
 
 ## Reproducible Research
 
-`repro/` contains MATLAB reproductions of 6 published Chemoinformatics papers,
+`repro/` contains MATLAB reproductions of 8 published Chemoinformatics papers,
 each with a locked environment snapshot (RF02) and defined success criteria (RF03).
 
 For the full listing with methods, datasets, and results, see [docs/repro.md](docs/repro.md).
@@ -200,7 +200,7 @@ EasyMolKit/
 ├─ examples/
 │   ├─ japanese/              # Distribution materials — Japanese (plain-text Live Code)
 │   └─ english/               # Distribution materials — English (comments differ only)
-├─ repro/                     # Reproducible research (RP00–RP05)
+├─ repro/                     # Reproducible research (RP00–RP07)
 ├─ src/
 │   └─ +emk/                  # Main package (15 modules, 76 functions)
 ├─ tests/
@@ -233,8 +233,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 | File | Description |
 |---|---|
 | [docs/quickstart.md](docs/quickstart.md) | Setup steps, Track 2 setup & FAQ |
-| [docs/tutorials.md](docs/tutorials.md) | Full tutorial listing (F01–R10, RP00–RP05) |
-| [docs/repro.md](docs/repro.md) | Reproducible research index (RP00–RP05 with methods and results) |
+| [docs/tutorials.md](docs/tutorials.md) | Full tutorial listing (F01–R10, RP00–RP07) |
+| [docs/repro.md](docs/repro.md) | Reproducible research index (RP00–RP07 with methods and results) |
 | [docs/function_reference.md](docs/function_reference.md) | Full function signature reference |
 | [docs/function_catalog.md](docs/function_catalog.md) | Compact function catalog (76 functions) |
 | [docs/python_integration.md](docs/python_integration.md) | Python integration architecture |

@@ -1,10 +1,25 @@
-﻿# RP00: ESOL 水溶性予測
+# RP00: ESOL 水溶性予測
 
-[English README](./README.en.md)
+[English README](./README.md)
 
 この repro は、Delaney (2004) の ESOL 線形モデルを EasyMolKit と MATLAB で再現し、
 公開データセット上でどの程度まで同等の挙動を確認できるかを示すベースラインです。
 ESOL 系 RP の出発点として、4 つの分子記述子だけでどこまで再現できるかを確認する位置づけです。
+
+---
+
+## Key Takeaway
+
+- この RP は、Delaney (2004) の元のソフトウェア環境そのものではなく、公開 MoleculeNet ESOL データセットと RDKit の記述子定義で ESOL の考え方を再現する。
+- 代表的な 5-fold CV の結果は `RMSE ~= 1.02`、pooled out-of-fold `R^2 ~= 0.76` である。
+- Delaney (2004) との厳密な係数一致や指標一致は期待しない。主な理由は `LogP` の実装元と公開データセット件数が原著と異なるためである。
+
+### Minimal Code Example
+
+```matlab
+X = [descTbl.LogP, descTbl.MolWt, descTbl.NumRotatableBonds, descTbl.AromaticProportion];
+mdl = fitlm(X, y, "VarNames", {'LogP', 'MolWt', 'RotBonds', 'AroProp', 'logS'});
+```
 
 ---
 
@@ -42,7 +57,8 @@ ESOL 系 RP の出発点として、4 つの分子記述子だけでどこまで
 
 ## Environment
 
-実行時の実バージョンは `result/runs/<timestamp>/lock_snapshot.json` に保存されます。
+実行後、ローカルの環境スナップショットが `result/runs/<timestamp>/lock_snapshot.json` に保存されます。
+この README に出てくる `result/runs/...` は、このワークスペース内のローカル成果物パスであり、そのまま公開リポジトリ上のリンクになるとは限りません。
 
 | 項目 | 要件 |
 |---|---|
@@ -78,11 +94,10 @@ ESOL 系 RP の出発点として、4 つの分子記述子だけでどこまで
 MATLAB でプロジェクトルートから次を開きます。
 
 ```matlab
-cd repro/rp00_esol
-edit rp00_esol_pilot.m
+run("repro/rp00_esol/rp00_esol_pilot.m")
 ```
 
-その後、セクションごとに実行するか、環境初期化が済んでいればスクリプト全体を実行してください。
+途中経過を確認したい場合は、スクリプトを開いてセクションごとに実行しても構いません。
 
 前提条件:
 
@@ -118,7 +133,7 @@ repro/rp00_esol/rp00_esol_pilot.m
 |---|---|---|
 | RMSE（全データ fit） | `1.0116` | 記述用 |
 | R^2（全データ fit） | `0.7680` | 記述用 |
-| RMSE（5-fold CV, pooled OOF） | 約 `1.02` | RF03 の主 RMSE 判定指標 |
+| RMSE（5-fold CV, pooled OOF） | 約 `1.02` | 後続 ESOL 再現で使う主要な精度要約 |
 | RMSE（5-fold CV, fold 平均） | `1.0166 +/- 0.0243` | fold 間の参考要約 |
 | R^2（5-fold CV, pooled OOF） | 約 `0.76` | 主たる CV 指標 |
 
@@ -143,7 +158,7 @@ AroProp      -0.422
 ## Verification
 
 この RP は ESOL ワークフローに対するベースライン calibration run であり、RP00 自体は pass/fail 判定対象ではありません。
-ここで較正した実務上の目安は、RP01 以降では拘束力のある RF03 条件として使います。
+ここで較正した実務上の目安は、後続の ESOL 再現で受け入れ目安として使います。
 
 | 指標 | 実務上の目安 |
 |---|---|
@@ -190,4 +205,3 @@ EasyMolKit 上で簡潔な公開 ESOL ベースラインが欲しいなら、こ
 | `lock_template.json` | 実行メタデータ用テンプレート |
 
 スクリプト実行後には、`result/runs/<ts>/` 以下に metrics、predictions、environment snapshot などのローカル成果物が生成されます。
-

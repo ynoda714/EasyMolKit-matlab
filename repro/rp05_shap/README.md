@@ -1,9 +1,8 @@
 # RP05: SHAP Reproduction for BBBP ECFP4
 
-[日本語 README](./README.jp.md)
+[Japanese README](./README.jp.md)
 
-This reproduction evaluates how far EasyMolKit and MATLAB can reproduce a SHAP-based interpretation workflow for BBBP classification on ECFP4 fingerprints.
-The primary validated result is the F2 analytical linear-SHAP reproduction. F3 is retained as a separate runtime-feasibility study for MATLAB `shapley()`.
+This reproduction studies how closely a MATLAB workflow can reproduce SHAP-style feature attribution for BBBP classification on Morgan ECFP4 fingerprints, using a Python SHAP pipeline as the operational reference.
 
 ---
 
@@ -14,30 +13,45 @@ The primary validated result is the F2 analytical linear-SHAP reproduction. F3 i
 | Paper | Rodriguez-Perez, R. & Bajorath, J. (2020). Interpretation of Machine Learning Models Using Shapley Values: Application to Compound Potency and Multi-target Activity Predictions. *J. Comput.-Aided Mol. Des.* 34:1013-1026. |
 | DOI | [10.1007/s10822-020-00314-0](https://doi.org/10.1007/s10822-020-00314-0) |
 | Task | SHAP-based interpretation for BBBP classification |
-| Model | Logistic Regression, Random Forest, SHAP / TreeSHAP |
-| Data | MoleculeNet / DeepChem BBBP (`2,039` valid molecules) |
-| Main takeaway | MATLAB reproduces the linear-SHAP path well when the regularization setting is matched; tree-SHAP remains runtime-limited in the current MATLAB workflow |
+| Model family | Logistic regression and random forest on Morgan ECFP4 fingerprints |
+| Data | BBBP from MoleculeNet / DeepChem (`2039` valid molecules) |
+| Main result | MATLAB analytical linear-SHAP reaches **Spearman rho = 0.9274** against the matched Python linear-SHAP reference |
 
 ---
 
-## What This Reproduction Covers
+## Key Takeaway
 
-RP05 is a composite reproduction with three layers:
+- The strongest validated result in this directory is the analytical MATLAB reproduction of linear SHAP for logistic regression.
+- When the regularization setting is aligned to the Python reference, the resulting feature-importance ranking is close: **rho = 0.9274**.
+- The tree-based comparison path is not yet a completed reproduction result. In the representative run, the MATLAB `shapley()` study was stopped early because projected runtime exceeded the configured guardrail.
 
-- Python logistic-regression SHAP as the reference path
-- F2 analytical MATLAB linear-SHAP reproduction as the primary validated result
-- F3 MATLAB `shapley()` vs Python TreeSHAP as a bounded feasibility study
+Minimal analytical formula used in the MATLAB linear path:
 
-This should be read as a public-dataset reproduction and comparison study, not as a claim that MATLAB fully matches every Python SHAP implementation.
+```matlab
+shap_te = (X_te - mean(X_tr, 1)) .* beta';
+```
 
-Detailed F3 benchmark design, aggregation policy, and Zone C / D interpretation are documented in [F3_spec.md](./F3_spec.md).
-The current implementation, however, runs F3 only in `exploratory` mode with `n_eval=[1, 2, 4]` and `n_repeats=1`; it does not execute the larger recommended grid described in the spec by default.
+For this linear-model case, the practical lesson is simple: the analytical formulation works well, and the remaining disagreement is more sensitive to model regularization choices than to the SHAP formula itself.
+
+---
+
+## Scope
+
+This directory contains three related layers:
+
+| Layer | Purpose | Status |
+|---|---|---|
+| Python linear-SHAP reference | Baseline logistic-regression SHAP workflow in Python | Validated |
+| MATLAB analytical linear-SHAP | Main MATLAB-side reproduction against the Python linear reference | Validated |
+| MATLAB `shapley()` tree study | Random-forest feasibility comparison against Python TreeSHAP | Exploratory only |
+
+`F3_spec.md` contains the detailed benchmark design for the exploratory tree-SHAP study. The current code does not run the larger spec-side benchmark grid by default.
 
 ---
 
 ## Environment
 
-Actual runtime versions are written to `result/runs/<timestamp>/lock_snapshot.json` after execution.
+Actual runtime versions are written to a local `lock_snapshot.json` under the run directory after execution.
 
 | Item | Requirement |
 |---|---|
@@ -47,7 +61,7 @@ Actual runtime versions are written to `result/runs/<timestamp>/lock_snapshot.js
 | Libraries | RDKit, NumPy, SciPy, pandas |
 | Toolbox | Statistics and Machine Learning Toolbox |
 
-### Descriptor Definitions
+### Descriptor Definition
 
 | Descriptor | Tool | Definition |
 |---|---|---|
@@ -58,134 +72,138 @@ Actual runtime versions are written to `result/runs/<timestamp>/lock_snapshot.js
 ## Data
 
 - **Source**: MoleculeNet / DeepChem BBBP
-- **URL**: Acquired through the EasyMolKit dataset flow on first use
-- **License**: Subject to the original dataset provider terms
+- **URL**: `https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/BBBP.csv`
+- **License**: subject to the original dataset provider terms
 - **Cache path**: `data/benchmark/bbbp.csv`
-- **Count used here**: `2,039` valid molecules after SMILES validation
-- **Split used for SHAP comparison**: stratified 80/20 split (`train=1,631`, `test=408`, `seed=42`)
+- **Count used here**: `2039` valid molecules after SMILES validation
+- **SHAP comparison split**: stratified 80/20 train/test split with `seed=42` (`train=1631`, `test=408`)
+
+The script also reports 5-fold cross-validation AUC on the full valid dataset for the logistic-regression baseline.
 
 ---
 
 ## How to Run
 
-Use MATLAB from the project root and run:
+From the project root in MATLAB:
 
 ```matlab
 cd repro/rp05_shap
 edit rp05_shap.m
 ```
 
-Then execute the script section by section.
+Run the script section by section with Ctrl+Enter.
 
 Prerequisites:
 
-- EasyMolKit project dependencies are installed
-- `emk.setup.initPython()` works in your local setup
-- The configured Python environment has RDKit and `shap`
+- MATLAB can initialize the configured Python environment
+- That Python environment includes RDKit and `shap`
+- EasyMolKit dataset access works on your machine
+
+Main flow:
+
+| Section | Content |
+|---|---|
+| Section 0 | Setup, Python initialization, environment capture |
+| Section 1 | Resolve the BBBP dataset path |
+| Section 2 | Run the Python logistic-regression SHAP reference |
+| Section 2b | Run the revised logistic-regression comparison path |
+| Section 2c | Run the analytical MATLAB linear-SHAP comparison |
+| Section 2d | Run the exploratory MATLAB `shapley()` tree benchmark |
+| Section 3-4 | Extract results and generate figures |
+| Section 5 | Run local numeric checks |
+| Section 6 | Save metrics and runtime metadata |
 
 Main files:
 
-```text
-repro/rp05_shap/rp05_shap.m
-repro/rp05_shap/rp05_shap_core.py
-repro/rp05_shap/F3_spec.md
-repro/rp05_shap/lock_template.json
-```
-
-High-level flow:
-
-| File / Section | Content |
+| File | Content |
 |---|---|
-| `rp05_shap.m` Section 0 | Setup, Python initialization, environment capture |
-| `rp05_shap.m` Section 1 | BBBP dataset resolution and helper checks |
-| `rp05_shap.m` Section 2 | Python logistic-regression SHAP reference run |
-| `rp05_shap.m` Section 2b | Revised (`task_b`) LR + SHAP comparison |
-| `rp05_shap.m` Section 2c | F2 analytical MATLAB linear-SHAP reproduction |
-| `rp05_shap.m` Section 2d | F3 MATLAB `shapley()` benchmark and early-stop guardrail |
-| `rp05_shap_core.py` | BBBP loading, ECFP4 generation, Python SHAP export |
-| `F3_spec.md` | Detailed F3 benchmark and interpretation rules |
+| `rp05_shap.m` | Main MATLAB reproduction script |
+| `rp05_shap_core.py` | Python reference workflow and data export helpers |
+| `F3_spec.md` | Detailed tree-SHAP benchmark specification |
+| `lock_template.json` | Runtime metadata template |
 
 ---
 
-## Result
+## Expected Result
 
-Representative verified run: `result/runs/20260629_160127_rp05_shap` (`2026-06-29`)
+Representative validated run date: **2026-06-29**.
 
-| Metric | Value | Note |
+### Logistic-regression reference path
+
+| Metric | Value | Interpretation |
 |---|---|---|
-| `auc_cv` | `0.9096 +/- 0.0083` | Baseline LR cross-validation |
-| `shap_lr_spearman` | `0.8538` | Python `LinearExplainer` vs LR-weight-derived ranking |
-| `task_b.auc_cv_rev` | `0.9143 +/- 0.0079` | Revised LR comparison path |
-| `task_b.ranking_spearman_rho` | `0.9149` | Baseline vs revised ranking comparison |
-| `task_b.top20_overlap` | `14 / 20` | Overlap of the highest-ranked fingerprint bits |
+| ROC-AUC CV | `0.9096 +/- 0.0083` | Baseline logistic-regression performance |
+| Linear-SHAP vs LR-weight ranking rho | `0.8538` | Python internal consistency check for the baseline path |
+| Revised LR ROC-AUC CV | `0.9143 +/- 0.0079` | Revised comparison path |
+| Baseline vs revised ranking rho | `0.9149` | Ranking similarity across the two LR settings |
+| Top-20 overlap | `14 / 20` | Shared top-ranked fingerprint bits |
 
-### F2 Validated Result
+### MATLAB analytical linear-SHAP
 
 | Comparison | Spearman rho |
 |---|---:|
-| MATLAB analytical SHAP vs Python LR SHAP (`C=1.0`) | `0.9274` |
-| MATLAB analytical SHAP vs Python LR SHAP (`C=0.10`) | `0.8355` |
+| MATLAB analytical SHAP vs Python linear SHAP (`C=1.0`) | **`0.9274`** |
+| MATLAB analytical SHAP vs Python linear SHAP (`C=0.10`) | `0.8355` |
 
-The matched-regularization case shows that the MATLAB analytical formulation reproduces the Python linear-SHAP ranking at a useful level.
-This status is recorded in `metrics.json` as `f2_matlab_shap.zone_b_confirmed = true`.
+Observed interpretation:
 
-### F3 Runtime-Limited Study
+- The matched-regularization comparison (`C=1.0`) is the main validated MATLAB result.
+- The lower `C=0.10` agreement suggests that regularization mismatch is a plausible explanation for much of the remaining disagreement.
+
+### Exploratory tree-SHAP study
+
+Representative benchmark outcome:
 
 | Item | Value |
 |---|---:|
-| Configured F3 mode | `exploratory` |
+| Configured mode | `exploratory` |
 | Configured `n_eval` grid | `[1, 2, 4]` |
-| Configured `n_repeats` | `1` |
+| Configured repeats | `1` |
 | Benchmark `n_eval` | `1` |
 | Benchmark runtime | `469.7 s` |
 | Projected total runtime | `54.8 min` |
 | Benchmark rho | `0.5823` |
-| MATLAB method | `interventional-tree` |
-| Status | `SKIPPED` |
+| Outcome | Early stop |
 
-The `n_eval=1` row above is the guardrail benchmark used to estimate the configured exploratory run, not evidence that the larger spec-recommended grid was attempted.
-In the current code path, F3 is configured for `n_eval=[1, 2, 4]` with a single repeat, and the script runs a benchmark first before deciding whether to continue with that exploratory grid.
-F3 runs a benchmark first and exits early when the projected full runtime exceeds the configured guardrail.
-In the representative run, the script stopped intentionally because the projected runtime exceeded `20.0` minutes.
+This benchmark row is only a runtime guardrail measurement. It is not evidence that a larger tree-SHAP grid was completed.
 
 ---
 
 ## Verification
 
-This RP uses Cat A and Cat C as the primary RF03 gates.
-Cat B is retained as reference information for the baseline vs revised comparison.
+This directory uses simple local numerical checks for the validated linear paths:
 
 | Metric | Acceptance rule |
 |---|---|
-| `auc_cv` | `>= 0.85` |
-| `task_b.auc_cv_rev` | `>= 0.85` |
-| `shap_lr_spearman` | `>= 0.85` |
-| `f2_matlab_shap.zone_b_confirmed` | `true` |
+| Logistic-regression ROC-AUC CV | `>= 0.85` |
+| Revised logistic-regression ROC-AUC CV | `>= 0.85` |
+| Python linear-SHAP consistency rho | `>= 0.85` |
+| MATLAB analytical linear-SHAP match | matched-case rho should remain high; representative validated value is `0.9274` |
 
 Interpretation:
 
-- The LR baseline remains comfortably above the minimum AUC threshold
-- The F2 path is the primary validated MATLAB-side reproduction result
-- F3 is not yet a completed zone-evaluable study under the current runtime guardrail
-- In addition to the current runtime guardrail, the current exploratory grid `n_eval=[1, 2, 4]` does not meet the spec-side minimum formal Zone-evaluation requirement of `n_eval>=64`
+- The logistic-regression baseline is strong enough for the intended comparison.
+- The MATLAB analytical linear-SHAP path is the main validated reproduction result in this RP.
+- The tree-based path is still exploratory and should not be read as a completed MATLAB-vs-Python equivalence claim.
+
+---
+
+## Differences from the Paper
+
+| Difference | Details |
+|---|---|
+| Reference basis | This reproduction treats Python SHAP as the operational reference and asks how closely MATLAB can reproduce it |
+| Linear path | MATLAB uses an analytical linear-SHAP formula rather than calling the Python explainer directly |
+| Tree path | Tree-based SHAP is treated as a feasibility study, not as a full equivalence claim |
+| Dataset/task choice | This RP focuses on BBBP classification with ECFP4 fingerprints rather than the original paper's broader application mix |
 
 ---
 
 ## Discussion
 
-### Main differences from the paper
-
-| Difference | Details |
-|---|---|
-| Reference basis | This RP uses Python SHAP as the operational reference and asks how closely MATLAB can reproduce it |
-| F2 scope | Linear-SHAP is reproduced analytically rather than by calling a Python explainer from MATLAB |
-| F3 scope | Tree-based SHAP is treated as a feasibility-bounded comparison experiment, not as a claim of full MATLAB equivalence |
-
-### Practical takeaway
-
-- RP05 is already useful if the goal is to validate a MATLAB-side linear-SHAP workflow against a Python reference
-- RP05 is still runtime-constrained if the goal is a full tree-SHAP reproduction in MATLAB on 2048-bit BBBP features
-- F3 redesign ideas and benchmark-policy details belong in [F3_spec.md](./F3_spec.md), not in the top-level README
+- This reproduction is already useful if your goal is to validate a MATLAB-side linear-SHAP workflow against a Python reference.
+- The strongest result here is not that "MATLAB SHAP matches Python everywhere", but that the analytical linear case matches well when the model setup is aligned.
+- The tree-based path remains limited by runtime in the current workflow. `F3_spec.md` contains the broader benchmark design, but the default script path does not complete that larger study.
 
 ---
 
@@ -196,8 +214,8 @@ Interpretation:
 | `README.md` | English canonical README |
 | `README.jp.md` | Japanese companion README |
 | `rp05_shap.m` | Main MATLAB reproduction script |
-| `rp05_shap_core.py` | Python reference workflow and MAT export |
-| `F3_spec.md` | Detailed F3 specification |
+| `rp05_shap_core.py` | Python reference workflow and export helpers |
+| `F3_spec.md` | Detailed exploratory tree-SHAP specification |
 | `lock_template.json` | Runtime metadata template |
 
-Running the script also creates local outputs under `result/runs/<ts>/`, including metrics, status records, and environment snapshots.
+Running the script also creates local runtime outputs such as metrics, plots, and environment snapshots under a run directory.

@@ -7,6 +7,21 @@ It is the baseline reproduction for the ESOL series: the main goal is to show wh
 
 ---
 
+## Key Takeaway
+
+- This RP reproduces the ESOL idea on the public MoleculeNet ESOL dataset with RDKit descriptor definitions, not Delaney's original software environment.
+- A representative 5-fold cross-validation result is `RMSE ~= 1.02` and pooled out-of-fold `R^2 ~= 0.76`.
+- Exact coefficient or metric agreement with Delaney (2004) is not expected because both the `LogP` source and the public dataset size differ from the original paper.
+
+### Minimal Code Example
+
+```matlab
+X = [descTbl.LogP, descTbl.MolWt, descTbl.NumRotatableBonds, descTbl.AromaticProportion];
+mdl = fitlm(X, y, "VarNames", {'LogP', 'MolWt', 'RotBonds', 'AroProp', 'logS'});
+```
+
+---
+
 ## Overview
 
 | Field | Value |
@@ -40,7 +55,8 @@ Because of those differences, this RP should be read as a faithful public-datase
 
 ## Environment
 
-Actual runtime versions are written to `result/runs/<timestamp>/lock_snapshot.json` after execution.
+After execution, the script writes a local environment snapshot to `result/runs/<timestamp>/lock_snapshot.json`.
+Paths under `result/runs/...` in this README are local runtime artifact paths from this workspace, not assumed public repository links.
 
 | Item | Requirement |
 |---|---|
@@ -76,11 +92,10 @@ Actual runtime versions are written to `result/runs/<timestamp>/lock_snapshot.js
 Use MATLAB from the project root and run:
 
 ```matlab
-cd repro/rp00_esol
-edit rp00_esol_pilot.m
+run("repro/rp00_esol/rp00_esol_pilot.m")
 ```
 
-Then execute the script section by section, or run the full script in MATLAB if your local setup is already initialized.
+You can also open the script and execute it section by section if you want to inspect intermediate tables and plots.
 
 Prerequisites:
 
@@ -116,7 +131,7 @@ Representative first-run result (`2026-06-19`):
 |---|---|---|
 | RMSE (full dataset fit) | `1.0116` | Descriptive only |
 | R^2 (full dataset fit) | `0.7680` | Descriptive only |
-| RMSE (5-fold CV, pooled OOF) | about `1.02` | Primary RF03 RMSE criterion |
+| RMSE (5-fold CV, pooled OOF) | about `1.02` | Main accuracy summary used by later ESOL reproductions |
 | RMSE (5-fold CV, fold average) | `1.0166 +/- 0.0243` | Reference summary across folds |
 | R^2 (5-fold CV, pooled OOF) | about `0.76` | Main cross-validation signal |
 
@@ -141,7 +156,7 @@ AroProp      -0.422
 ## Verification
 
 This RP is a baseline calibration run for the ESOL workflow, not a pass/fail verification run by itself.
-The practical acceptance range established here becomes the binding RF03 criterion for RP01 onward:
+The practical acceptance range established here is used as the acceptance target for later ESOL reproductions:
 
 | Metric | Practical target |
 |---|---|

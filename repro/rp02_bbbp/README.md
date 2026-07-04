@@ -1,10 +1,10 @@
 # RP02: MoleculeNet BBBP Classification Baseline
 
-[日本語 README](./README.jp.md)
+[日本語README](./README.jp.md)
 
-This reproduction builds a public EasyMolKit baseline for the MoleculeNet BBBP task from Wu et al. (2018).
-The canonical path is a Morgan ECFP4 plus logistic-regression classifier evaluated with nested cross-validation.
-It also keeps the diagnostic runs needed to explain why the current sklearn baseline replaced the earlier MATLAB `fitclinear` baseline.
+This reproduction provides a public EasyMolKit baseline for the MoleculeNet BBBP task from Wu et al. (2018).
+The main path is a Morgan ECFP4 plus logistic-regression classifier evaluated with nested cross-validation in sklearn.
+It also keeps a small set of supporting diagnostics that explain why this sklearn baseline replaced the earlier MATLAB `fitclinear` baseline.
 
 ---
 
@@ -17,28 +17,28 @@ It also keeps the diagnostic runs needed to explain why the current sklearn base
 | Task | Binary blood-brain barrier permeability classification (`BBB+` vs `BBB-`) |
 | Model | Logistic regression (L2) with Morgan ECFP4 fingerprints |
 | Data | MoleculeNet BBBP (`2,039` valid molecules) |
-| Main takeaway | Representative validated run `20260701_210031_rp02_bbbp` gives nested-CV ROC-AUC `0.9143 +/- 0.0089` from `rp02_bbbp.m` Section 2 / `metrics.json`, using `outer_seed=42` and `inner_seed=7` |
+| Main takeaway | The representative sklearn nested-CV baseline reaches ROC-AUC `0.9143 +/- 0.0089` with `outer_seed=42` and `inner_seed=7`; the earlier MATLAB baseline was lower mainly because of solver and regularization behavior rather than a data issue |
 
 ---
 
-## What This Reproduction Covers
+## Scope
 
-The main script establishes one public baseline and three supporting diagnostics.
+RP02 contains one main public baseline and three supporting diagnostics.
 
 - Canonical baseline: sklearn `LogisticRegression` with outer 5-fold stratified CV and inner 3-fold `C` selection
 - Historical baseline audit: comparison against the older MATLAB `fitclinear` path
-- MATLAB parity study: diagnostic runs showing MATLAB `lbfgs` can approach the sklearn result when it uses its own optimal regularization
-- Scaffold-split study: a separate estimate showing how much of the Wu et al. gap comes from split strategy
+- MATLAB parity study: diagnostic runs showing MATLAB `lbfgs` can approach the sklearn result when it selects its own regularization
+- Scaffold-split study: a separate estimate of how much of the Wu et al. gap comes from split strategy
 
-For GitHub-facing use, the primary result of RP02 is the sklearn nested-CV baseline.
-The diagnostic scripts remain in the directory for reproducibility and auditability.
+For ordinary downstream comparison, use the sklearn nested-CV baseline as the primary RP02 result.
+Use the diagnostic scripts only when you need to understand solver sensitivity, regularization sensitivity, or the scaffold-split gap.
 
 ---
 
 ## Environment
 
-Actual runtime versions are written to `result/runs/<timestamp>/lock_snapshot.json` after execution.
-The representative README values below use `result/runs/20260701_210031_rp02_bbbp/lock_snapshot.json`.
+Actual runtime versions are recorded after each run in a local artifact at `result/runs/<timestamp>/lock_snapshot.json`.
+The representative values below come from the local run directory `result/runs/20260701_210031_rp02_bbbp/`.
 
 | Item | Requirement |
 |---|---|
@@ -62,13 +62,13 @@ The representative README values below use `result/runs/20260701_210031_rp02_bbb
 - **License**: Distributed by DeepChem; see the upstream dataset and Martins et al. (2012) for original provenance
 - **Cache path**: `data/benchmark/bbbp.csv`
 - **Count used here**: `2,039` valid molecules (`metrics.json -> n_valid`)
-- **Excluded rows**: `11` SMILES parse failures; the total exclusion count is reproducible from the loader, but the per-label breakdown is not currently saved as a dedicated artifact
+- **Excluded rows**: `11` SMILES parse failures; the total count is tracked, but per-label exclusions are not saved as a dedicated published artifact in the current RP
 
 ---
 
-## How to Run
+## Script
 
-Use MATLAB from the project root and run:
+Run the reproduction from the project root in MATLAB:
 
 ```matlab
 cd repro/rp02_bbbp
@@ -83,7 +83,7 @@ Prerequisites:
 - `emk.setup.initPython()` works in your local environment
 - RDKit is available in the configured Python environment
 
-Main scripts:
+Main source files:
 
 ```text
 repro/rp02_bbbp/rp02_bbbp.m
@@ -103,25 +103,27 @@ High-level flow:
 | Section 2 | Run sklearn nested CV from `rp02_sklearn_core.py` |
 | Section 2b | Re-run MATLAB `fitclinear` on the same folds for diagnosis |
 | Section 2c | Run scaffold-based nested CV for comparison with Wu et al. |
-| Section 3 | RF03 verification and comparison logging |
+| Section 3 | Check the acceptance metric |
 | Section 4 | Save pseudo-ROC artifacts |
-| Section 5 | Save metrics, fold indices, and version lock data |
+| Section 5 | Save metrics, fold indices, and version-lock data |
+
+Running the script creates local outputs under `result/runs/<timestamp>/`, including metrics, pseudo-ROC artifacts, fold indices, diagnostic JSON files, and environment snapshots.
 
 ---
 
 ## Result
 
-Representative validated baseline run: `result/runs/20260701_210031_rp02_bbbp` (`2026-07-01`)
+Representative validated local run: `result/runs/20260701_210031_rp02_bbbp` (`2026-07-01`)
 
 | Metric | Value | Provenance |
 |---|---|---|
 | ROC-AUC (nested CV, outer 5-fold mean) | `0.9143 +/- 0.0089` | `rp02_bbbp.m` Section 2, `metrics.json -> auc_cv / auc_cv_std`, `rp02_sklearn_core.py` with `outer_seed=42`, `inner_seed=7` |
 | Pseudo-ROC AUC | `0.9130` | `rp02_bbbp.m` Section 4, `metrics.json -> auc_pseudo_roc`; descriptive only |
 | Scaffold 5-fold ROC-AUC | `0.8832 +/- 0.0173` | `rp02_bbbp.m` Section 2c, `metrics.json -> scaffold_cv.auc_cv / auc_cv_std` |
-| Historical MATLAB `fitclinear` baseline | `0.8826 +/- 0.0220` | `a1_diagnosis_run.m`, artifact `result/runs/20260621_204831_a1_auc_gap/a1_diagnosis.json -> auc_rp02_matlab` and fold spread |
-| MATLAB `lbfgs` diagnostic best case | `0.9084 +/- 0.0095` | `r1c_matlab_nested_cv.m` Section 3b fair nested CV, artifact `result/runs/20260626_103836_r1c_nested/r1c_results.json -> section3b` |
+| Historical MATLAB `fitclinear` baseline | `0.8826 +/- 0.0220` | `a1_diagnosis_run.m`, local artifact `result/runs/20260621_204831_a1_auc_gap/a1_diagnosis.json -> auc_rp02_matlab` |
+| MATLAB `lbfgs` diagnostic best case | `0.9084 +/- 0.0095` | `r1c_matlab_nested_cv.m` Section 3b, local artifact `result/runs/20260626_103836_r1c_nested/r1c_results.json -> section3b` |
 
-Representative runtime environment from `lock_snapshot.json`:
+Representative runtime environment from the same local run:
 
 | Item | Value |
 |---|---|
@@ -132,26 +134,26 @@ Representative runtime environment from `lock_snapshot.json`:
 
 Notes:
 
-- The current public baseline is the `inner_seed=7` path used by `rp02_bbbp.m` and saved in `20260701_210031_rp02_bbbp`.
-- `rp02_sklearn_core.py` also documents a historical certified run with `inner_seed=42`, which produced `AUC=0.9118`. Do not mix that historical run with the current README headline value.
-- `GCN_AUC_RP03 = 0.9151` in `rp02_bbbp.m` Section 3 is a manually copied comparison constant from RP03. If RP03 is re-run, that value must be updated there before reusing the comparison text.
-- `r1c_matlab_nested_cv.m` Section 3a fixed-Lambda sweep is a reference experiment that selects Lambda by directly looking at outer test-fold AUC. Even when it lands on the same numeric value as Section 3b in a particular run, treat Section 3a as optimistic support only, not as an unbiased generalization estimate.
+- The current headline value is pinned to the `inner_seed=7` run saved in `20260701_210031_rp02_bbbp`.
+- `rp02_sklearn_core.py` also documents a historical run with `inner_seed=42` that produced `AUC=0.9118`; treat that as historical context, not as the README headline result.
+- `GCN_AUC_RP03 = 0.9151` in `rp02_bbbp.m` Section 3 is a manually copied comparison constant from RP03. If RP03 is re-run, update that constant before reusing comparison text based on it.
+- `r1c_matlab_nested_cv.m` Section 3a is intentionally secondary because it chooses Lambda while looking at outer-fold performance. Use Section 3b as the fairer MATLAB comparison.
 
 ---
 
 ## Verification
 
-This RP uses a single RF03 Cat A acceptance rule for the public baseline:
+This reproduction uses one practical acceptance rule for the main public baseline:
 
-| Metric | Practical target |
-|---|---|
-| Nested-CV ROC-AUC | `>= 0.85` |
+| Metric | Criterion | Rationale |
+|---|---|---|
+| Nested-CV ROC-AUC | `>= 0.85` | Random stratified nested CV is easier than the fixed scaffold-split setting in Wu et al., and the representative sklearn baseline is stably around the low `0.91` range |
 
-Why this threshold is reasonable:
+Interpretation notes:
 
-- The public RP02 baseline uses random stratified nested CV, which is easier than the fixed scaffold-split setting reported by Wu et al.
-- The representative sklearn baseline is stable around the low `0.91` range, so `0.85` leaves room for ordinary environment drift without weakening the check too far
-- Pseudo-ROC AUC is not used for pass/fail; only the nested-CV mean is authoritative
+- Pass/fail is based on the nested-CV mean ROC-AUC only.
+- Pseudo-ROC AUC is descriptive and should not replace the nested-CV mean as the acceptance metric.
+- Scaffold-split AUC is a diagnostic comparison to the paper, not the acceptance metric for this RP.
 
 ---
 
@@ -168,20 +170,20 @@ Why this threshold is reasonable:
 
 ### Why the old MATLAB baseline was replaced
 
-- The historical A1 audit isolates the original `0.8826` gap at fixed `C=1.0`: `solver_contribution = +0.0191` and `fold_split_contribution = +0.0079`, both from `result/runs/20260621_204831_a1_auc_gap/a1_diagnosis.json`.
-- A positive `fold_split_contribution` means the sklearn stratified folds were more favorable than the MATLAB `cvpartition` folds in that audit setting, raising mean AUC by about `0.0079`.
+- The historical A1 audit isolates the old `0.8826` gap under fixed `C=1.0`, with `solver_contribution = +0.0191` and `fold_split_contribution = +0.0079` in the local artifact `result/runs/20260621_204831_a1_auc_gap/a1_diagnosis.json`.
+- A positive `fold_split_contribution` means the sklearn stratified folds in that audit were slightly more favorable than the MATLAB `cvpartition` folds, raising mean AUC by about `0.0079`.
 - The fair MATLAB parity check is `r1c_matlab_nested_cv.m` Section 3b, where MATLAB `lbfgs` selects its own `Lambda` by inner CV and reaches `0.9084 +/- 0.0095`, leaving a residual sklearn gap of `+0.0058`.
-- `r1c_matlab_nested_cv.m` Section 3a fixed-Lambda sweep is methodologically optimistic because it chooses the best Lambda while looking at outer test-fold performance. Use Section 3b nested CV as the primary comparison result.
-- The terms are intentionally not interchangeable: A1 uses `solver_contribution` for a fixed-`C` historical audit, while `rp02_bbbp.m` Section 2b uses `solver_gap` and `regularization_gap` for a different matched-fold diagnostic.
+- `r1c_matlab_nested_cv.m` Section 3a is more optimistic because it chooses the best Lambda while looking at outer-fold performance. Treat Section 3b as the primary MATLAB comparison.
+- The diagnostic terms are not interchangeable: A1 uses `solver_contribution` for a fixed-`C` historical audit, while `rp02_bbbp.m` Section 2b uses `solver_gap` and `regularization_gap` for a matched-fold diagnostic.
 
 ### Practical takeaway
 
-If you need the public RP02 baseline for later comparisons, use the sklearn nested-CV ROC-AUC of `0.9143 +/- 0.0089` from `20260701_210031_rp02_bbbp`.
-If you need to understand solver sensitivity, fold sensitivity, or the scaffold-split gap, use the diagnostic artifacts in this directory rather than treating those studies as the primary benchmark.
+If you need the main RP02 baseline for later comparisons, use the sklearn nested-CV ROC-AUC of `0.9143 +/- 0.0089` from `20260701_210031_rp02_bbbp`.
+If you need to understand solver sensitivity, fold sensitivity, or the scaffold-split gap, use the diagnostic source files in this directory and treat their local runtime artifacts as supporting evidence rather than as the main benchmark.
 
 ---
 
-## Files
+## Related Files
 
 | File | Content |
 |---|---|
@@ -191,7 +193,5 @@ If you need to understand solver sensitivity, fold sensitivity, or the scaffold-
 | `rp02_sklearn_core.py` | Python nested-CV core |
 | `r1b_solver.m` | Solver comparison diagnostic |
 | `r1c_matlab_nested_cv.m` | MATLAB nested-CV diagnostic |
-| `a1_diagnosis_run.m` / `a1_diagnosis.py` | Historical A1 audit scripts |
-| `lock_template.json` | Runtime metadata template |
-
-Running the scripts also creates local outputs under `result/runs/<ts>/`, including metrics, pseudo-ROC artifacts, fold indices, diagnostic JSON files, and environment snapshots.
+| `a1_diagnosis_run.m` / `a1_diagnosis.py` | Historical audit scripts |
+| `lock_template.json` | Version-lock schema template |

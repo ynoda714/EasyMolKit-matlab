@@ -2,9 +2,20 @@
 
 [日本語版 README](README.jp.md)
 
-> **Purpose**: Reproduce the Delaney (2004) ESOL linear QSAR on EasyMolKit and
-> evaluate whether the `L05` descriptor extension (`TPSA`, `HBD`, `HBA`,
-> `FractionCSP3`, `QED`) improves `logS` prediction.
+> **Purpose**: Reproduce the Delaney (2004) ESOL linear QSAR on EasyMolKit and evaluate whether the `L05` descriptor extension (`TPSA`, `HBD`, `HBA`, `FractionCSP3`, `QED`) improves `logS` prediction.
+
+---
+
+## Key Takeaway
+
+This reproduction shows that the original 4-descriptor ESOL model is reproducible on EasyMolKit, and that the 9-descriptor `L05` extension gives a modest but consistent improvement in 5-fold CV on the MoleculeNet ESOL table (`RMSE 1.0166 -> 0.9798`, `R^2 0.7638 -> 0.7804`).
+
+One implementation detail matters for reruns: the RNG is re-seeded immediately before `cvpartition`, so the fold split remains stable even if earlier sections later start consuming RNG state.
+
+```matlab
+rng(42, "twister");
+cv = cvpartition(nValid, "KFold", 5);
+```
 
 ---
 
@@ -24,7 +35,7 @@
 
 ## Environment
 
-Actual runtime versions are recorded in `result/runs/<timestamp>/lock_snapshot.json`.
+Actual runtime versions are recorded in the local runtime artifact `result/runs/<timestamp>/lock_snapshot.json`.
 
 | Item | Requirement |
 |---|---|
@@ -53,8 +64,7 @@ Actual runtime versions are recorded in `result/runs/<timestamp>/lock_snapshot.j
 | FractionCSP3 | RDKit | recorded at runtime | `CalcFractionCSP3` |
 | QED | RDKit | recorded at runtime | `rdkit.Chem.QED.qed` |
 
-> **Note**: `AromaticProportion` is computed from RDKit `GetIsAromatic()`.
-> Delaney's original `clogP` and this RP's RDKit `MolLogP` are not identical.
+> **Note**: `AromaticProportion` is computed from RDKit `GetIsAromatic()`. Delaney's original `clogP` and this RP's RDKit `MolLogP` are not identical.
 
 ---
 
@@ -65,7 +75,7 @@ Actual runtime versions are recorded in `result/runs/<timestamp>/lock_snapshot.j
 - **License**: no explicit license statement, but widely used as a public benchmark
 - **Cache path**: `data/benchmark/esol.csv`
 - **Count**: 1,128 molecules (16 fewer than the paper's 1,144)
-- **Data hash**: `dataset_sha256` in `result/runs/<ts>/lock_snapshot.json`
+- **Data hash**: `dataset_sha256` in the local runtime artifact `result/runs/<ts>/lock_snapshot.json`
 
 ---
 
@@ -79,28 +89,27 @@ repro/rp01_esol/rp01_esol.m
 
 | Section | Content |
 |---|---|
-| Section 0 | setup, environment capture, RF03 criteria load from `lock_template.json`, and RNG initialization with `rng(42, "twister")` |
+| Section 0 | setup, environment capture, load CV criteria from `lock_template.json`, and initialize `rng(42, "twister")` |
 | Section 1 | load ESOL data and compute dataset SHA-256 |
 | Section 2 | parse SMILES and compute descriptors |
 | Section 3 | train Model A / Model B, compute full-dataset fit metrics, extract coefficients, and run TPSA sign verification |
 | Section 4 | inspect multicollinearity via VIF |
 | Section 5 | re-seed with `rng(42, "twister")` and run 5-fold CV |
 | Section 6 | paired t-test for Model A vs Model B |
-| Section 7 | RF03 verification |
-| Section 8 | save outputs (`metrics.json`, `predictions.csv`, `lock_snapshot.json`) |
+| Section 7 | evaluate acceptance thresholds |
+| Section 8 | save local outputs (`metrics.json`, `predictions.csv`, `lock_snapshot.json`) |
 
 ### Section 3 diagnostic note
 
-Section 3 includes a `TPSA` sign verification (`B2`) diagnostic. The script compares the marginal Pearson correlation `corr(TPSA, logS)` with the partial regression coefficient sign of `TPSA` in Model B. If the signs reverse, the script logs the correlations of `TPSA` with `LogP`, `HBD`, and `HBA` to support a multicollinearity-based interpretation. The same summary is archived in `metrics.json` under `tpsa_b2`.
+Section 3 includes a `TPSA` sign verification (`B2`) diagnostic. The script compares the marginal Pearson correlation `corr(TPSA, logS)` with the partial regression coefficient sign of `TPSA` in Model B. If the signs reverse, the script logs the correlations of `TPSA` with `LogP`, `HBD`, and `HBA` to support a multicollinearity-based interpretation. The same summary is stored in the local runtime output `metrics.json` under `tpsa_b2`.
 
 ---
 
 ## Result
 
-Initial run date: 2026-06-19. Latest verified run: 2026-06-30.
-Validated artifact: `result/runs/20260630_031306_rp01_esol/`.
+Initial run date: 2026-06-19. Representative local run for the numbers below: 2026-06-30. Local artifact path used for provenance: `result/runs/20260630_031306_rp01_esol/`.
 
-### Current validated status
+### Expected result from a representative local run
 
 | Metric | Value | Status |
 |---|---|---|
@@ -120,7 +129,7 @@ Validated artifact: `result/runs/20260630_031306_rp01_esol/`.
 | Training RMSE | 0.996 | Model A: 1.0094 | same 4-descriptor structure, different descriptor implementation and dataset variant |
 | Training RMSE | not reported for L05 | Model B: 0.9655 | extension model used only in this RP |
 
-### Environment from validated run
+### Environment from the representative local run
 
 | Item | Value |
 |---|---|
@@ -131,18 +140,18 @@ Validated artifact: `result/runs/20260630_031306_rp01_esol/`.
 
 ---
 
-## Verification
+## Acceptance Criteria
 
-Under RF03, Cat A is the PASS gate. The Model A vs Model B comparison is recorded as Cat B reference information.
+The primary acceptance check is whether both models remain within the CV thresholds below. The Model A vs Model B comparison is reference information for interpreting the `L05` extension, not a release gate by itself.
 
-### Cat A: Absolute thresholds
+### Primary thresholds
 
 | Metric | Criterion | Rationale |
 |---|---|---|
 | RMSE CV | `<= 1.20` | published training RMSE 0.996 plus tolerance for implementation and dataset differences |
-| R^2 CV | `>= 0.75` | fixed lower bound based on the earlier RP00 pilot verification |
+| R^2 CV | `>= 0.75` | fixed lower bound carried forward from the earlier RP00 pilot verification |
 
-### Cat B: Relative comparison
+### Reference comparison
 
 | Metric | Model A | Model B | Delta | t(4) | p(one-sided) |
 |---|---|---|---|---|---|
@@ -151,9 +160,9 @@ Under RF03, Cat A is the PASS gate. The Model A vs Model B comparison is recorde
 
 **Interpretation**: The L05 extension reduces CV RMSE and increases CV R^2. Both effects are significant in the fold-wise paired t-test.
 
-### Cat B2: TPSA sign verification
+### TPSA sign verification
 
-This diagnostic is not an RF03 PASS/FAIL gate, but it is part of the interpretation record for Model B. It checks whether the partial `TPSA` coefficient in the multivariate fit keeps the same sign as the marginal `TPSA`-`logS` correlation. When the sign reverses, the script logs `TPSA` correlations with `LogP`, `HBD`, and `HBA` because the most likely explanation is multicollinearity rather than a chemically meaningful isolated effect. See `metrics.json` field `tpsa_b2` and `model_b_coefficients.csv`.
+This diagnostic is not part of the primary pass/fail gate, but it is part of the interpretation record for Model B. It checks whether the partial `TPSA` coefficient in the multivariate fit keeps the same sign as the marginal `TPSA`-`logS` correlation. When the sign reverses, the script logs `TPSA` correlations with `LogP`, `HBD`, and `HBA`. A plausible explanation is multicollinearity rather than a chemically meaningful isolated effect. See the local runtime outputs `metrics.json` field `tpsa_b2` and `model_b_coefficients.csv`.
 
 ### Tolerance rationale
 
@@ -189,10 +198,16 @@ This diagnostic is not an RF03 PASS/FAIL gate, but it is part of the interpretat
 | `README.md` | canonical English README |
 | `README.jp.md` | Japanese companion README |
 | `rp01_esol.m` | main reproduction script |
-| `lock_template.json` | RF02 lock schema and RF03 criteria source |
-| `result/runs/20260630_031306_rp01_esol/metrics.json` | validated evaluation metrics, including `tpsa_b2` |
-| `result/runs/<ts>/metrics.json` | evaluation metrics for other runs |
+| `lock_template.json` | schema for runtime metadata and acceptance thresholds |
+| `repro/rp00_esol/` | earlier pilot RP |
+
+## Local Outputs Generated at Runtime
+
+These files are generated locally when the script runs and are useful for provenance or further inspection:
+
+| Local artifact path | Content |
+|---|---|
+| `result/runs/<ts>/metrics.json` | evaluation metrics, including `tpsa_b2` |
 | `result/runs/<ts>/predictions.csv` | measured values, predictions, and descriptors |
 | `result/runs/<ts>/model_b_coefficients.csv` | Model B coefficient table |
 | `result/runs/<ts>/predicted_vs_actual.png` | predicted vs actual scatter plot |
-| `repro/rp00_esol/` | earlier pilot RP |

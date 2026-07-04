@@ -2,6 +2,7 @@
 
 > **Purpose**: RF01 standard reproduction template. Every reproduction study must follow this structure.
 > Established in M-REPRO-FOUND (2026-06-19) based on lessons from RP00. RF03/RF04 were formally defined in M-REPRO-AUDIT C1/C2 (2026-06-22).
+> Header wording last synchronized with the RP00–RP07 public release set (`v1.4.2`, 2026-07-04).
 > Use `README.md` as the English canonical README and `README.jp.md` as the Japanese companion, with mutual links between them.
 > The two README files should, in principle, remain symmetric in section order, table granularity, and covered content.
 

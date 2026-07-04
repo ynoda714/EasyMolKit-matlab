@@ -9,15 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [1.4.2] - 2026-07-04
+
 ### Added
 
-**M-REPRO-SCALE2: RP09 — QED Descriptor Validation (Bickerton 2012)**
+**M-REPRO-SCALE1: RP06–RP07 public release**
 
-- `repro/rp09_qed/` — reproduces Bickerton et al. (2012) *Nature Chemistry* QED score distribution
-  for ChEMBL FDA-approved oral small molecule drugs (modern ChEMBL: 1893 valid molecules).
-  RF03 Cat A: n_valid=1893 ✅, qed_mean=0.530 ✅, frac>0.67=0.332 ✅. Cat C: QED(aspirin)=0.550 ✅.
-- `emk.dataset.chemblOralDrugs()` — ChEMBL REST API loader for oral approved drugs (max_phase=4).
-  Returns table with `SMILES`, `ChemblID`, `PrefName`; local CSV cache at `data/benchmark/`.
+- `repro/rp06_freesolv/` — FreeSolv hydration free energy regression with Morgan ECFP4 + explicit least-squares Ridge in MATLAB. Representative validated result: RMSE CV=`2.1021 +/- 0.3866`, R2 CV=`0.6985 +/- 0.0292` (RF03 PASS).
+- `repro/rp07_lipophilicity/` — MoleculeNet Lipophilicity regression with Morgan ECFP4 + MATLAB `TreeBagger`. Representative validated result: pooled OOF RMSE CV=`0.8464` (RF03 PASS).
+
+### Changed
+
+**v1.4.2 release-prep documentation sync**
+
+- `docs/repro.md` — public English reproduction index expanded from RP00–RP05 to RP00–RP07, with RP06/RP07 summary metrics aligned to the validated READMEs
+- `docs/ja/repro.ja.md` — public Japanese reproduction index expanded from RP00–RP05 to RP00–RP07
+- `repro/Template.md` / `repro/Template.jp.md` — template header notes aligned with the RP00–RP07 public release set
 
 ---
 

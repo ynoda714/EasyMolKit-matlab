@@ -1,0 +1,118 @@
+{
+  "_usage": "RF02 Version Lock + RF03 Criteria combined template for RP07 Lipophilicity LogD Regression (ECFP4 + RF). rf03_criteria encodes the acceptance thresholds (RF03); all other fields are version-lock entries (RF02). Run rp07_lipophilicity.m to generate lock_snapshot.json with actual runtime values in result/runs/<ts>/.",
+  "repro_id": "rp07_lipophilicity",
+  "paper": {
+    "title": "MoleculeNet: A Benchmark for Molecular Machine Learning",
+    "authors": "Wu, Z. et al.",
+    "year": 2018,
+    "doi": "10.1039/C7SC02664A",
+    "journal": "Chem. Sci.",
+    "volume": 9,
+    "pages": "513-530"
+  },
+  "model": "Random Forest (TreeBagger, 100 trees) with Morgan ECFP4 (radius=2, nBits=2048)",
+  "dataset": {
+    "name": "Lipophilicity (MoleculeNet / ChEMBL)",
+    "url": "https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/Lipophilicity.csv",
+    "n_molecules_total": 4200,
+    "target": "LogD at pH 7.4",
+    "cache_path": "data/benchmark/lipophilicity.csv",
+    "sha256": "FILL_IN_AFTER_FIRST_RUN"
+  },
+  "split": {
+    "method": "random 5-fold CV",
+    "seed": 42
+  },
+  "paper_protocol": {
+    "paper_recommended_split": "Random",
+    "paper_recommended_metric": "RMSE",
+    "paper_recommended_split_source": "MoleculeNet Table 1",
+    "paper_recommended_split_verified": true,
+    "paper_fixed_fraction_claim": "80/10/10",
+    "paper_fixed_fraction_verified": false,
+    "paper_fixed_fraction_note": "The exact train/valid/test fraction has not been independently re-verified from a primary source in this revision."
+  },
+  "fingerprint": {
+    "type": "Morgan ECFP4",
+    "radius": 2,
+    "n_bits": 2048,
+    "rdkit_api": "rdFingerprintGenerator.GetMorganGenerator"
+  },
+  "run_date": "YYYY-MM-DD",
+  "environment": {
+    "matlab": "R20XXx",
+    "python": "3.10.x",
+    "rdkit": "20XX.XX.X",
+    "commit": "xxxxxxx",
+    "toolboxes": {
+      "Statistics_and_Machine_Learning_Toolbox": "XX.X"
+    }
+  },
+  "rf03_criteria": {
+    "rmse_cv": {"upper": 0.90}
+  },
+  "rf03_diagnostics": {
+    "criterion_basis": "pooled_oof_predictions",
+    "rf03_gate_metrics": ["rmse_cv"],
+    "secondary_metrics": ["r2_cv_concat", "r2_cv_avg"],
+    "y_variance": null,
+    "r2_floor_from_rmse_limit": null,
+    "rmse_margin_abs": null,
+    "rmse_margin_rel": null,
+    "r2_margin_abs_vs_floor": null,
+    "r2_margin_rel_vs_floor": null,
+    "note": "R2 diagnostics are recorded for interpretation only; RF03 uses RMSE only."
+  },
+  "threshold_history": [
+    {
+      "metric": "r2_cv",
+      "value": 0.60,
+      "status": "superseded",
+      "role": "former_rf03_gate",
+      "change_basis": "historical_policy",
+      "note": "Historical RP07 gate from an earlier revision; no longer active."
+    },
+    {
+      "metric": "r2_cv",
+      "value": 0.45,
+      "status": "superseded",
+      "role": "former_rf03_gate",
+      "change_basis": "historical_policy_relaxation",
+      "note": "Historical relaxed RP07 gate from an earlier revision; removed from canonical RF03 policy."
+    },
+    {
+      "metric": "r2_cv",
+      "value": null,
+      "status": "removed",
+      "role": "secondary_diagnostic_only",
+      "change_basis": "current_policy_change",
+      "note": "R2 gate removed from RF03; R2 remains recorded for interpretation only."
+    },
+    {
+      "metric": "rmse_cv",
+      "value": 0.90,
+      "status": "active",
+      "role": "rf03_cat_a_gate",
+      "change_basis": "current_canonical_policy",
+      "note": "Pooled OOF RMSE is the sole canonical RF03 gate in the current revision."
+    }
+  ],
+  "results": {
+    "rmse_train":  null,
+    "mae_train":   null,
+    "r2_train":    null,
+    "rmse_cv":       null,
+    "rmse_cv_oof":   null,
+    "rmse_cv_mean":  null,
+    "rmse_cv_std":   null,
+    "mae_cv":        null,
+    "mae_cv_std":    null,
+    "r2_cv_avg":     null,
+    "r2_cv_std":     null,
+    "r2_cv_concat":  null,
+    "n_molecules":   null,
+    "min_leaf_size": null,
+    "num_predictors_to_sample": null
+  },
+  "rf03_pass": null
+}
