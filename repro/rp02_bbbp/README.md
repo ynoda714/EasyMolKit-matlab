@@ -136,7 +136,9 @@ Notes:
 
 - The current headline value is pinned to the `inner_seed=7` run saved in `20260701_210031_rp02_bbbp`.
 - `rp02_sklearn_core.py` also documents a historical run with `inner_seed=42` that produced `AUC=0.9118`; treat that as historical context, not as the README headline result.
-- `GCN_AUC_RP03 = 0.9151` in `rp02_bbbp.m` Section 3 is a manually copied comparison constant from RP03. If RP03 is re-run, update that constant before reusing comparison text based on it.
+- For the direct paper comparison, Wu et al. (2018) Table 6 reports BBBP scaffold-split test ROC-AUC `0.699 +/- 0.002` for `Logreg`. The `0.690 +/- 0.009` value in the same table belongs to `GC`, not `Logreg`.
+- Scaffold 5-fold ROC-AUC (`0.8832`) and Wu et al.'s scaffold-split Logreg AUC (`0.699`) both use a scaffold-based split, but they are not directly comparable; see Discussion "Why the scaffold 5-fold gap does not fully close with Wu et al." for why the residual ~0.18 gap is not explained by split strategy alone.
+- `GCN_AUC_RP03 = 0.9038` in `rp02_bbbp.m` Section 3 is a manually copied comparison constant from RP03's current canonical Python GCN ROC-AUC CV (`repro/rp03_gnn/README.md`, Run-12). An earlier `0.9151` value predated RP03's A3 test-leak fix and has been updated; if RP03 is re-run again, update this constant before reusing comparison text based on it.
 - `r1c_matlab_nested_cv.m` Section 3a is intentionally secondary because it chooses Lambda while looking at outer-fold performance. Use Section 3b as the fairer MATLAB comparison.
 
 ---
@@ -167,6 +169,18 @@ Interpretation notes:
 | Evaluation style | Wu et al. report a fixed test-set result; RP02 emphasizes cross-validation stability |
 | Hyperparameter handling | RP02 selects sklearn `C` by inner CV instead of relying on a fixed default |
 | Fingerprint implementation | RP02 uses RDKit's current Morgan fingerprint generator API |
+
+### Why the scaffold 5-fold gap does not fully close with Wu et al.
+
+RP02's own scaffold 5-fold ROC-AUC (`0.8832 +/- 0.0173`) and Wu et al.'s scaffold-split Logreg result (`0.699 +/- 0.002`, Table 6) both use a scaffold-based split, yet a ~0.18 gap remains between them. This residual gap is separate from -- and not explained by -- the random-vs-scaffold `split_gap` reported above (`aucCV - aucScaffold`), since that diagnostic only isolates the effect of switching RP02's own split strategy, not the difference between RP02's protocol and Wu et al.'s.
+
+Likely sources of the remaining gap, none of which this RP currently isolates:
+
+- **Evaluation protocol**: Wu et al.'s scaffold-split number is a single (or few-replicate) held-out extrapolative test, not a fold-averaged cross-validation; RP02's `0.8832` averages 5 scaffold folds. Fold-averaged CV and a single extrapolative held-out split can differ substantially even under the same nominal split label.
+- **Scaffold-splitter implementation**: DeepChem's scaffold splitter (used to build the Wu et al. benchmark) may generate Bemis-Murcko scaffolds, choose train/test ratios, and apply seeds differently from RP02's own scaffold-split implementation in Section 2c.
+- **Fingerprint settings**: ECFP4 radius, bit count, and count-vs-binary handling may differ between RP02 and the paper's original featurization.
+
+Readers should treat the `0.8832` vs `0.699` comparison as directionally informative only (both confirm that scaffold splits are harder than random splits) and not as a precise reproduction of Wu et al.'s evaluation protocol.
 
 ### Why the old MATLAB baseline was replaced
 

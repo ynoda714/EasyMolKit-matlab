@@ -15,15 +15,16 @@ This reproduction studies how closely a MATLAB workflow can reproduce SHAP-style
 | Task | SHAP-based interpretation for BBBP classification |
 | Model family | Logistic regression and random forest on Morgan ECFP4 fingerprints |
 | Data | BBBP from MoleculeNet / DeepChem (`2039` valid molecules) |
+| Paper context | Rodriguez-Perez & Bajorath study SHAP on ChEMBL/ZINC activity and potency tasks with folded ECFP4 (`1024` bits), analog-series-based train/test separation, and external test evaluation; this RP uses BBBP, `2048`-bit RDKit Morgan ECFP4, and local random splits. The paper applies TreeSHAP to RF/ExtraTrees/GB and KernelSHAP to DNN -- it never applies SHAP to logistic regression |
 | Main result | MATLAB analytical linear-SHAP reaches **Spearman rho = 0.9274** against the matched Python linear-SHAP reference |
 
 ---
 
 ## Key Takeaway
 
-- The strongest validated result in this directory is the analytical MATLAB reproduction of linear SHAP for logistic regression.
+- The strongest validated result in this directory is the analytical MATLAB reproduction of linear SHAP for logistic regression -- but the paper itself never applies SHAP to logistic regression; it applies TreeSHAP to RF/ExtraTrees/GB and KernelSHAP to DNN. This RP's validated result therefore reproduces a SHAP formula for a model class the paper does not study.
 - When the regularization setting is aligned to the Python reference, the resulting feature-importance ranking is close: **rho = 0.9274**.
-- The tree-based comparison path is not yet a completed reproduction result. In the representative run, the MATLAB `shapley()` study was stopped early because projected runtime exceeded the configured guardrail.
+- The tree-based comparison path, which corresponds to the paper's actual model classes, is not yet a completed reproduction result. In the representative run, the MATLAB `shapley()` study was stopped early because projected runtime exceeded the configured guardrail.
 
 Minimal analytical formula used in the MATLAB linear path:
 
@@ -195,7 +196,9 @@ Interpretation:
 | Reference basis | This reproduction treats Python SHAP as the operational reference and asks how closely MATLAB can reproduce it |
 | Linear path | MATLAB uses an analytical linear-SHAP formula rather than calling the Python explainer directly |
 | Tree path | Tree-based SHAP is treated as a feasibility study, not as a full equivalence claim |
-| Dataset/task choice | This RP focuses on BBBP classification with ECFP4 fingerprints rather than the original paper's broader application mix |
+| Dataset/task choice | This RP focuses on BBBP classification with `2048`-bit RDKit Morgan ECFP4 fingerprints rather than the paper's ChEMBL/ZINC activity and potency tasks with folded `1024`-bit ECFP4 |
+| Validation protocol | The paper uses analog-series-based external test separation, whereas this RP uses stratified random CV plus a local 80/20 SHAP comparison split |
+| Model-class scope | The paper applies SHAP only to RF/ExtraTrees/GB (TreeSHAP) and DNN (KernelSHAP); it never applies SHAP to logistic regression. This RP's only `Validated` headline result (linear SHAP, rho = 0.9274) is for a model class the paper does not study, while the tree-SHAP path that corresponds to the paper's actual method remains `Exploratory only` (see Scope above) |
 
 ---
 
@@ -204,6 +207,7 @@ Interpretation:
 - This reproduction is already useful if your goal is to validate a MATLAB-side linear-SHAP workflow against a Python reference.
 - The strongest result here is not that "MATLAB SHAP matches Python everywhere", but that the analytical linear case matches well when the model setup is aligned.
 - The tree-based path remains limited by runtime in the current workflow. `F3_spec.md` contains the broader benchmark design, but the default script path does not complete that larger study.
+- Rodriguez-Perez & Bajorath (2020) never apply SHAP to logistic regression: their paper covers TreeSHAP on RF/ExtraTrees/GB and KernelSHAP on DNN. This RP's only `Validated` result therefore reproduces a SHAP formula for a model class outside the paper's own scope, while the tree-SHAP path that matches the paper's actual method is still exploratory. This RP should not be read as a validated reproduction of Rodriguez-Perez & Bajorath's own SHAP methodology.
 
 ---
 

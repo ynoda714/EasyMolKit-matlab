@@ -93,5 +93,7 @@ All modules run on MATLAB Online Basic (free tier).
 | RP05 | SHAP explainability on BBBP | shap.LinearExplainer + LR model | ROC-AUC CV=0.909, Spearman ρ=0.927 |
 | RP06 | Mobley & Guthrie (2014) FreeSolv | Morgan ECFP4 + explicit least-squares Ridge | RMSE CV=2.102, R²=0.699 |
 | RP07 | Wu et al. (2018) MoleculeNet Lipophilicity | Morgan ECFP4 + MATLAB Random Forest (`TreeBagger`) | pooled OOF RMSE CV=0.846 |
+| RP08 | Wu et al. (2018) MoleculeNet BACE | Morgan ECFP4 + Random Forest (nested scaffold CV) | ROC-AUC CV=0.8815 |
+| RP09 | Bickerton et al. (2012) QED descriptor validation | RDKit QED (no ML) | Tier1=PASS, Tier2 mean=0.530, frac(QED>0.67)=0.332 |
 
 Each entry lives under `repro/rp*/` and includes a MATLAB script, environment lock (`lock_template.json`), canonical English `README.md`, and optional Japanese `README.jp.md`.

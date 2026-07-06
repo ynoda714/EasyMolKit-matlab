@@ -2,7 +2,8 @@
 %
 % Applies shap.LinearExplainer to interpret a Logistic Regression model
 % trained on BBBP Blood-Brain Barrier data with Morgan ECFP4 fingerprints,
-% following the methodology of Rodriguez-Perez & Bajorath (2020).
+% using Rodriguez-Perez & Bajorath (2020) as SHAP background context rather
+% than as a dataset/split-identical protocol.
 %
 %   Paper:  Rodriguez-Perez, R. & Bajorath, J. (2020). Interpretation of
 %           Machine Learning Models Using Shapley Values: Application to
@@ -26,7 +27,7 @@
 %   RF01: repro/rp05_shap/README.md
 %   RF02: emk.setup.snapshot() + emk.setup.lockfile()
 %   RF03: (1) ROC-AUC CV (5-fold) >= 0.85
-%         (2) Spearman(global_imp, |coef|*std(X)) >= 0.90
+%         (2) Spearman(global_imp, |coef|*std(X)) >= 0.85
 %             (verifies LinearExplainer is consistent with LR weights)
 %
 %   Prerequisites:

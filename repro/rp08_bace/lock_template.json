@@ -1,0 +1,99 @@
+{
+  "_usage": "RF02 Version Lock template for RP08 BACE Classification (ECFP4 + RF, Scaffold CV). Run rp08_bace.m to generate lock_snapshot.json with actual values in result/runs/<ts>/.",
+  "_note": "This file defines the lock schema. Actual values are filled in by emk.setup.lockfile(snap, filePath) after each successful run.",
+  "repro_id": "rp08_bace",
+  "paper": {
+    "title": "MoleculeNet: A Benchmark for Molecular Machine Learning",
+    "authors": "Wu, Z. et al.",
+    "year": 2018,
+    "doi": "10.1039/C7SC02664A",
+    "journal": "Chem. Sci.",
+    "volume": 9,
+    "pages": "513-530",
+    "auc_reference": 0.867,
+    "auc_reference_source": "Wu et al. 2018 Table 3 reports BACE conventional-methods RF AUC-ROC = 0.867 on the test subset"
+  },
+  "model": "Random Forest (sklearn RandomForestClassifier) with Morgan ECFP4 (radius=2, nBits=2048)",
+  "dataset": {
+    "name": "BACE (MoleculeNet / DeepChem)",
+    "url": "https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/bace.csv",
+    "n_molecules_total": 1513,
+    "n_molecules_reported_in_table1": 1513,
+    "n_molecules_reported_in_text": 1522,
+    "n_molecules_note": "MoleculeNet Table 1 and the current DeepChem-hosted CSV both show 1513 rows for BACE, while the BACE dataset-description text is often cited as 1522 compounds; the discrepancy remains unresolved.",
+    "n_active": null,
+    "n_inactive": null,
+    "cache_path": "data/benchmark/bace.csv",
+    "sha256": "f3fb9ce90bada3e2bd6148b0df13f8f8145a357bf87df0dd5b391ede974fc737"
+  },
+  "split": {
+    "method": "scaffold 5-fold GroupKFold (Bemis-Murcko generic scaffolds)",
+    "note": "Wu et al. use a fixed 80/10/10 scaffold split. This reproduction uses 5-fold scaffold GroupKFold nested CV for uncertainty estimation; see README.md Discussion.",
+    "scaffold_definition": "MurckoScaffold.MurckoScaffoldSmiles(includeChirality=False)",
+    "seed": null,
+    "note_seed": "GroupKFold is deterministic by insertion order; no random seed required"
+  },
+  "fingerprint": {
+    "type": "Morgan ECFP4",
+    "radius": 2,
+    "n_bits": 2048,
+    "rdkit_api": "rdFingerprintGenerator.GetMorganGenerator"
+  },
+  "hyperparameter_search": {
+    "n_estimators_grid": [50, 100, 200, 500],
+    "selection": "inner 3-fold scaffold GroupKFold, best AUC"
+  },
+  "diagnostics_config": {
+    "rf_seed_panel": {
+      "seed_list": [42, 43, 44, 45, 46, 47, 48, 49, 50, 51],
+      "role": "low-cost sensitivity panel for RF internal randomness; diagnostic only"
+    },
+    "group_order_panel": {
+      "order_seed_list": [101, 102, 103, 104, 105, 106, 107, 108, 109, 110],
+      "role": "low-cost sensitivity panel for deterministic scaffold-group ordering; diagnostic only and partially sklearn-implementation-dependent"
+    },
+    "class_imbalance_warning": {
+      "minority_fraction_below": 0.05,
+      "minority_count_below": 10,
+      "role": "warning-only empirical heuristic for severely imbalanced held-out folds; not a statistically derived cutoff"
+    },
+    "single_fold_guard": {
+      "margin_above_rf03_lower": 0.02,
+      "role": "warning buffer for minimum single-fold AUC across canonical and sensitivity-panel runs"
+    },
+    "valid_auc_margin_warning": {
+      "top_minus_runner_up_below": 0.005,
+      "role": "warning-only empirical heuristic for near-tied validation AUC model selection; not a statistically derived cutoff"
+    },
+    "meta_scaffold_sensitivity": {
+      "fixed_split_gap_vs_canonical_at_or_above": 0.03,
+      "canonical_signature_any_match_count_at_or_above": 3,
+      "warning_signal_count_at_or_above": 3,
+      "role": "meta-diagnostic thresholds for summarizing evidence that scaffold composition sensitivity explains the observed behavior"
+    }
+  },
+  "run_date": null,
+  "run_dir": null,
+  "environment": {
+    "matlab": "R20XXx",
+    "python": "3.10.x",
+    "rdkit": "20XX.XX.X",
+    "scikit_learn": "1.X.X",
+    "commit": "xxxxxxx"
+  },
+  "rf03_criteria": {
+    "auc_cv": {"lower": 0.78}
+  },
+  "results": {
+    "_note_auc_std": "auc_cv_std uses ddof=1 (sample std, n-1 denominator) as a fold-summary diagnostic only.",
+    "auc_cv": null,
+    "auc_cv_std": null,
+    "auc_cv_naive_sem": null,
+    "auc_cv_naive_t95_half_width": null,
+    "auc_pseudo_roc": null,
+    "n_unique_scaffolds": null,
+    "review_required": null,
+    "overall_pass": null
+  },
+  "rf03_pass": null
+}

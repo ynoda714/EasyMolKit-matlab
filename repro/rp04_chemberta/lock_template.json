@@ -62,6 +62,11 @@
       "chemberta_vs_rp02": null,
       "chemberta_vs_rp03": null
     },
+    "paper_reference": {
+      "bbbp_split": "scaffold 80/10/10",
+      "chemberta_10m_roc_auc": 0.643,
+      "d_mpnn_roc_auc": 0.708
+    },
     "task_a_comparison": {
       "auc_128": null,
       "std_128": null,

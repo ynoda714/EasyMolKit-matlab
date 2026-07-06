@@ -8,7 +8,7 @@
 
 ## Key Takeaway
 
-This reproduction shows that the original 4-descriptor ESOL model is reproducible on EasyMolKit, and that the 9-descriptor `L05` extension gives a modest but consistent improvement in 5-fold CV on the MoleculeNet ESOL table (`RMSE 1.0166 -> 0.9798`, `R^2 0.7638 -> 0.7804`).
+This reproduction shows that the original 4-descriptor ESOL model is reproducible on EasyMolKit, and that the 9-descriptor `L05` extension gives a modest but consistent improvement in 5-fold CV on the MoleculeNet ESOL table (`RMSE 1.0166 -> 0.9798`, `R^2 0.7638 -> 0.7804`). Most of that improvement traces to `FractionCSP3` and `QED`; Delaney's own descriptor screening found `TPSA`, `HBD`, and `HBA` non-significant, and this RP's `HBD` coefficient is likewise non-significant (see Discussion).
 
 One implementation detail matters for reruns: the RNG is re-seeded immediately before `cvpartition`, so the fold split remains stable even if earlier sections later start consuming RNG state.
 
@@ -29,7 +29,7 @@ cv = cvpartition(nValid, "KFold", 5);
 | Model A | 4-descriptor linear regression: `LogP + MolWt + RotBonds + AroProp` |
 | Model B | 9-descriptor linear regression: Model A + `TPSA + HBD + HBA + FractionCSP3 + QED` |
 | Data | ESOL / MoleculeNet (1,128 molecules) |
-| Published metric | Delaney Table 2: training RMSE = 0.996 |
+| Published metric | Delaney reports `R^2 = 0.72, SE = 0.97` for the larger training table and `R^2 = 0.69, SE = 1.01` for the ESOL subset table |
 
 ---
 
@@ -74,7 +74,7 @@ Actual runtime versions are recorded in the local runtime artifact `result/runs/
 - **URL**: `https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/delaney-processed.csv`
 - **License**: no explicit license statement, but widely used as a public benchmark
 - **Cache path**: `data/benchmark/esol.csv`
-- **Count**: 1,128 molecules (16 fewer than the paper's 1,144)
+- **Count**: 1,128 molecules in the public MoleculeNet table; Delaney's full training setup spans 2,874 molecules, while the often-cited 1,144 count refers only to the supporting-information "small" subset
 - **Data hash**: `dataset_sha256` in the local runtime artifact `result/runs/<ts>/lock_snapshot.json`
 
 ---
@@ -126,8 +126,8 @@ Initial run date: 2026-06-19. Representative local run for the numbers below: 20
 
 | Metric | Paper | This RP | Note |
 |---|---|---|---|
-| Training RMSE | 0.996 | Model A: 1.0094 | same 4-descriptor structure, different descriptor implementation and dataset variant |
-| Training RMSE | not reported for L05 | Model B: 0.9655 | extension model used only in this RP |
+| Training fit reference | `R^2 = 0.72`, `SE = 0.97` (larger training table) | Model A: `R^2 = 0.7664`, `RMSE = 1.0094` | similar scale, but not a like-for-like comparison because both data scope and descriptor definitions differ |
+| Training fit reference | not reported for L05 | Model B: `RMSE = 0.9655` | extension model used only in this RP |
 
 ### Environment from the representative local run
 
@@ -148,8 +148,8 @@ The primary acceptance check is whether both models remain within the CV thresho
 
 | Metric | Criterion | Rationale |
 |---|---|---|
-| RMSE CV | `<= 1.20` | published training RMSE 0.996 plus tolerance for implementation and dataset differences |
-| R^2 CV | `>= 0.75` | fixed lower bound carried forward from the earlier RP00 pilot verification |
+| RMSE CV | `<= 1.20` | EasyMolKit operating bound for the public MoleculeNet/RDKit workflow; intentionally looser than the representative RP00 public rerun |
+| R^2 CV | `>= 0.75` | EasyMolKit operating bound carried forward from RP00's public-dataset baseline, not a direct paper threshold |
 
 ### Reference comparison
 
@@ -167,8 +167,8 @@ This diagnostic is not part of the primary pass/fail gate, but it is part of the
 ### Tolerance rationale
 
 1. Delaney used `clogP`, while this RP uses RDKit `MolLogP`.
-2. The MoleculeNet ESOL table contains 1,128 molecules instead of the paper's 1,144.
-3. Rotatable-bond definitions may differ and can affect both coefficients and explained variance.
+2. The MoleculeNet ESOL table contains 1,128 molecules, whereas the paper's full training setup spans 2,874 molecules; the often-cited 1,144 count is only the supporting-information "small" subset.
+3. Rotatable-bond and aromatic-proportion definitions may differ and can affect both coefficients and explained variance.
 
 ---
 
@@ -178,15 +178,27 @@ This diagnostic is not part of the primary pass/fail gate, but it is part of the
 
 | Difference | Details |
 |---|---|
-| Evaluation setup | the paper reports training RMSE; this RP uses 5-fold CV as the primary metric, but also records full-dataset fit RMSE for direct comparison |
+| Evaluation setup | the paper emphasizes training-set fit; this RP uses 5-fold CV as the primary metric, but also records full-dataset fit metrics for direct comparison |
 | LogP implementation | the paper used `clogP`; this RP uses RDKit `MolLogP` |
-| Dataset size | paper: 1,144 molecules; this RP: MoleculeNet version with 1,128 |
+| Dataset scope | paper: 2,874-molecule training setup with a 1,144-molecule SI small subset; this RP: MoleculeNet version with 1,128 |
 | Diagnostic scope | this RP adds VIF and TPSA sign-verification diagnostics that were not part of the original paper |
+
+### L05 overlaps with descriptors the paper already tested and discarded
+
+Delaney's METHOD section screened nine candidate parameters and kept only four: "It was found that only the first four parameters (clogP, MWT, RB, and AP) made significant contributions to the model (absolute t-statistic > 2), and the other five parameters were discarded." The discarded set includes `H-bond donor count`, `H-bond acceptor count`, and `Polar surface area` (computed with Ertl's method, effectively the same quantity as `TPSA`) -- three of the five descriptors in this RP's `L05` extension. The paper's DISCUSSION section goes further: "Another interesting point is the complete lack of explicit H-bonding variables in the final model. They did not contribute in a significant way to the regression equation and other attempts to introduce them, such as multiplying donor and acceptor counts, failed to improve matters."
+
+In this RP's Model B, `HBD` is in fact not statistically significant (`p = 0.239`), consistent with Delaney's finding. `TPSA` (`p = 1.3e-8`) and `HBA` (`p = 6.9e-7`) are statistically significant here, but `TPSA`'s partial coefficient is sign-reversed relative to its marginal correlation, which the Section 3 diagnostic already attributes to multicollinearity rather than an isolated chemical effect. Because two of the three H-bond/PSA descriptors do not behave as genuinely new signal, the CV improvement reported above should be attributed mainly to `FractionCSP3` and `QED` -- the two `L05` descriptors Delaney's paper never tested -- rather than read as evidence against Delaney's own negative result for H-bonding/PSA descriptors.
+
+### QED overlaps structurally with six of Model B's other eight descriptors
+
+`QED` (Bickerton et al., *Nat. Chem.* 2012, "Quantifying the chemical beauty of drugs") is itself a composite desirability score computed from `MW, ALOGP, HBA, HBD, PSA, ROTB`, aromatic-ring count, and structural alerts. Six of those eight inputs (`MolWt, LogP, HBA, HBD, TPSA, RotBonds`) are already present as independent columns in Model B, so adding `QED` layers a fixed nonlinear transform of existing descriptors on top of the model rather than introducing chemistry Model B could not already access in raw form.
+
+Despite that structural overlap, `QED`'s own VIF in the representative run is `1.14` -- well below the moderate-collinearity threshold of `5` used elsewhere in this README (compare `TPSA` at `12.12` and `HBA` at `9.30`) -- and its coefficient is the most significant of the five `L05` additions (`p = 8.9e-11`). This indicates `QED` behaves mostly as a nonlinear/interaction term on Model A's descriptors rather than duplicated information, but the part of Model B's improvement attributable to `QED` should be interpreted as this composite/interaction effect, distinct from `FractionCSP3`, which is the only `L05` descriptor that is both statistically independent of the other eight and not covered by the paper's own screening.
 
 ### Main takeaways
 
 - The original 4-descriptor Delaney model is reproducible on EasyMolKit.
-- The L05 extension improves predictive accuracy under this implementation and dataset configuration.
+- The L05 extension improves predictive accuracy under this implementation and dataset configuration, but the improvement is best attributed to `FractionCSP3` and `QED` rather than to `TPSA`/`HBD`/`HBA`, which Delaney's own descriptor screening found non-significant (see above).
 - Model B shows substantial multicollinearity around `TPSA`; the `tpsa_b2` diagnostic is included so coefficient-sign interpretation is not detached from that context.
 
 ---

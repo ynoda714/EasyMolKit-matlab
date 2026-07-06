@@ -28,9 +28,14 @@
     "paper_recommended_metric": "RMSE",
     "paper_recommended_split_source": "MoleculeNet Table 1",
     "paper_recommended_split_verified": true,
+    "paper_table3_conventional_best_model": "XGBoost",
+    "paper_table3_conventional_best_rmse": 0.799,
+    "paper_table3_graph_best_model": "GC",
+    "paper_table3_graph_best_rmse": 0.655,
     "paper_fixed_fraction_claim": "80/10/10",
     "paper_fixed_fraction_verified": false,
-    "paper_fixed_fraction_note": "The exact train/valid/test fraction has not been independently re-verified from a primary source in this revision."
+    "paper_fixed_fraction_note": "The exact train/valid/test fraction has not been independently re-verified from a primary source in this revision.",
+    "paper_benchmark_note": "MoleculeNet Table 3 reports XGBoost 0.799 and GC 0.655 for Lipophilicity. RP07 does not treat 0.655 as a Random Forest benchmark constant."
   },
   "fingerprint": {
     "type": "Morgan ECFP4",
@@ -61,7 +66,7 @@
     "rmse_margin_rel": null,
     "r2_margin_abs_vs_floor": null,
     "r2_margin_rel_vs_floor": null,
-    "note": "R2 diagnostics are recorded for interpretation only; RF03 uses RMSE only."
+    "note": "R2 diagnostics are recorded for interpretation only; RF03 uses RMSE only. The RMSE gate is an RP policy threshold, not a direct paper benchmark constant."
   },
   "threshold_history": [
     {

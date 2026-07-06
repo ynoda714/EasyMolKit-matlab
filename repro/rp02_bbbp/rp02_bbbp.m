@@ -173,7 +173,7 @@ logSection("RP02", "Section 2c: Scaffold 5-fold CV (C task)", "BBBP sklearn Base
 %
 % Requires: coreScript (Section 2), csvPath (Section 1), aucCV (Section 2).
 
-WU_ET_AL_AUC = 0.690;  % Wu et al. (2018) Table 4: Circular FP + LogReg, scaffold split
+WU_ET_AL_AUC = 0.699;  % Wu et al. (2018) Table 6: BBBP Logreg test ROC-AUC, scaffold split
 
 logInfo("Running scaffold 5-fold nested CV (outer GroupKFold x inner GroupKFold C selection) ...");
 resultJsonC = pyrun([ ...
@@ -218,7 +218,7 @@ wuGap    = aucScaffold - WU_ET_AL_AUC;
 logInfo("--- C: Random vs Scaffold Gap ---");
 logInfo("  Random 5-fold   AUC = %.4f  (Section 2)", aucCV);
 logInfo("  Scaffold 5-fold AUC = %.4f  (Section 2c)", aucScaffold);
-logInfo("  Wu et al. AUC       = %.3f  (scaffold split, single test set)", WU_ET_AL_AUC);
+logInfo("  Wu et al. Logreg AUC = %.3f  (Table 6, scaffold split, single test set)", WU_ET_AL_AUC);
 logInfo("  split_gap = random - scaffold = %+.4f  (split-strategy effect)", splitGap);
 logInfo("  wu_gap    = scaffold - wu     = %+.4f  (5-fold vs single-split + dataset diff)", wuGap);
 logInfo("  total     = random - wu       = %+.4f", aucCV - WU_ET_AL_AUC);
@@ -227,9 +227,11 @@ logInfo("  total     = random - wu       = %+.4f", aucCV - WU_ET_AL_AUC);
 logSection("RP02", "Section 3: RF03 Verification", "BBBP sklearn Baseline");
 
 % L1: named constant -- MANUAL UPDATE REQUIRED if RP03 is re-run.
-% Source: result/runs/rp03_bbbp_gcn_<ts>/metrics.json "auc_test_mean" (2026-06-21).
-% Stale value produces silently incorrect comparison output in the log below.
-GCN_AUC_RP03 = 0.9151;
+% Source: repro/rp03_gnn/README.md, Python GCN ROC-AUC CV (RP03 Run-12, 2026-06-27).
+% Updated 2026-07-06: the previous 0.9151 predates RP03's A3 test-leak fix;
+% RP03's current canonical value is 0.9038. Stale value produces silently
+% incorrect comparison output in the log below.
+GCN_AUC_RP03 = 0.9038;
 % L5: 0.8826 is the historical fitclinear baseline retained for comparison.
 % It appears in metrics.json under comparison.rp02_fitclinear_auc but is NOT
 % used as an RF03 criterion -- aucCV (nested CV) is the sole pass/fail signal.
@@ -269,7 +271,7 @@ else
 end
 
 % C: standalone-section safety (primary definition in Section 2c)
-WU_ET_AL_AUC = 0.690;
+WU_ET_AL_AUC = 0.699;
 logInfo("");
 logInfo("--- C: Random vs Scaffold Split Gap (Section 2c) ---");
 if exist("aucScaffold", "var")
@@ -390,7 +392,7 @@ else
 end
 
 % C task: scaffold 5-fold CV metrics (Section 2c)
-WU_ET_AL_AUC = 0.690;  % standalone-section safety; primary definition in Section 2c
+WU_ET_AL_AUC = 0.699;  % standalone-section safety; primary definition in Section 2c
 if exist("aucScaffold", "var")
     metrics.scaffold_cv = struct( ...
         "auc_cv",             aucScaffold, ...

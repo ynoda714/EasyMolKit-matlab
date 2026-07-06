@@ -20,11 +20,23 @@
     "volume": 9,
     "pages": "513-530"
   },
+  "paper_context": {
+    "freesolv_original_paper_molecule_count": 643,
+    "moleculenet_table1_molecule_count": 643,
+    "moleculenet_recommended_split": "Random",
+    "moleculenet_recommended_metric": "RMSE",
+    "moleculenet_table3_conventional_best_model": "XGBoost",
+    "moleculenet_table3_conventional_best_rmse": 1.74,
+    "moleculenet_table3_graph_best_model": "MPNN",
+    "moleculenet_table3_graph_best_rmse": 1.15,
+    "_note": "MoleculeNet Table 1 reports 643 molecules for FreeSolv, matching Mobley & Guthrie exactly. The 642 count used in this RP (see dataset.n_molecules_total) is the row count of the publicly distributed DeepChem SAMPL.csv itself, not a MoleculeNet Table 1 value. This RP defines a local Ridge baseline in the MoleculeNet FreeSolv setting; MoleculeNet does not report Ridge as the canonical Table 3 FreeSolv benchmark result."
+  },
   "model": "Ridge Regression (fitrlinear) with Morgan ECFP4 (radius=2, nBits=2048)",
   "dataset": {
     "name": "FreeSolv (MoleculeNet / DeepChem SAMPL)",
     "url": "https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/SAMPL.csv",
     "n_molecules_total": 642,
+    "_note": "642 is the data-row count of the public DeepChem SAMPL.csv distribution (loaded as-is, no additional filtering); the original FreeSolv paper and MoleculeNet Table 1 both report 643 molecules.",
     "target": "DeltaG_exp (experimental hydration free energy, kcal/mol)",
     "cache_path": "data/benchmark/freesolv.csv",
     "sha256": "FILL_IN_AFTER_FIRST_RUN"

@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use EasyMolKit in research or teaching, please cite the repository using this metadata."
+title: "EasyMolKit"
+abstract: "An integrated Chemoinformatics environment that makes RDKit easy to use from MATLAB."
+type: software
+license: MIT
+version: 1.4.3
+authors:
+  - family-names: ynoda714
+repository-code: "https://github.com/ynoda714/EasyMolKit-matlab"
+url: "https://github.com/ynoda714/EasyMolKit-matlab"

@@ -5,7 +5,7 @@
 % test fold evaluated once only after training completes.
 % Outer fold indices aligned with RP02 for paired comparison.
 %
-%   Comparison baseline: RP02 sklearn LR, AUC=0.9118
+%   Comparison baseline: RP02 sklearn LR, AUC=0.9143
 %   RF03: ROC-AUC CV (5-fold) >= 0.85
 %
 %   Output: result/runs/rp03_gnn_<ts>/
@@ -101,7 +101,7 @@ logInfo("GCN-rev 5-fold CV: AUC = %.4f +/- %.4f", aucCV, aucStd);
 logSection("RP03", "Section 3: Comparison Report", "GCN BBBP");
 
 auc_rp02_orig = 0.8826;   % original fitclinear (biased)
-auc_rp02_rev  = 0.9118;   % sklearn LR, fair baseline
+auc_rp02_rev  = 0.9143;   % sklearn LR, fair baseline
 auc_rp03_orig = 0.9151;   % original GCN (initial evaluation)
 auc_rp03_rev  = aucCV;    % this run
 

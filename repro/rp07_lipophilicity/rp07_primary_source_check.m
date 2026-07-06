@@ -44,7 +44,7 @@ switch lower(runMode)
         error("emk:rp07ps:invalidRunMode", ...
             "Unknown RP07 primary source mode: %s (expected smoke or full).", runMode);
 end
-wuRefRmse  = 0.65;
+wuRefRmse  = 0.655;  % Wu et al. 2018 Table 3 graph-based GC benchmark
 
 mols      = cell(1, nTotal);
 validMask = false(1, nTotal);

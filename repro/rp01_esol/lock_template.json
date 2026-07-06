@@ -19,7 +19,8 @@
   "dataset": {
     "name": "ESOL (MoleculeNet / DeepChem)",
     "url": "https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/delaney-processed.csv",
-    "n_molecules_paper": 1144,
+    "n_molecules_paper_total_train": 2874,
+    "n_molecules_paper_si_small_subset": 1144,
     "n_molecules_used": 1128,
     "cache_path": "data/benchmark/esol.csv",
     "sha256": "FILL_IN_AFTER_FIRST_RUN"

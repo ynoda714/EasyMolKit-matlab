@@ -1,8 +1,10 @@
 % rp06_freesolv.m  RP06: FreeSolv Hydration Free Energy Regression (ECFP4 + Ridge)
 %
-% Reproduces the MoleculeNet (Wu et al. 2018) regression baseline for
-% hydration free energy (DeltaG_hyd) on the FreeSolv dataset using
-% Morgan fingerprints (ECFP4) with ridge regression.
+% Builds an EasyMolKit Ridge baseline for the MoleculeNet (Wu et al. 2018)
+% FreeSolv setting: hydration free energy (DeltaG_hyd) on the public
+% MoleculeNet/DeepChem FreeSolv CSV using Morgan fingerprints (ECFP4).
+% This is not a claim that MoleculeNet itself reported Ridge as the
+% canonical FreeSolv benchmark model.
 %
 %   Data:   Mobley, D.L. & Guthrie, J.P. (2014). FreeSolv: a database of
 %           experimental and calculated hydration free energies, with input files.
@@ -13,11 +15,22 @@
 %           Wu, Z. et al. (2018). MoleculeNet: A Benchmark for Molecular
 %           Machine Learning. Chem. Sci. 9:513-530.
 %           DOI: 10.1039/C7SC02664A
+%           Table 1: FreeSolv = 643 compounds, random split, RMSE
+%                    (matches Mobley & Guthrie exactly; see Data note below
+%                    for why this RP's local CSV has 642 rows).
+%           Table 3: best conventional method = XGBoost (RMSE 1.74),
+%                    best graph-based method = MPNN (RMSE 1.15).
 %
 %   Model:  Ridge Regression (fitrlinear) with Morgan ECFP4
 %             Radius=2, NBits=2048
 %
 %   Target: DeltaG_exp -- experimental hydration free energy (kcal/mol)
+%   Data note: Mobley & Guthrie (2014) and MoleculeNet Table 1 both report
+%              643 molecules for FreeSolv. The publicly distributed DeepChem
+%              SAMPL.csv used by this RP contains 642 data rows (one fewer
+%              than 643); this RP loads that CSV as distributed, with no
+%              additional filtering, so 642 is a property of the CSV
+%              distribution rather than a MoleculeNet Table 1 value.
 %
 %   Split:  5-fold random CV (seed=42)
 %

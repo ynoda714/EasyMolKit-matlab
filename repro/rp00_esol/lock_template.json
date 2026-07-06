@@ -15,7 +15,8 @@
   "dataset": {
     "name": "ESOL (MoleculeNet / DeepChem)",
     "url": "https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/delaney-processed.csv",
-    "n_molecules_paper": 1144,
+    "n_molecules_paper_total_train": 2874,
+    "n_molecules_paper_si_small_subset": 1144,
     "n_molecules_source_total": 1128,
     "n_molecules_regression": "SEE_RESULT_METRICS_JSON",
     "cache_path": "data/benchmark/esol.csv",
@@ -34,7 +35,14 @@
   "rf03_criteria": {
     "rmse_cv":           {"upper": 1.20},
     "r2_cv":             {"lower": 0.75},
-    "delaney_rmse_ref":  0.996
+    "_basis": "EasyMolKit operating bounds for the public MoleculeNet/RDKit workflow. These are not direct paper thresholds.",
+    "paper_r2_ref_table1": 0.72,
+    "paper_se_ref_table1": 0.97,
+    "paper_r2_ref_table3_melting_point_subset": 0.69,
+    "paper_se_ref_table3_melting_point_subset": 1.01,
+    "paper_r2_ref_blind_test": 0.55,
+    "paper_se_ref_blind_test": 0.96,
+    "paper_aae_ref_blind_test": 0.83
   },
   "results": {
     "rmse_train": null,

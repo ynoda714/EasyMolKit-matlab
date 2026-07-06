@@ -55,7 +55,7 @@
     "auc_cv_std": null,
     "fold_aucs": null,
     "rp02_orig_auc": 0.8826,
-    "rp02_rev_auc": 0.9118,
+    "rp02_rev_auc": 0.9143,
     "gnn_vs_rp02_orig": null,
     "gnn_vs_rp02_rev": null
   },

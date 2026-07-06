@@ -167,7 +167,7 @@ end
 %% Section 4: Gap decomposition + paired fold diagnostics
 logSection("R3", "Section 4: Gap decomposition", "TreeBagger vs sklearn RF");
 
-RP07_WU_REF = 0.65;  % Wu et al. 2018 RF baseline (approximate)
+RP07_WU_REF = 0.655;  % Wu et al. 2018 Table 3 graph-based GC benchmark for Lipophilicity
 
 skAllLeaf1     = sklearnResults.E1_sklearn_default_all_leaf1;
 skOneThirdLeaf1 = sklearnResults.E2_sklearn_matched_1_3_leaf1;
@@ -187,7 +187,7 @@ legacyStats  = pairedStats_(skOneThirdLeaf1.rmse_per_fold, skOneThirdLeaf5.rmse_
 matlabStats  = pairedStats_(rmsesAll, rmsesDefault);
 
 logInfo("=== R3 GAP DECOMPOSITION ===");
-logInfo("  [reference]  Wu et al. 2018 RF baseline               : RMSE ~%.2f", RP07_WU_REF);
+logInfo("  [reference]  Wu et al. 2018 Table 3 GC benchmark      : RMSE %.3f", RP07_WU_REF);
 logInfo("  [sklearn E1] default-like all,  leaf=1               : RMSE = %.4f +/- %.4f", ...
     skAllLeaf1.rmse_mean, skAllLeaf1.rmse_std);
 logInfo("  [sklearn E2] matched 1/3,      leaf=1               : RMSE = %.4f +/- %.4f", ...

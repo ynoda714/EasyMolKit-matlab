@@ -11,7 +11,7 @@ It is the baseline reproduction for the ESOL series: the main goal is to show wh
 
 - This RP reproduces the ESOL idea on the public MoleculeNet ESOL dataset with RDKit descriptor definitions, not Delaney's original software environment.
 - A representative 5-fold cross-validation result is `RMSE ~= 1.02` and pooled out-of-fold `R^2 ~= 0.76`.
-- Exact coefficient or metric agreement with Delaney (2004) is not expected because both the `LogP` source and the public dataset size differ from the original paper.
+- Exact coefficient or metric agreement with Delaney (2004) is not expected because both the descriptor definitions and the public dataset scope differ from the original paper.
 
 ### Minimal Code Example
 
@@ -31,7 +31,7 @@ mdl = fitlm(X, y, "VarNames", {'LogP', 'MolWt', 'RotBonds', 'AroProp', 'logS'});
 | Task | Aqueous solubility prediction (`logS`, mol/L) |
 | Model | Linear regression with 4 molecular descriptors |
 | Data | MoleculeNet ESOL (`1,128` molecules total; regression count may be smaller after filtering) |
-| Main takeaway | The reproduced 5-fold CV performance is close to the historical ESOL baseline, but descriptor-definition differences prevent an exact coefficient match |
+| Main takeaway | The reproduced 5-fold CV performance is in the same range as the original ESOL reports, but it is not a like-for-like recreation of Delaney's original training setup |
 
 ---
 
@@ -47,9 +47,9 @@ The script reproduces the standard ESOL workflow with these descriptors:
 It also documents two practical differences from the original paper:
 
 - Delaney's original `clogP` source differs from RDKit `MolLogP`
-- The public MoleculeNet/DeepChem ESOL table contains `1,128` molecules, not the `1,144` reported in the paper
+- The public MoleculeNet/DeepChem ESOL table contains `1,128` molecules, while the paper trained across `2,874` molecules and separately exposed a `1,144`-molecule "small" subset in supporting information
 
-Because of those differences, this RP should be read as a faithful public-dataset reproduction of the ESOL idea, not as a byte-for-byte reconstruction of the original experimental environment.
+Because of those differences, this RP should be read as a public-dataset reproduction of the ESOL idea, not as a byte-for-byte reconstruction of the original experimental environment.
 
 ---
 
@@ -83,6 +83,7 @@ Paths under `result/runs/...` in this README are local runtime artifact paths fr
 - **License**: Public-domain source data from Delaney (2004)
 - **Cache path**: `data/benchmark/esol.csv`
 - **Total source count**: `1,128` molecules
+- **Paper count note**: Delaney (2004) reports `2,874` training molecules across multiple subsets; the often-cited `1,144` figure corresponds to the supporting-information "small" subset, not the full training corpus
 - **Actual regression count**: depends on the run after SMILES-parse and descriptor-NaN filtering; see `metrics.json` field `n_molecules` and `excluded.csv`
 
 ---
@@ -137,8 +138,9 @@ Representative first-run result (`2026-06-19`):
 
 Interpretation:
 
-- The reproduced error level is close to the classic ESOL baseline
-- The reproduced `R^2` is lower than the value implied by the original paper because the descriptor source differs, especially for `LogP`
+- The reproduced error level is within the range reported for the original ESOL study
+- The paper's `R^2 = 0.72` (Table 1, `n = 2,874`) and `R^2 = 0.69` (Table 3, the `1,305`-compound subset with measured melting points used for the GSE comparison) are in-sample fits, not held-out metrics
+- The paper also reports a `528`-compound blind test with `R^2 = 0.55`, `SE = 0.96`, and `AAE = 0.83`; RP00's pooled OOF `R^2` (`~0.76`) is numerically higher, but it is still not a like-for-like comparison because the dataset scope, descriptor definitions, and evaluation protocol differ
 - Coefficient direction is broadly consistent with the paper even when magnitudes differ
 
 Example coefficients from the representative run:
@@ -156,16 +158,15 @@ AroProp      -0.422
 ## Verification
 
 This RP is a baseline calibration run for the ESOL workflow, not a pass/fail verification run by itself.
-The practical acceptance range established here is used as the acceptance target for later ESOL reproductions:
+The practical acceptance range recorded here is an EasyMolKit operating bound for the public MoleculeNet/RDKit setup, not a direct transcription of Delaney's paper metrics:
 
 | Metric | Practical target |
 |---|---|
 | 5-fold CV RMSE | `<= 1.20` |
 | 5-fold CV R^2 | `>= 0.75` |
 
-The RMSE target is anchored to Delaney (2004) training RMSE `0.996` with an added tolerance of `0.20` for the RDKit `MolLogP` proxy.
-The `R^2` target reflects the observed RDKit-based reproduction level of about `0.76` relative to the paper's roughly `0.84`.
-These targets reflect the public dataset and RDKit-based descriptor choices used here, and they should not be interpreted as the exact original-paper thresholds.
+These bounds are intentionally looser than the representative RP00 local run (`RMSE ~= 1.02`, `R^2 ~= 0.76`) so that later ESOL reproductions can be compared under the same public-dataset protocol.
+They should not be described as paper-derived thresholds.
 
 ---
 
@@ -176,15 +177,15 @@ These targets reflect the public dataset and RDKit-based descriptor choices used
 | Difference | Details |
 |---|---|
 | LogP implementation | Delaney used a different `clogP` source; this RP uses RDKit Crippen-Wildman `MolLogP` |
-| Molecule count | Paper: `1,144`; MoleculeNet version used here: `1,128` |
-| Evaluation style | The paper emphasizes training-set fit; this RP emphasizes 5-fold CV behavior |
+| Dataset scope | Paper training setup: `2,874` molecules across multiple subsets; public MoleculeNet version used here: `1,128` molecules |
+| Evaluation style | The paper reports both in-sample fits (`R^2 = 0.72` in Table 1 and `R^2 = 0.69` in the `1,305`-compound melting-point subset in Table 3) and a `528`-compound blind test (`R^2 = 0.55`); this RP emphasizes 5-fold CV behavior instead |
 | Rotatable-bond definition | RDKit strict rotatable-bond counting may differ from the paper's implicit definition |
 
 ### Why the coefficient match is imperfect
 
-- `LogP` is the largest source of systematic mismatch
-- `NumRotatableBonds` is sensitive to definition details and is not statistically important in this run
-- Dataset curation differences between the public table and the paper also shift the fit
+- `LogP` is one plausible source of systematic mismatch, but it is not sufficient by itself to explain all coefficient gaps
+- `NumRotatableBonds` and `AromaticProportion` also show substantial deviations, which points to descriptor-definition differences and dataset-scope differences in addition to `LogP`
+- Dataset curation differences between the public table and the paper further shift both the fit and the coefficient magnitudes
 
 ### Practical takeaway
 

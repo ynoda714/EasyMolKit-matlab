@@ -66,7 +66,7 @@
       "n_unique_scaffolds": null,
       "split_gap": null,
       "wu_gap": null,
-      "wu_et_al_auc": 0.690
+      "wu_et_al_auc": 0.699
     }
   },
   "rf03_pass": null

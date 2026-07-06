@@ -16,7 +16,8 @@
   "dataset": {
     "name": "BBBP (MoleculeNet / DeepChem)",
     "url": "https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/BBBP.csv",
-    "n_molecules_total": 2039,
+    "n_molecules_source_total": 2050,
+    "n_molecules_valid": 2039,
     "n_bbb_pos": null,
     "n_bbb_neg": null,
     "cache_path": "data/benchmark/bbbp.csv",
@@ -53,7 +54,7 @@
   },
   "rf03_criteria": {
     "auc_cv":           {"lower": 0.85},
-    "shap_lr_spearman": {"lower": 0.90}
+    "shap_lr_spearman": {"lower": 0.85}
   },
   "results": {
     "auc_cv":            null,

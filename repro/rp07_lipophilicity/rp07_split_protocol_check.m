@@ -25,7 +25,7 @@ nTrees   = 100;
 nMf      = round(nBits / 3);
 minLeaf  = 5;
 seedList = 42:51;  % 10-seed panel to keep runtime bounded
-wuRefRmse = 0.65;
+wuRefRmse = 0.655;  % Wu et al. 2018 Table 3 graph-based GC benchmark
 
 mols      = cell(1, nTotal);
 validMask = false(1, nTotal);
@@ -176,7 +176,7 @@ logInfo("Mean RMSE: 5-fold OOF = %.4f, 80/10/10 test = %.4f, delta = %+.4f", ...
 logInfo("Paired test (split test - CV OOF): t(%d)=%.3f, p=%.4f, 95%% CI=[%+.4f, %+.4f]", ...
     statsSplitVsCv.df, statsSplitVsCv.t_stat, statsSplitVsCv.p_two_sided, ...
     statsSplitVsCv.ci95_low, statsSplitVsCv.ci95_high);
-logInfo("Compared with Wu ref %.2f: mean delta(test - ref) = %+.4f, 95%% CI=[%+.4f, %+.4f]", ...
+logInfo("Compared with Wu Table 3 GC ref %.3f: mean delta(test - ref) = %+.4f, 95%% CI=[%+.4f, %+.4f]", ...
     wuRefRmse, statsSplitVsWu.mean_diff, statsSplitVsWu.ci95_low, statsSplitVsWu.ci95_high);
 
 % ===========================================================================

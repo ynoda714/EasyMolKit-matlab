@@ -15,7 +15,10 @@ This reproduction tests whether a frozen ChemBERTa encoder plus a simple linear 
 | Task | Binary BBB permeability classification |
 | Model | `seyonec/ChemBERTa-zinc-base-v1` frozen encoder + logistic-regression linear probe |
 | Data | BBBP from MoleculeNet / DeepChem (`2039` valid molecules from `2050` rows) |
+| Paper context | Chithrananda et al. report BBBP on a scaffold-based `80/10/10` split with full-model fine-tuning; Table 1 gives ChemBERTa 10M `ROC-AUC = 0.643` and D-MPNN `ROC-AUC = 0.708` |
 | Main result | The representative `max_length=512` run reaches **ROC-AUC CV = 0.9270 +/- 0.0107** |
+
+> **Note**: The `ChemBERTa 10M ROC-AUC = 0.643` value above is cited for general paper context only, not as a same-model comparison. Chithrananda et al.'s `ChemBERTa 10M` was pretrained on a 10M-SMILES PubChem subset, while this RP's checkpoint (`seyonec/ChemBERTa-zinc-base-v1`) was pretrained on a different, smaller ZINC-~100K subset -- a different corpus and scale, not the same model lineage. See "Differences from the Paper" for detail.
 
 ---
 
@@ -124,7 +127,7 @@ Representative validated run date: **2026-06-26**.
 | Metric | Value | Interpretation |
 |---|---|---|
 | ROC-AUC CV | **0.9270 +/- 0.0107** | Main ChemBERTa result |
-| RP02 comparison baseline | `0.9143 +/- 0.0079` | Representative local LR+ECFP4 baseline loaded in that run |
+| RP02 comparison baseline | `0.9143 +/- 0.0089` | Representative local LR+ECFP4 baseline loaded in that run |
 | RP03 comparison baseline | `0.9038 +/- 0.0203` | Representative local GCN baseline |
 | Delta vs RP02 | `+0.0128` | ChemBERTa is higher on this run |
 | Delta vs RP03 | `+0.0232` | ChemBERTa is higher on this run |
@@ -173,15 +176,16 @@ The representative main-path run passes this threshold. The retained F1 follow-u
 
 | Difference | Details |
 |---|---|
-| Checkpoint | This reproduction uses `seyonec/ChemBERTa-zinc-base-v1` |
+| Checkpoint | This reproduction uses `seyonec/ChemBERTa-zinc-base-v1`, pretrained on a ZINC `~100K`-SMILES subset. The paper's Table 1 `ChemBERTa 10M` (`ROC-AUC = 0.643`) was pretrained on a `10M`-SMILES PubChem subset -- a different corpus and scale, not the same model lineage. This checkpoint's Hugging Face model card also notes it is not the author's preferred checkpoint and recommends the DeepChem-hosted models instead. |
 | Downstream method | Frozen embeddings plus logistic regression, rather than fine-tuning the full model |
-| Split protocol | Random 5-fold CV, chosen for local comparability with RP02 and RP03 |
+| Split protocol | Random 5-fold CV, chosen for local comparability with RP02 and RP03; the paper uses scaffold-based `80/10/10` splits |
 | Evaluation goal | Local comparative baseline study rather than exact replication of a paper table |
 
 ---
 
 ## Discussion
 
+- The Overview's `ChemBERTa 10M ROC-AUC = 0.643` context value refers to a PubChem-10M-pretrained checkpoint that differs from the ZINC-`~100K`-pretrained checkpoint (`seyonec/ChemBERTa-zinc-base-v1`) used here, so RP04's result should not be read as beating that specific benchmarked model -- the paper number is context, not a same-model baseline.
 - This reproduction shows that a frozen molecular language model is already competitive on BBBP without end-to-end fine-tuning.
 - In the representative run, ChemBERTa is better than the local fingerprint and GCN baselines, but those margins are still comparison-to-local-run results, not a universal ranking claim across all split protocols.
 - The F1 follow-up branches suggest that more of the workflow can be moved into MATLAB. That is a verified observation for the classifier stage and a recorded observation for the ONNX path.

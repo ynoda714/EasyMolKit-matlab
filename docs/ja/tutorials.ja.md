@@ -93,5 +93,7 @@ MATLAB Online Basic（無料枠）で完全動作します。
 | RP05 | SHAP 説明可能 AI on BBBP | shap.LinearExplainer + LR モデル | ROC-AUC CV=0.909, Spearman ρ=0.927 |
 | RP06 | Mobley & Guthrie (2014) FreeSolv | Morgan ECFP4 + 明示的最小二乗 Ridge | RMSE CV=2.102, R²=0.699 |
 | RP07 | Wu et al. (2018) MoleculeNet Lipophilicity | Morgan ECFP4 + MATLAB Random Forest（`TreeBagger`） | pooled OOF RMSE CV=0.846 |
+| RP08 | Wu et al. (2018) MoleculeNet BACE | Morgan ECFP4 + Random Forest（nested scaffold CV） | ROC-AUC CV=0.8815 |
+| RP09 | Bickerton et al. (2012) QED 記述子検証 | RDKit QED（ML 不要） | Tier1=PASS, Tier2 mean=0.530, frac(QED>0.67)=0.332 |
 
 各エントリは `repro/rp*/` 以下に MATLAB スクリプト・環境ロック（`lock_template.json`）・英語正本 `README.md`・必要に応じて日本語副本 `README.jp.md` を含みます。

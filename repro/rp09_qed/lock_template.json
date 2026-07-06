@@ -1,0 +1,65 @@
+{
+  "_usage": "RF02 metadata and RP09 validation policy template. rp09_qed.m reads this file in Section 0 and writes run-specific values into result/runs/<ts>/metrics.json and lock_snapshot.json.",
+  "_note": "RP09 no longer treats paper-level reproduction as a single threshold PASS/FAIL claim. The workflow separates Tier 1 implementation sanity, Tier 2 descriptive statistics on a frozen modern ChEMBL oral-drug dataset, and Tier 3 paper-level comparison status.",
+  "repro_id": "rp09_qed",
+  "paper": {
+    "title": "Quantifying the chemical beauty of drugs",
+    "authors": "Bickerton, G.R. et al.",
+    "year": 2012,
+    "doi": "10.1038/nchem.1243",
+    "journal": "Nature Chemistry",
+    "volume": 4,
+    "pages": "90-98"
+  },
+  "paper_primary_source_check": {
+    "figure_1_population_count": 771,
+    "figure_1_population_count_source": "Nature article page Figure 1 caption (Methods/supplement audit still pending)",
+    "figure_1_population_count_url": "https://www.nature.com/articles/nchem.1243",
+    "random_chembl_mean_status": "UNVERIFIED",
+    "aspirin_qed_literature_status": "UNVERIFIED"
+  },
+  "dataset": {
+    "name": "Frozen modern ChEMBL oral small molecule drugs (max_phase=4, oral=true)",
+    "frozen_csv_path": "data/benchmark/chembl_oral_drugs.csv",
+    "frozen_csv_sha256": "D7E942CF7B49B37BE09E4B33BC65E9D58FB5F939B9223219DF9A745A93468B67",
+    "refresh_policy": "Default execution reads the frozen CSV only. Live API refresh is opt-in via RP09_REFRESH_DATASET=true in Section 0.",
+    "refresh_api_url": "https://www.ebi.ac.uk/chembl/api/data/molecule/?molecule_type=Small+molecule&oral=true&max_phase=4&format=json",
+    "paper_count": 771,
+    "paper_source": "Figure 1 caption on the Nature article page (Methods/supplement audit still pending)",
+    "dedupe_policy": "No extra RP09 dedupe step; current frozen CSV is unique by SMILES and ChemblID."
+  },
+  "descriptors": {
+    "rdkit_api": "rdkit.Chem.QED.qed(mol)",
+    "rdkit_weights": "default (Bickerton 2012 fitted weights)",
+    "components": ["MW", "ALOGP", "HBA", "HBD", "PSA", "ROTB", "AROM", "ALERTS"]
+  },
+  "tier_policy": {
+    "tier1": "Implementation sanity. Batch-path and wrapper-path agreement on reference molecules plus expected handling of invalid inputs.",
+    "tier2": "Observed descriptive statistics on the frozen modern ChEMBL oral-drug dataset. Report-only, no threshold PASS/FAIL.",
+    "tier3": "Paper-level reproduction claim. Remains UNVERIFIED until random-ChEMBL comparison and distribution-shape validation are independently reproduced."
+  },
+  "tier1_criteria": {
+    "batch_wrapper_abs_tol": 1e-12,
+    "reference_valid_count_min": 8,
+    "reference_valid_cases": [
+      {"name": "methane", "smiles": "C"},
+      {"name": "ethanol", "smiles": "CCO"},
+      {"name": "benzene", "smiles": "c1ccccc1"},
+      {"name": "aspirin", "smiles": "CC(=O)Oc1ccccc1C(=O)O"},
+      {"name": "caffeine", "smiles": "Cn1c(=O)c2c(ncn2C)n(C)c1=O"},
+      {"name": "sodium_acetate", "smiles": "CC(=O)[O-].[Na+]"},
+      {"name": "l_alanine", "smiles": "N[C@@H](C)C(=O)O"},
+      {"name": "cyclododecane", "smiles": "C1CCCCCCCCCCC1"}
+    ],
+    "reference_invalid_cases": [
+      {"name": "empty_input", "smiles": "", "expected_status": "empty"},
+      {"name": "malformed_smiles", "smiles": "not_a_smiles", "expected_status": "parse_fail"}
+    ]
+  },
+  "environment": {
+    "matlab": "R20XXx",
+    "python": "3.10.x",
+    "rdkit": "20XX.XX.X",
+    "commit": "xxxxxxx"
+  }
+}

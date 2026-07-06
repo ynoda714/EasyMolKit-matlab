@@ -3,15 +3,15 @@
 [日本語 README](./README.jp.md)
 
 This reproduction revisits the MoleculeNet Lipophilicity regression benchmark in EasyMolKit/MATLAB with Morgan ECFP4 fingerprints and Random Forest regression.
-It defines one canonical MATLAB acceptance path for RP07 and keeps the cross-language checks, split-protocol checks, and DeepChem primary-source audit as supplementary diagnostics rather than as the main RF03 gate.
+It defines one canonical MATLAB acceptance path for RP07 and keeps the cross-language checks, split-protocol checks, and DeepChem primary-source audit as supplementary diagnostics rather than as the main acceptance gate.
 
 ---
 
 ## Key Takeaway
 
 - The canonical RP07 result is the MATLAB `TreeBagger` path in `rp07_lipophilicity.m`, evaluated by pooled out-of-fold RMSE.
-- A representative validated run gives `RMSE CV = 0.8464`, which passes the current RF03 Cat A threshold of `<= 0.90`.
-- Cross-language comparison and primary-source audit are useful interpretation tools, but RP07 does not treat them as proof of the exact historical code path behind Wu et al.'s reported `~0.65` result.
+- A representative validated run gives `RMSE CV = 0.8464`, which passes the current acceptance threshold of `<= 0.90`.
+- Cross-language comparison and primary-source audit are useful interpretation tools, but RP07 does not treat them as proof of the exact historical code path behind Wu et al.'s reported Lipophilicity benchmark values.
 
 ### Minimal Code Example
 
@@ -33,7 +33,8 @@ mdl = TreeBagger(100, XTrain, yTrain, ...
 | Task | Regression of lipophilicity `LogD` at pH 7.4 |
 | Model | MATLAB `TreeBagger` with Morgan ECFP4 (`radius=2`, `nBits=2048`), `nTrees=100`, `NumPredictorsToSample=round(nBits/3)`, `MinLeafSize=5` |
 | Data | MoleculeNet Lipophilicity / ChEMBL (`4,200` molecules) |
-| Main takeaway | The canonical MATLAB Random Forest path is reproducible and passes RF03, while the supporting diagnostics clarify split provenance and implementation-gap questions without redefining acceptance |
+| Paper context | MoleculeNet Table 1 lists Lipophilicity as `4,200` compounds with random split and RMSE; Table 3 reports `XGBoost: 0.799` as the best conventional result and `GC: 0.655` as the best graph-based result, so this RP should not describe `0.655` as a Random Forest benchmark |
+| Main takeaway | The canonical MATLAB Random Forest path is reproducible and passes this RP's acceptance criteria, while the supporting diagnostics clarify split provenance and implementation-gap questions without redefining acceptance |
 
 ---
 
@@ -119,7 +120,7 @@ High-level flow:
 | Section 2 | Parse SMILES and compute Morgan ECFP4 fingerprints |
 | Section 3 | Fit the full-data Random Forest model |
 | Section 4 | Run 5-fold cross-validation and collect pooled OOF predictions |
-| Section 5 | Evaluate RF03 acceptance metrics |
+| Section 5 | Evaluate acceptance metrics |
 | Section 6 | Save metrics, predictions, figures, and runtime outputs |
 
 Supplementary scripts:
@@ -164,7 +165,7 @@ Representative validated canonical run (`2026-07-03`):
 
 Interpretation:
 
-- The canonical MATLAB path passes the current RMSE-based RF03 gate with margin.
+- The canonical MATLAB path passes the current RMSE-based acceptance gate with margin.
 - This validated run predates the removal of the historical `R^2` gate, but the pooled OOF RMSE used for current acceptance is unchanged.
 - `R^2` remains useful as context for model behavior, but it is no longer part of PASS/FAIL classification.
 
@@ -182,20 +183,20 @@ Verified runtime for that run:
 
 ## Verification
 
-This RP uses RF03 Cat A on the canonical MATLAB path.
+This RP uses a single RMSE-based acceptance gate on the canonical MATLAB path.
 Current canonical acceptance depends on pooled OOF RMSE only.
 
 | Metric | Practical target |
 |---|---|
 | RMSE CV (pooled OOF) | `<= 0.90` |
 
-The RMSE threshold is a practical tolerance built from the paper-level Random Forest reference around `0.65` plus an added margin of `0.25`.
-RP07 treats the `0.65` value as a disclosed paper benchmark reference, not as a primary-source-verified code-path constant.
+The RMSE threshold is a pragmatic engineering tolerance, not a direct paper-derived Random Forest acceptance bound.
+MoleculeNet Table 3 reports `0.799` for the best conventional Lipophilicity result (`XGBoost`) and `0.655` for the best graph-based result (`GC`), so RP07 does not use either paper value as a literal acceptance constant.
 
 Latest validated status:
 
 - RMSE CV (pooled OOF): `0.8464` -> PASS
-- Overall RF03: PASS
+- Overall acceptance: PASS
 
 Notes:
 
@@ -211,7 +212,7 @@ Notes:
 
 | Path | Role | Canonical? |
 |---|---|---|
-| `rp07_lipophilicity.m` | Main MATLAB reproduction and RF03 acceptance path | Yes |
+| `rp07_lipophilicity.m` | Main MATLAB reproduction and acceptance path | Yes |
 | `r3_sklearn_rf.*` | Cross-language implementation diagnostic | No |
 | `rp07_multiseed_check.m` | Robustness diagnostic for seed sensitivity | No |
 | `rp07_split_protocol_check.m` | Split-protocol sensitivity diagnostic | No |
@@ -220,15 +221,15 @@ Notes:
 ### Current Interpretation Boundaries
 
 - The canonical RP07 claim is limited to the MATLAB path and its RMSE-based acceptance gate.
-- The primary-source audit is exploratory and is intended to decompose benchmark-like differences rather than redefine RF03.
+- The primary-source audit is exploratory and is intended to decompose benchmark-like differences rather than redefine acceptance.
 - The staged audit isolates `max_features`, `nBits`, `n_estimators`, and `min_samples_leaf` as separate factors, and excludes `A vs E` from the multiple-comparison correction family.
-- The paper reference `0.65` remains a manually carried benchmark value whose exact generating code path is not independently closed in this RP revision.
+- The paper benchmark values `0.799` (XGBoost) and `0.655` (GC) remain context only; this RP does not claim to have closed their exact generating code paths from historical source.
 
 ### Split Provenance Status
 
 - MoleculeNet Table 1 supports a random split recommendation for Lipophilicity.
 - The fetched `lipo_datasets.py` loader currently defaults to scaffold splitting.
-- RP07 therefore treats split provenance as unresolved and does not claim that Wu et al.'s reported `~0.65` has been fully provenance-verified from source code alone.
+- RP07 therefore treats split provenance as unresolved and does not claim that Wu et al.'s reported Lipophilicity benchmark values have been fully provenance-verified from source code alone.
 
 ### Cross-Language Interpretation Boundary
 

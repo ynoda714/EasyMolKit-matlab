@@ -5,7 +5,7 @@
 %
 % Baselines loaded dynamically from latest RP02/RP03 metrics.json when available.
 % Fallback fair-reference constants used only if no upstream run is found:
-%   RP02=0.9118 (sklearn nested CV), RP03=0.9038 (GCN leak-fixed).
+%   RP02=0.9143 (sklearn nested CV), RP03=0.9038 (GCN leak-fixed).
 % Task A (M-REPRO-REFINE): re-run with max_length=512 (from 128).
 %   B4 result (max_len=128): AUC=0.9271, 26/2039 (1.3%) truncated.
 %   Section 4 reports delta AUC to quantify impact of truncation.
@@ -54,9 +54,9 @@ if ~isempty(rp02Dirs)
     rp02Source = string(rp02Dirs(si(1)).name);
     logInfo("RP02-rev loaded from: %s", rp02Dirs(si(1)).name);
 else
-    logWarn("No rp02_bbbp run found -- using hardcoded fallback (0.9118).");
-    auc_rp02 = 0.9118;
-    std_rp02 = 0.0075;
+    logWarn("No rp02_bbbp run found -- using hardcoded fallback (0.9143).");
+    auc_rp02 = 0.9143;
+    std_rp02 = 0.0089;
     rp02Source = "fallback_hardcoded";
 end
 

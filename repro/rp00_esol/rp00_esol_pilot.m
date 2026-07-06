@@ -1,11 +1,12 @@
 % rp00_esol_pilot.m  RP00: ESOL Aqueous Solubility -- Calibration Run
 %
-% Reproduces the linear regression model from Delaney (2004) and
-% calibrates RF03 thresholds for RP01+ verification runs.
+% Reproduces the linear regression model from Delaney (2004) on the public
+% MoleculeNet ESOL table and records a project-internal baseline for later ESOL runs.
 %
 % ROLE: Calibration run (not a verification run).
-%   Thresholds derived here (RMSE_CV<=1.20, R2_CV>=0.75) are applied as
-%   binding criteria from RP01 onward. RP00 itself is exempt from
+%   The RMSE_CV<=1.20 and R2_CV>=0.75 bounds are EasyMolKit operating
+%   criteria for the public MoleculeNet/RDKit workflow. They are not
+%   literal Delaney (2004) paper thresholds. RP00 itself is exempt from
 %   pass/fail evaluation. See README.md Verification section.
 %
 %   Paper:   Delaney, J.S. (2004). ESOL: Estimating Aqueous Solubility
@@ -21,7 +22,7 @@
 %     RF02 -- Version lock: emk.setup.snapshot() + emk.setup.lockfile().
 %             Captured: MATLAB, Python, RDKit, toolbox versions, dataset
 %             SHA-256, git commit.
-%     RF03 -- Calibrated thresholds: RMSE_CV <= 1.20, R^2_CV >= 0.75
+%     RF03 -- Project operating bounds: RMSE_CV <= 1.20, R^2_CV >= 0.75
 %
 %   Prerequisites:
 %     emk.setup.install() has been run once.
@@ -204,9 +205,10 @@ logSection("RP00", "Section 5: Verification (Calibration)", "Repro Pilot");
 
 % RF03 thresholds loaded from lock_template.json (single source of truth).
 % Tolerance rationale:
-%   RMSE <= 1.20: Delaney (2004) ref 0.996 + tolerance 0.20 for RDKit LogP
-%   R^2  >= 0.75: RDKit Crippen-Wildman LogP achieves ~0.76 (vs paper ~0.84)
-%   R^2 gap is due to LogP implementation: Crippen-Wildman vs Kowwin/ALogPS.
+%   RMSE <= 1.20 and R^2 >= 0.75 are EasyMolKit operating bounds for the
+%   public MoleculeNet/RDKit setup. They are intentionally looser than the
+%   representative RP00 local run and should not be presented as direct
+%   paper-derived thresholds.
 templatePath = fullfile("repro", "rp00_esol", "lock_template.json");
 if isfile(templatePath)
     tmpl     = jsondecode(fileread(templatePath));
@@ -214,10 +216,8 @@ if isfile(templatePath)
 else
     rf03crit.rmse_cv          = struct("upper", 1.20);
     rf03crit.r2_cv            = struct("lower", 0.75);
-    rf03crit.delaney_rmse_ref = 0.996;  % fallback -- must match lock_template.json rf03_criteria.delaney_rmse_ref
     logWarn("lock_template.json not found; using hardcoded RF03 thresholds.");
 end
-DELANEY_RMSE_REF = rf03crit.delaney_rmse_ref;  % Delaney (2004) Table 2, training RMSE (single source: lock_template.json)
 
 rf03met.rmse_cv  = rmseCV;
 rf03met.r2_cv    = r2CV;
@@ -225,12 +225,29 @@ rf03met.r2_cv    = r2CV;
 rf03result = emk.repro.verify(rf03met, rf03crit);
 disp(rf03result.report);
 
-logInfo("Delaney ref RMSE: %.3f (training set, Table 2)", DELANEY_RMSE_REF);
+if isfield(rf03crit, "paper_r2_ref_table1") && isfield(rf03crit, "paper_se_ref_table1")
+    logInfo("Paper reference (Table 1): R^2=%.2f, SE=%.2f", ...
+        rf03crit.paper_r2_ref_table1, rf03crit.paper_se_ref_table1);
+end
+if isfield(rf03crit, "paper_r2_ref_table3_melting_point_subset") && ...
+        isfield(rf03crit, "paper_se_ref_table3_melting_point_subset")
+    logInfo("Paper reference (Table 3 melting-point subset used for GSE comparison): R^2=%.2f, SE=%.2f", ...
+        rf03crit.paper_r2_ref_table3_melting_point_subset, ...
+        rf03crit.paper_se_ref_table3_melting_point_subset);
+end
+if isfield(rf03crit, "paper_r2_ref_blind_test") && ...
+        isfield(rf03crit, "paper_se_ref_blind_test") && ...
+        isfield(rf03crit, "paper_aae_ref_blind_test")
+    logInfo("Paper reference (528-compound blind test): R^2=%.2f, SE=%.2f, AAE=%.2f", ...
+        rf03crit.paper_r2_ref_blind_test, ...
+        rf03crit.paper_se_ref_blind_test, ...
+        rf03crit.paper_aae_ref_blind_test);
+end
 
-% RP00 is the calibration run. The thresholds above were derived from
-% these results. Reporting metric status is informational only.
-% RP01 onward uses these thresholds as binding pass/fail criteria.
-logInfo("==> RP00 CALIBRATION RUN: thresholds established (not a verification verdict).");
+% RP00 is the calibration run. The thresholds above describe the public
+% MoleculeNet/RDKit workflow. Reporting metric status is informational only.
+% RP01 onward uses these bounds as project pass/fail criteria.
+logInfo("==> RP00 CALIBRATION RUN: project operating bounds recorded (not a verification verdict).");
 logInfo("    RMSE_CV=%.4f (thr<=%.2f), R2_CV=%.4f (thr>=%.2f)", ...
     rmseCV, rf03crit.rmse_cv.upper, r2CV, rf03crit.r2_cv.lower);
 
@@ -285,8 +302,7 @@ metrics = struct( ...
     "rmse_cv_std",          rmseCVStd, ...
     "r2_cv_pooled",         r2CV, ...
     "n_molecules",          nValid, ...
-    "delaney_rmse_ref",     DELANEY_RMSE_REF, ...
-    "rf03_rmse_tolerance",  rf03crit.rmse_cv.upper - DELANEY_RMSE_REF, ...
+    "paper_reference",      rmfield(rf03crit, {"rmse_cv", "r2_cv"}), ...
     "rf03_criteria",        rf03crit, ...
     "rf03_thresholds_met",  rf03result.pass, ...
     "is_calibration_run",   true);

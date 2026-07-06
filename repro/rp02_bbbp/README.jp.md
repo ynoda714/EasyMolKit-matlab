@@ -136,7 +136,8 @@ repro/rp02_bbbp/r1c_matlab_nested_cv.m
 
 - 現在の見出し値は、`20260701_210031_rp02_bbbp` に保存された `inner_seed=7` の run に固定しています。
 - `rp02_sklearn_core.py` には `inner_seed=42` で `AUC=0.9118` の過去 run も記録されていますが、README の主結果には使っていません。
-- `rp02_bbbp.m` Section 3 の `GCN_AUC_RP03 = 0.9151` は RP03 から手動転記した比較定数です。RP03 を再実行した場合は、この比較文を再利用する前に値を更新してください。
+- Scaffold 5-fold ROC-AUC（`0.8832`）と Wu et al. の scaffold-split Logreg AUC（`0.699`）は、どちらも scaffold ベースの split を使っていますが、直接比較はできません。残る約 `0.18` の差が split 戦略だけでは説明できない理由は、Discussion「scaffold 5-fold と Wu et al. の scaffold-split ギャップがすべては埋まらない理由」を参照してください。
+- `rp02_bbbp.m` Section 3 の `GCN_AUC_RP03 = 0.9038` は、RP03 の現行 canonical Python GCN ROC-AUC CV（`repro/rp03_gnn/README.md`, Run-12）から手動転記した比較定数です。以前の `0.9151` は RP03 の A3 test-leak 修正前の値であり、更新済みです。RP03 を再度再実行した場合は、この比較文を再利用する前に値を更新してください。
 - `r1c_matlab_nested_cv.m` Section 3a は outer-fold 性能を見ながら Lambda を選ぶため、意図的に補助扱いです。公平な MATLAB 比較としては Section 3b を使ってください。
 
 ---
@@ -167,6 +168,18 @@ repro/rp02_bbbp/r1c_matlab_nested_cv.m
 | 評価形式 | Wu et al. は固定 test-set 結果、RP02 は cross-validation の安定性を重視 |
 | ハイパーパラメータ | RP02 では固定既定値ではなく、inner CV で sklearn の `C` を選択 |
 | フィンガープリント実装 | RP02 は RDKit の現行 Morgan fingerprint generator API を使用 |
+
+### scaffold 5-fold と Wu et al. の scaffold-split ギャップがすべては埋まらない理由
+
+RP02 自身の scaffold 5-fold ROC-AUC（`0.8832 +/- 0.0173`）と Wu et al. の scaffold-split Logreg 結果（`0.699 +/- 0.002`, Table 6）は、どちらも scaffold ベースの split を使っていますが、両者の間には約 `0.18` の差が残ります。この残差は、上記の random-vs-scaffold `split_gap`（`aucCV - aucScaffold`）とは別物であり、それでは説明できません。その診断は RP02 自身の split 戦略を切り替えた効果だけを切り分けたものであり、RP02 のプロトコルと Wu et al. のプロトコルの違いを説明するものではないためです。
+
+残るギャップの考えられる要因（本 RP では現状どれも切り分けていません）:
+
+- **評価プロトコル**: Wu et al. の scaffold-split 値は、fold 平均の cross-validation ではなく、単一（または少数回）の held-out extrapolative test です。一方 RP02 の `0.8832` は 5 つの scaffold fold の平均です。同じ「scaffold」というラベルでも、fold 平均 CV と単一の extrapolative held-out split とでは値が大きく異なり得ます。
+- **Scaffold splitter の実装**: Wu et al. のベンチマークに使われた DeepChem の scaffold splitter は、Bemis-Murcko scaffold の生成方法、train/test 比率、シードが、RP02 の Section 2c 独自の scaffold-split 実装と異なる可能性があります。
+- **フィンガープリント設定**: ECFP4 の radius、bit 数、count か binary かの扱いが、RP02 と原論文のオリジナル実装とで異なる可能性があります。
+
+`0.8832` と `0.699` の比較は、方向性としての参考情報（scaffold split が random split より難しいことの確認）にとどめ、Wu et al. の評価プロトコルの精密な再現とは見なさないでください。
 
 ### 旧 MATLAB ベースラインを置き換えた理由
 

@@ -17,6 +17,8 @@
 | データ | BBBP from MoleculeNet / DeepChem（`2050` 行中 `2039` 有効分子） |
 | 主結果 | 代表的な `max_length=512` run で **ROC-AUC CV = 0.9270 +/- 0.0107** |
 
+> **注記**: 上記の `ChemBERTa 10M ROC-AUC = 0.643` は、同一モデルとの比較としてではなく、論文の一般的な文脈情報として引用しています。Chithrananda et al. の `ChemBERTa 10M` は PubChem 由来の 10M SMILES サブセットで事前学習されていますが、本 RP のチェックポイント（`seyonec/ChemBERTa-zinc-base-v1`）は、それとは異なる、より小規模な ZINC 約 100K サブセットで事前学習されています。コーパスも規模も異なり、同一系列のモデルではありません。詳細は「Differences from the Paper」を参照してください。
+
 ---
 
 ## Key Takeaway
@@ -173,7 +175,7 @@ F1-a の保存済み artifact は現状残っていないため、RP04 の主た
 
 | 差分 | 内容 |
 |---|---|
-| チェックポイント | この再現は `seyonec/ChemBERTa-zinc-base-v1` を使う |
+| チェックポイント | この再現は `seyonec/ChemBERTa-zinc-base-v1`（ZINC 約 `100K` SMILES サブセットで事前学習）を使う。論文 Table 1 の `ChemBERTa 10M`（`ROC-AUC = 0.643`）は PubChem 由来の `10M` SMILES サブセットで事前学習されており、コーパスも規模も異なる別系列のモデル。このチェックポイントの Hugging Face モデルカードにも、著者の推奨モデルではなく DeepChem 配布モデルの使用が推奨されている旨の注記がある。 |
 | 下流学習法 | 全体 fine-tuning ではなく、凍結埋め込み + ロジスティック回帰 |
 | split 条件 | RP02 / RP03 とのローカル比較のため random 5-fold CV を採用 |
 | 評価目的 | 論文表の厳密再掲ではなく、ローカル比較ベースライン研究 |
@@ -182,6 +184,7 @@ F1-a の保存済み artifact は現状残っていないため、RP04 の主た
 
 ## Discussion
 
+- Overview の `ChemBERTa 10M ROC-AUC = 0.643` という文脈情報は、PubChem-10M で事前学習されたチェックポイントの値であり、本 RP が使う ZINC 約 `100K` 事前学習チェックポイント（`seyonec/ChemBERTa-zinc-base-v1`）とは異なります。したがって RP04 の結果を、その特定のベンチマークモデルを上回ったものとして読むべきではありません。論文の数値は同一モデルでの比較基準ではなく、あくまで文脈情報です。
 - この再現は、分子言語モデルの凍結表現だけでも BBBP で十分競争力があることを示しています。
 - 代表 run では ChemBERTa がローカルの fingerprint 基準と GCN 基準を上回りますが、これはあくまでこの local-run 条件での比較結果であり、すべての split 条件での普遍的順位を主張するものではありません。
 - F1 follow-up branch は、ワークフローのより大きな部分を MATLAB に移せる可能性を示しています。これは分類器段については検証済みであり、ONNX 経路については記録済み観測です。

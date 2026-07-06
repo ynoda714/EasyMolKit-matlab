@@ -11,6 +11,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.3] - 2026-07-05
+
+### Added
+
+**M-REPRO-SCALE2: RP08–RP09 public release**
+
+- `repro/rp08_bace/` — MoleculeNet BACE classification with Morgan ECFP4 + `sklearn.RandomForestClassifier` and nested scaffold `GroupKFold` cross-validation. Representative validated result: nested scaffold CV ROC-AUC=`0.8815` (RF03 PASS, lower bound `0.78`); a DeepChem-like fixed scaffold 80/10/10 comparison gives test ROC-AUC=`0.8697`, close to the paper's reported Random Forest value `0.867`.
+- `repro/rp09_qed/` — reassesses the QED workflow around Bickerton et al. (2012) on a frozen modern ChEMBL oral-drug snapshot, restructured around an explicit Tier1/Tier2/Tier3 evidence framework. Tier 1 (implementation sanity): PASS. Tier 2 (descriptive statistics, `n=1893`): `qed_mean=0.5300`, `qed_median=0.5482`, `frac(QED>0.67)=0.332`. Tier 3 (paper-level reproduction): intentionally `UNVERIFIED`.
+- `CITATION.cff` — repository citation metadata for GitHub and downstream tools.
+
+### Fixed
+
+**RP00–RP07 documentation corrections (primary-source literature-fidelity audit)**
+
+- `repro/rp02_bbbp/` — corrected method description from "Scaffold 5-fold" to nested CV with scaffold split kept as a diagnostic only; corrected headline ROC-AUC from `0.883` to `0.914` (in-sample vs held-out comparison-regime mismatch)
+- `repro/rp03_gnn/` — corrected headline ROC-AUC from `0.915` to `0.904` (stale value from an earlier run)
+- `repro/rp05_shap/` — corrected Spearman ρ from `0.902` to `0.927` (stale cross-RP constant)
+- `docs/tutorials.md` / `docs/ja/tutorials.ja.md` — synced the RP02 method/metric row and added RP06–RP09 rows
+
+### Changed
+
+**v1.4.3 release-prep documentation sync**
+
+- `docs/repro.md` / `docs/ja/repro.ja.md` — reproduction index expanded from RP00–RP07 to RP00–RP09
+- `README.md` / `docs/ja/README.ja.md` — reproduction count updated from 8 to 10 papers; added a "Repository Essentials" section (quickstart, LICENSE, CONTRIBUTING.md, CITATION.cff) and Japanese-README parity for it; corrected the RP09 fresh-clone note to reflect that the ChEMBL oral-drug CSV is a gitignored local cache (populated via `RP09_REFRESH_DATASET=true`), not a committed file
+- `repro/rp09_qed/README.md` / `README.jp.md` — corrected "committed frozen CSV" claims to describe the actual gitignored local-cache behavior, and added an explicit fresh-clone first-run step
+
+---
+
 ## [1.4.2] - 2026-07-04
 
 ### Added
