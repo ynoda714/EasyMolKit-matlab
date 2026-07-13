@@ -1,4 +1,4 @@
-# 再現可能研究：RP00–RP09
+# 再現可能研究：RP00–RP11
 
 > 公開論文の MATLAB 再現実験の全一覧です。
 > 各エントリに環境ロックスナップショット（RF02）と成功基準（RF03）を定義しています。
@@ -18,6 +18,8 @@
 | [RP07](../../repro/rp07_lipophilicity/) | Wu et al. (2018) MoleculeNet | 回帰（LogD） | Morgan ECFP4 + MATLAB Random Forest（`TreeBagger`） | Lipophilicity 4,200 件 | pooled OOF RMSE CV=0.846 | B/C |
 | [RP08](../../repro/rp08_bace/) | Wu et al. (2018) MoleculeNet | 分類（BACE） | Morgan ECFP4 + Random Forest（nested scaffold CV） | BACE 1,513 件 | ROC-AUC CV=0.8815 | C |
 | [RP09](../../repro/rp09_qed/) | Bickerton et al. (2012) | 記述子検証（QED） | RDKit QED（ML 不要） | 凍結 ChEMBL 経口薬スナップショット 1,893 件 | Tier1=PASS, Tier2 mean=0.530, frac(QED>0.67)=0.332, Tier3=UNVERIFIED | A |
+| [RP10](../../repro/rp10_lipinski/) | Lipinski et al. (2001) | フィルター検証（Ro5） | RDKit 記述子 + `emk.filter.lipinski()` | ChEMBL 経口薬 1,893 件 | pass_relaxed=0.914, pass_strict=0.775 | A |
+| [RP11](../../repro/rp11_clintox/) | Wu et al. (2018) MoleculeNet | 分類（ClinTox 2 タスク） | Morgan ECFP4 + MATLAB ロジスティック回帰（nested stratified CV） | ClinTox 1,480 valid / 1,484 raw | CT_TOX AUC=0.807, FDA AUC=0.820 | A |
 
 ## Zone 凡例
 

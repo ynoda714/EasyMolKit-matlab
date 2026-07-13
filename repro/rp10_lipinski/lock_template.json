@@ -1,0 +1,66 @@
+{
+  "_usage": "RF02 Version Lock template for RP10 Lipinski Rule of 5 Validation. Run rp10_lipinski.m to generate lock_snapshot.json with actual values in result/runs/<ts>/.",
+  "_note": "This file defines the lock schema. Actual values are filled by emk.setup.lockfile(snap, filePath) after each successful run.",
+  "repro_id": "rp10_lipinski",
+  "paper": {
+    "title": "Experimental and computational approaches to estimate solubility and permeability in drug discovery and development settings",
+    "authors": "Lipinski, C.A. et al.",
+    "year": 2001,
+    "doi": "10.1016/S0169-409X(00)00129-0",
+    "journal": "Advanced Drug Delivery Reviews",
+    "volume": 46,
+    "pages": "3-26"
+  },
+  "method": "Lipinski Rule of Five (Ro5) - four criteria: MW<=500, LogP<=5, HBD<=5, HBA<=10",
+  "dataset": {
+    "name": "ChEMBL oral small molecules (max_phase=4, oral=true)",
+    "api_url": "https://www.ebi.ac.uk/chembl/api/data/molecule/?molecule_type=Small+molecule&oral=true&max_phase=4&format=json",
+    "paper_count": 2000,
+    "paper_source": "WDI (World Drug Index) oral drugs referenced by Lipinski (2001)",
+    "our_count": null,
+    "cache_path": "data/benchmark/chembl_oral_drugs.csv",
+    "note": "Same cache as RP09. This is a modern ChEMBL proxy population, not the original WDI set.",
+    "dataset_sha256": "FILL_IN_AFTER_FIRST_RUN"
+  },
+  "descriptors": {
+    "MolWt": "Descriptors.MolWt - computed on the largest fragment after salt/counterion reduction",
+    "LogP": "Descriptors.MolLogP - Wildman-Crippen LogP (not cLogP/ALogP98)",
+    "NumHDonors": "Lipinski.NumHDonors - traditional Lipinski HBD definition",
+    "NumHAcceptors": "Lipinski.NumHAcceptors - traditional Lipinski HBA definition"
+  },
+  "run_date": "YYYY-MM-DD",
+  "environment": {
+    "matlab": "R20XXx",
+    "python": "3.10.x",
+    "rdkit": "20XX.XX.X",
+    "commit": "xxxxxxx"
+  },
+  "rf03_criteria": {
+    "n_valid": {
+      "lower": 500
+    },
+    "pass_rate_relaxed": {
+      "lower": 0.80
+    }
+  },
+  "cat_c_criteria": {
+    "aspirin_violations": {
+      "value": 0,
+      "note": "computed by rp10_lipinski_core.py; reference approx: MW~180, LogP~1.3, HBD=1, HBA=4 - all within Ro5"
+    }
+  },
+  "results": {
+    "n_total": null,
+    "n_valid": null,
+    "n_invalid": null,
+    "pass_rate_strict": null,
+    "pass_rate_relaxed": null,
+    "viol_count_0": null,
+    "viol_count_1": null,
+    "viol_count_2": null,
+    "viol_count_3": null,
+    "viol_count_4": null
+  },
+  "rf03_pass": null,
+  "rf03_pass_logic": "Cat_A AND Cat_C: (n_valid >= 500) AND (pass_rate_relaxed >= 0.80) AND (aspirin_violations == 0) - static schema annotation; not written to lock_snapshot.json at runtime"
+}

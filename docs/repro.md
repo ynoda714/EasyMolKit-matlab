@@ -1,4 +1,4 @@
-# Reproducible Research: RP00–RP09
+# Reproducible Research: RP00–RP11
 
 > Full listing of MATLAB reproductions of published Chemoinformatics papers.
 > Each entry has a locked environment snapshot (RF02) and defined success criteria (RF03).
@@ -18,6 +18,8 @@
 | [RP07](../repro/rp07_lipophilicity/) | Wu et al. (2018) MoleculeNet | Regression (LogD) | Morgan ECFP4 + MATLAB Random Forest (`TreeBagger`) | Lipophilicity 4,200 cpds | pooled OOF RMSE CV=0.846 | B/C |
 | [RP08](../repro/rp08_bace/) | Wu et al. (2018) MoleculeNet | Classification (BACE) | Morgan ECFP4 (2048-bit) + Random Forest (nested scaffold CV) | BACE 1,513 cpds | ROC-AUC CV=0.8815 | C |
 | [RP09](../repro/rp09_qed/) | Bickerton et al. (2012) | Descriptor validation (QED) | RDKit QED (no ML) | ChEMBL oral drugs, frozen snapshot 1,893 cpds | Tier1=PASS, Tier2 mean=0.530, frac(QED>0.67)=0.332, Tier3=UNVERIFIED | A |
+| [RP10](../repro/rp10_lipinski/) | Lipinski et al. (2001) | Filter validation (Ro5) | RDKit descriptors + `emk.filter.lipinski()` | ChEMBL oral drugs, 1,893 cpds | pass_relaxed=0.914, pass_strict=0.775 | A |
+| [RP11](../repro/rp11_clintox/) | Wu et al. (2018) MoleculeNet | Classification (ClinTox, 2 tasks) | Morgan ECFP4 + MATLAB Logistic Regression (nested stratified CV) | ClinTox 1,480 valid / 1,484 raw cpds | CT_TOX AUC=0.807, FDA AUC=0.820 | A |
 
 ## Zone Legend
 

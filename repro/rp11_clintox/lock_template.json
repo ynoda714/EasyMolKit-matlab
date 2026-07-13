@@ -1,0 +1,70 @@
+{
+  "_usage": "RF02 Version Lock template for RP11 ClinTox Classification. Run rp11_clintox.m to generate lock_snapshot.json with actual values in result/runs/<ts>/.",
+  "_note": "RP11 evaluates the two ClinTox labels independently with MATLAB fitclinear (lbfgs, ridge) on Morgan ECFP4 fingerprints and reports cross-task correlations as diagnostic context.",
+  "repro_id": "rp11_clintox",
+  "paper": {
+    "title": "MoleculeNet: A Benchmark for Molecular Machine Learning",
+    "authors": "Wu, Z. et al.",
+    "year": 2018,
+    "doi": "10.1039/C7SC02664A",
+    "journal": "Chem. Sci.",
+    "volume": 9,
+    "pages": "513-530",
+    "table1_compounds": 1478,
+    "dataset_text_compounds": 1491,
+    "table6_logreg_test_auc": 0.722,
+    "table6_logreg_test_auc_std": 0.039,
+    "table6_note": "Table 6 reports aggregate ClinTox ROC-AUC across the two tasks for Logreg. The often-cited ~0.80 figure belongs to stronger non-LR models in the same table, not to Logreg."
+  },
+  "dataset": {
+    "name": "ClinTox (MoleculeNet / DeepChem)",
+    "url": "https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/clintox.csv.gz",
+    "current_csv_count": 1484,
+    "valid_smiles_count": 1480,
+    "smiles_parse_failures": 4,
+    "cache_path": "data/benchmark/clintox.csv",
+    "sha256": "9999816e760dd838358b5d88e81cea2fc062be4458ffa412ceecdba4f88a67b6"
+  },
+  "model": {
+    "family": "MATLAB fitclinear logistic regression",
+    "solver": "lbfgs",
+    "regularization": "ridge",
+    "fingerprint": {
+      "type": "Morgan ECFP4",
+      "radius": 2,
+      "n_bits": 2048
+    },
+    "cv": {
+      "outer_folds": 5,
+      "inner_folds": 3,
+      "outer_seed": 42,
+      "inner_seed_base": 7,
+      "lambda_grid": [100, 20, 10, 2, 1, 0.5, 0.2, "1/n_train"]
+    }
+  },
+  "rf03_criteria": {
+    "ct_tox_auc_cv": {
+      "lower": 0.75
+    },
+    "fda_approved_auc_cv": {
+      "lower": 0.80
+    }
+  },
+  "results": {
+    "ct_tox_auc_cv": 0.8072476762,
+    "ct_tox_auc_cv_std": 0.0516273104,
+    "ct_tox_auc_pseudo_roc": 0.7467011278,
+    "fda_approved_auc_cv": 0.8201644089,
+    "fda_approved_auc_cv_std": 0.0512900892,
+    "fda_approved_auc_pseudo_roc": 0.8200230578,
+    "label_corr_pearson": -0.9102405295,
+    "oof_prob_corr_pearson": -0.4720499107
+  },
+  "environment": {
+    "matlab": "R20XXx",
+    "python": "3.10.x",
+    "rdkit": "20XX.XX.X",
+    "commit": "xxxxxxx"
+  },
+  "rf03_pass": null
+}
