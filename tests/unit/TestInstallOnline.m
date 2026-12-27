@@ -1,4 +1,4 @@
-﻿classdef TestInstallOnline < matlab.unittest.TestCase
+classdef TestInstallOnline < matlab.unittest.TestCase
 % TestInstallOnline  Unit tests for src/+emk/+setup/installOnline.m
 %
 % These tests cover only logic paths that can be exercised without
@@ -148,7 +148,7 @@
             setenv("MATLAB_ONLINE", "");
             tc.addTeardown(@() setenv("MATLAB_ONLINE", ""));
 
-            libs = struct("pubchempy", true, "pdbfixer", true);
+            libs = struct("pubchempy", true, "scipy", true);
             cfg  = struct("optionalLibraries", libs);
 
             tc.verifyError(@() emk.setup.installOnline(Config=cfg), ...

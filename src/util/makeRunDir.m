@@ -32,7 +32,12 @@ function runDir = makeRunDir(varargin)
         dirName = ts + "_" + prefix;
     end
 
-    runDir = fullfile(baseDir, dirName);
+    runDir  = fullfile(baseDir, dirName);
+    counter = 0;
+    while isfolder(runDir) && counter < 99
+        counter = counter + 1;
+        runDir  = fullfile(baseDir, sprintf("%s_%02d", dirName, counter));
+    end
     mkdir(runDir);
     logDebug("makeRunDir: created %s", runDir);
 end

@@ -1,4 +1,4 @@
-﻿function desc = calculate(mol, descriptorNames)
+function desc = calculate(mol, descriptorNames)
 % calculate  Compute physicochemical descriptors for a molecule.
 %
 %   desc = emk.descriptor.calculate(mol)
@@ -44,7 +44,7 @@
 %   Note: MolFormula returns a string scalar, not double.  It is excluded
 %   from the default set (no-arg call) to preserve backward compatibility.
 %
-%   See also: emk.descriptor.molWeight, emk.mol.fromSmiles,
+%   See also: emk.descriptor.batchCalculate, emk.mol.fromSmiles,
 %             emk.descriptor.batchCalculate
 
     SUPPORTED_NAMES = supportedNames_();

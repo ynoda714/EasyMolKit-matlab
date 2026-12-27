@@ -1,7 +1,7 @@
 classdef TestScaffold < matlab.unittest.TestCase
 % TestScaffold  Unit tests for emk.scaffold.* (L01).
 %
-%   Covers: genericMurcko, brics, rgroup
+%   Covers: brics, rgroup
 %   Structure: RDKit-free validation tests first, then RDKit integration tests.
 %
 %   Run:
@@ -35,25 +35,6 @@ classdef TestScaffold < matlab.unittest.TestCase
         end
     end
 
-    % ======================================================================
-    % TC-1: genericMurcko -- input validation (RDKit NOT required)
-    % ======================================================================
-    methods (Test)
-        function test_genericMurcko_nonMol_throwsInvalidInput(tc)
-            tc.verifyError(@() emk.scaffold.genericMurcko("CCO"), ...
-                "emk:scaffold:genericMurcko:invalidInput");
-        end
-
-        function test_genericMurcko_double_throwsInvalidInput(tc)
-            tc.verifyError(@() emk.scaffold.genericMurcko(42), ...
-                "emk:scaffold:genericMurcko:invalidInput");
-        end
-
-        function test_genericMurcko_struct_throwsInvalidInput(tc)
-            tc.verifyError(@() emk.scaffold.genericMurcko(struct("a", 1)), ...
-                "emk:scaffold:genericMurcko:invalidInput");
-        end
-    end
 
     % ======================================================================
     % TC-2: brics -- input validation (RDKit NOT required)
@@ -99,71 +80,6 @@ classdef TestScaffold < matlab.unittest.TestCase
         end
     end
 
-    % ======================================================================
-    % TC-4: genericMurcko RDKit integration tests
-    % ======================================================================
-    methods (Test)
-        function test_genericMurcko_aspirin_returnsMol(tc)
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            scaf = emk.scaffold.genericMurcko(tc.aspirin());
-            tc.verifyTrue(isa(scaf, "py.rdkit.Chem.rdchem.Mol"), ...
-                "Return type must be py.rdkit.Chem.rdchem.Mol");
-        end
-
-        function test_genericMurcko_aspirin_hasAtoms(tc)
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            scaf = emk.scaffold.genericMurcko(tc.aspirin());
-            tc.verifyGreaterThan(double(scaf.GetNumAtoms()), 0, ...
-                "Aspirin scaffold must have at least 1 atom");
-        end
-
-        function test_genericMurcko_aspirin_allCarbonAtoms(tc)
-            % Generic scaffold must contain only carbon atoms (atomic number 6)
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            scaf = emk.scaffold.genericMurcko(tc.aspirin());
-            mods = emk.util.rdkitModule();
-            smiles = string(mods.Chem.MolToSmiles(scaf));
-            % Only uppercase/lowercase C in SMILES (no heteroatoms N,O,S,etc.)
-            heteroCount = sum(ismember(char(smiles), "NOSPHFIB"));
-            tc.verifyEqual(heteroCount, 0, ...
-                "Generic scaffold SMILES must not contain heteroatoms");
-        end
-
-        function test_genericMurcko_acyclic_returnsZeroAtomMol(tc)
-            % Ethanol has no rings -> Murcko scaffold is empty (0 atoms)
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            scaf = emk.scaffold.genericMurcko(tc.ethanol());
-            tc.verifyEqual(double(scaf.GetNumAtoms()), 0, ...
-                "Acyclic molecule must yield 0-atom generic scaffold");
-        end
-
-        function test_genericMurcko_quinoline_onlyCarbon(tc)
-            % Quinoline has a ring N which should be replaced with C
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol  = emk.mol.fromSmiles("c1cc2ccccc2nc1");  % quinoline
-            scaf = emk.scaffold.genericMurcko(mol);
-            mods = emk.util.rdkitModule();
-            smiles = string(mods.Chem.MolToSmiles(scaf));
-            tc.verifyGreaterThan(double(scaf.GetNumAtoms()), 0, ...
-                "Quinoline scaffold must have atoms");
-            % Verify no nitrogen in SMILES
-            tc.verifyFalse(contains(smiles, "N") || contains(smiles, "n"), ...
-                "Generic scaffold from quinoline must not contain N");
-        end
-
-        function test_genericMurcko_differFromMolScaffold(tc)
-            % genericMurcko differs from emk.mol.scaffold for N-heterocycles
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol     = emk.mol.fromSmiles("c1cc2ccccc2nc1");  % quinoline
-            bemisScaf   = emk.mol.scaffold(mol);
-            genericScaf = emk.scaffold.genericMurcko(mol);
-            bemisSmiles   = emk.mol.toSmiles(bemisScaf);
-            genericSmiles = emk.mol.toSmiles(genericScaf);
-            % Bemis-Murcko retains N; generic replaces with C
-            tc.verifyNotEqual(bemisSmiles, genericSmiles, ...
-                "Generic and Bemis-Murcko scaffolds must differ for N-heterocycle");
-        end
-    end
 
     % ======================================================================
     % TC-5: brics RDKit integration tests

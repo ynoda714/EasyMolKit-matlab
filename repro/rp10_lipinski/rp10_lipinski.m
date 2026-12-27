@@ -258,7 +258,7 @@ fig = figure("Name", "RP10 Lipinski Ro5: Violation Distribution");
 bar(0:4, violCounts, "FaceColor", [0.2, 0.45, 0.7], "EdgeColor", "none");
 xlabel("Number of Ro5 Violations");
 ylabel("Count");
-title(sprintf("Lipinski Ro5 Violations — ChEMBL Oral Drugs (n=%d)\nStrict 0 viol=%.1f%%   Relaxed <=1 viol=%.1f%%", ...
+title(sprintf("Lipinski Ro5 Violations -- ChEMBL Oral Drugs (n=%d)\nStrict 0 viol=%.1f%%   Relaxed <=1 viol=%.1f%%", ...
     nValidDesc, 100*passRateStrict, 100*passRateRelaxed));
 xticks(0:4);
 xticklabels({"0","1","2","3","4"});

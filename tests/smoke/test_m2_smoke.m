@@ -1,4 +1,4 @@
-﻿% test_m2_smoke.m  End-to-end M2 smoke test.
+% test_m2_smoke.m  End-to-end M2 smoke test.
 %
 %   Covers the full M2 pipeline on both Desktop and MATLAB Online.
 %   Verifies that all core Chemoinformatics functions work together
@@ -175,8 +175,8 @@ end
 fpMaccsEth = [];
 fpMaccsAsp = [];
 try
-    fpMaccsEth = emk.fingerprint.maccs(molEthanol);
-    fpMaccsAsp = emk.fingerprint.maccs(molAspirin);
+    fpMaccsEth = py.rdkit.Chem.MACCSkeys.GenMACCSKeys(molEthanol);
+    fpMaccsAsp = py.rdkit.Chem.MACCSkeys.GenMACCSKeys(molAspirin);
 
     assert(startsWith(class(fpMaccsEth), "py."), ...
         sprintf("maccs must return Python object, got: %s", class(fpMaccsEth)));
@@ -232,7 +232,7 @@ end
 % ---------------------------------------------------------------------------
 if ~isempty(fpMorganEth)
     try
-        score = emk.similarity.tanimoto(fpMorganEth, fpMorganEth);
+        score = double(py.rdkit.DataStructs.TanimotoSimilarity(fpMorganEth, fpMorganEth));
 
         assert(isa(score, "double") && isscalar(score), ...
             "tanimoto must return double scalar");
@@ -258,8 +258,8 @@ end
 % ---------------------------------------------------------------------------
 if ~isempty(fpMorganEth) && ~isempty(fpMorganAsp)
     try
-        t_ea = emk.similarity.tanimoto(fpMorganEth, fpMorganAsp);
-        t_ae = emk.similarity.tanimoto(fpMorganAsp, fpMorganEth);
+        t_ea = double(py.rdkit.DataStructs.TanimotoSimilarity(fpMorganEth, fpMorganAsp));
+        t_ae = double(py.rdkit.DataStructs.TanimotoSimilarity(fpMorganAsp, fpMorganEth));
 
         assert(t_ea >= 0 && t_ea <= 1, ...
             sprintf("tanimoto(eth,asp) out of range: %.6f", t_ea));
@@ -292,12 +292,12 @@ end
 % ---------------------------------------------------------------------------
 if ~isempty(fpMorganEth) && ~isempty(fpMorganAsp)
     try
-        dSame = emk.similarity.dice(fpMorganEth, fpMorganEth);
+        dSame = double(py.rdkit.DataStructs.DiceSimilarity(fpMorganEth, fpMorganEth));
         assert(abs(dSame - 1.0) < 1e-9, ...
             sprintf("dice(same) expected 1.0, got %.10f", dSame));
 
-        d_ea = emk.similarity.dice(fpMorganEth, fpMorganAsp);
-        t_ea = emk.similarity.tanimoto(fpMorganEth, fpMorganAsp);
+        d_ea = double(py.rdkit.DataStructs.DiceSimilarity(fpMorganEth, fpMorganAsp));
+        t_ea = double(py.rdkit.DataStructs.TanimotoSimilarity(fpMorganEth, fpMorganAsp));
         assert(d_ea >= 0 && d_ea <= 1, ...
             sprintf("dice(eth,asp) out of range: %.6f", d_ea));
         assert(d_ea + 1e-9 >= t_ea, ...
@@ -344,8 +344,8 @@ try
     % SMILES round-trip verification
     origSmiles = ["CCO", "c1ccccc1", "CC(=O)Oc1ccccc1C(=O)O"];
     for i = 1:3
-        readSmi = string(emk.mol.toSmiles(readMols{i}));
-        origSmi = string(emk.mol.toSmiles(origMols{i}));
+        readSmi = string(string(py.rdkit.Chem.MolToSmiles(readMols{i})));
+        origSmi = string(string(py.rdkit.Chem.MolToSmiles(origMols{i})));
         assert(readSmi == origSmi, ...
             sprintf("SDF round-trip SMILES mismatch [%d]: orig='%s' read='%s'", ...
             i, origSmi, readSmi));
@@ -387,7 +387,7 @@ try
     end
 
     % SMILES cross-validation for aspirin (row 3)
-    readAspSmi = string(emk.mol.toSmiles(molList{3}));
+    readAspSmi = string(string(py.rdkit.Chem.MolToSmiles(molList{3})));
     assert(readAspSmi == "CC(=O)Oc1ccccc1C(=O)O", ...
         sprintf("readSmilesList aspirin SMILES mismatch: '%s'", readAspSmi));
 
@@ -460,7 +460,7 @@ try
     scores  = zeros(1, nLib);
     for i = 1:nLib
         libFP      = emk.fingerprint.morgan(libMols{i});
-        scores(i)  = emk.similarity.tanimoto(queryFP, libFP);
+        scores(i)  = double(py.rdkit.DataStructs.TanimotoSimilarity(queryFP, libFP));
     end
 
     % Aspirin vs itself must be 1.0

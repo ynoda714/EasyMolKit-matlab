@@ -1,4 +1,4 @@
-﻿function fp = morgan(mol, options)
+function fp = morgan(mol, options)
 % morgan  Generate a Morgan (ECFP) circular fingerprint for a molecule.
 %
 %   fp = emk.fingerprint.morgan(mol)
@@ -7,7 +7,8 @@
 %   Computes a folded Morgan fingerprint bit vector using RDKit's
 %   GetMorganFingerprintAsBitVect.  The fingerprint is returned as a Python
 %   ExplicitBitVect reference (ADR-002: Python object reference retention).
-%   Pass this object to emk.similarity.tanimoto() for similarity scoring,
+%   Pass this object to emk.similarity.rankBy() or emk.similarity.matrix()
+%   for similarity scoring (or to py.rdkit.DataStructs.TanimotoSimilarity),
 %   or convert to a MATLAB logical array via emk.fingerprint.toArray().
 %
 %   Radius=2 (default) corresponds to ECFP4, which is the most widely used
@@ -32,7 +33,7 @@
 %     fp  = emk.fingerprint.morgan(mol);                        % ECFP4/2048
 %     fp  = emk.fingerprint.morgan(mol, Radius=3, NBits=1024);  % ECFP6/1024
 %
-%   See also: emk.fingerprint.toArray, emk.similarity.tanimoto,
+%   See also: emk.fingerprint.toArray, emk.similarity.rankBy,
 %             emk.mol.fromSmiles
 
     arguments

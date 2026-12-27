@@ -1,4 +1,4 @@
-﻿classdef TestViz < matlab.unittest.TestCase
+classdef TestViz < matlab.unittest.TestCase
 % TestViz  Unit tests for emk.viz.draw2d.
 %
 % Run with:

@@ -9,7 +9,7 @@ function tbl = toTable(mols, varargin)
 %   (ADR-002 rev.4 Aggregate Table Builder pattern).
 %
 %   A single Mol object is automatically wrapped in a cell array.
-%   For each molecule, SMILES is retrieved via emk.mol.toSmiles and
+%   For each molecule, SMILES is retrieved via RDKit MolToSmiles and
 %   descriptors via emk.descriptor.batchCalculate (single IPC round-trip
 %   per ADR-002 rev.3).  Invalid Mol entries produce SMILES = "<invalid>"
 %   and NaN in all descriptor columns.
@@ -30,7 +30,7 @@ function tbl = toTable(mols, varargin)
 %            Rows for invalid mols: SMILES = "<invalid>", descriptors = NaN.
 %
 %   Supported Properties:
-%     "SMILES"           - Canonical SMILES string (from emk.mol.toSmiles)
+%     "SMILES"           - Canonical SMILES string (from RDKit MolToSmiles)
 %     "MolWt"            - Average molecular weight (g/mol)
 %     "ExactMolWt"       - Monoisotopic molecular weight (g/mol)
 %     "LogP"             - Wildman-Crippen LogP
@@ -55,7 +55,7 @@ function tbl = toTable(mols, varargin)
 %     mol  = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");  % aspirin
 %     tbl  = emk.mol.toTable(mol);
 %
-%   See also: emk.mol.fromSmiles, emk.mol.toSmiles,
+%   See also: emk.mol.fromSmiles,
 %             emk.descriptor.calculate, emk.descriptor.batchCalculate
 
     SUPPORTED_DESCS = ["MolWt", "ExactMolWt", "LogP", "TPSA", ...
@@ -125,7 +125,7 @@ function tbl = toTable(mols, varargin)
         smilesCol = strings(nMols, 1);
         for i = 1:nMols
             try
-                smilesCol(i) = emk.mol.toSmiles(mols{i});
+                smilesCol(i) = string(emk.util.rdkitModule().Chem.MolToSmiles(mols{i}));
             catch
                 smilesCol(i) = "<invalid>";
             end

@@ -13,12 +13,21 @@ It is the baseline reproduction for the ESOL series: the main goal is to show wh
 - A representative 5-fold cross-validation result is `RMSE ~= 1.02` and pooled out-of-fold `R^2 ~= 0.76`.
 - Exact coefficient or metric agreement with Delaney (2004) is not expected because both the descriptor definitions and the public dataset scope differ from the original paper.
 
-### Minimal Code Example
+---
+
+## Run It
+
+After [setup](../../docs/quickstart.md), open MATLAB with the project root as the current folder.
 
 ```matlab
-X = [descTbl.LogP, descTbl.MolWt, descTbl.NumRotatableBonds, descTbl.AromaticProportion];
-mdl = fitlm(X, y, "VarNames", {'LogP', 'MolWt', 'RotBonds', 'AroProp', 'logS'});
+run("repro/rp00_esol/rp00_esol_pilot.m")
 ```
+
+| Item | Details |
+|---|---|
+| Extra libraries | None beyond the base setup |
+| Run time on MATLAB Online (CPU only, 2026-12-26) | 23 s |
+| Main difference from the paper | Public MoleculeNet table and RDKit descriptors, evaluated by 5-fold CV instead of an in-sample fit |
 
 ---
 
@@ -31,7 +40,7 @@ mdl = fitlm(X, y, "VarNames", {'LogP', 'MolWt', 'RotBonds', 'AroProp', 'logS'});
 | Task | Aqueous solubility prediction (`logS`, mol/L) |
 | Model | Linear regression with 4 molecular descriptors |
 | Data | MoleculeNet ESOL (`1,128` molecules total; regression count may be smaller after filtering) |
-| Main takeaway | The reproduced 5-fold CV performance is in the same range as the original ESOL reports, but it is not a like-for-like recreation of Delaney's original training setup |
+| Main takeaway | The 5-fold CV error is of the same order as the errors Delaney reports; the protocols differ, so this is not a like-for-like comparison |
 
 ---
 
@@ -56,13 +65,13 @@ Because of those differences, this RP should be read as a public-dataset reprodu
 ## Environment
 
 After execution, the script writes a local environment snapshot to `result/runs/<timestamp>/lock_snapshot.json`.
-Paths under `result/runs/...` in this README are local runtime artifact paths from this workspace, not assumed public repository links.
+Paths under `result/runs/...` are local outputs created when you run the script; they are not part of the repository.
 
 | Item | Requirement |
 |---|---|
-| MATLAB | R2025a or later |
-| Python | 3.10 (EasyMolKit Embedded Python) |
-| RDKit | 2024.03.6 or later |
+| MATLAB | R2026b (re-run on R2026b, Desktop and MATLAB Online, 2026-12; see [docs/repro.md](../../docs/repro.md)) |
+| Python | 3.14 (EasyMolKit Embedded Python) |
+| RDKit | 2026.09.3 (the version set up by EasyMolKit and used for the measurements) |
 | Toolbox | Statistics and Machine Learning Toolbox |
 
 ### Descriptor Definitions
@@ -80,7 +89,7 @@ Paths under `result/runs/...` in this README are local runtime artifact paths fr
 
 - **Source**: DeepChem / MoleculeNet `delaney-processed.csv`
 - **URL**: `https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/delaney-processed.csv`
-- **License**: Public-domain source data from Delaney (2004)
+- **License**: CC-BY-NC 4.0 (noncommercial) on the ACS Figshare record of the paper's supporting dataset; DeepChem labels its CSV MIT. See [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)
 - **Cache path**: `data/benchmark/esol.csv`
 - **Total source count**: `1,128` molecules
 - **Paper count note**: Delaney (2004) reports `2,874` training molecules across multiple subsets; the often-cited `1,144` figure corresponds to the supporting-information "small" subset, not the full training corpus
@@ -126,7 +135,7 @@ High-level flow:
 
 ## Result
 
-Representative first-run result (`2026-06-19`):
+Representative result (the re-run on R2026b listed in [docs/repro.md](../../docs/repro.md) agrees with it at the precision shown there):
 
 | Metric | Value | Note |
 |---|---|---|
@@ -138,7 +147,7 @@ Representative first-run result (`2026-06-19`):
 
 Interpretation:
 
-- The reproduced error level is within the range reported for the original ESOL study
+- The error level is of the same order as in the original ESOL study (not a like-for-like comparison)
 - The paper's `R^2 = 0.72` (Table 1, `n = 2,874`) and `R^2 = 0.69` (Table 3, the `1,305`-compound subset with measured melting points used for the GSE comparison) are in-sample fits, not held-out metrics
 - The paper also reports a `528`-compound blind test with `R^2 = 0.55`, `SE = 0.96`, and `AAE = 0.83`; RP00's pooled OOF `R^2` (`~0.76`) is numerically higher, but it is still not a like-for-like comparison because the dataset scope, descriptor definitions, and evaluation protocol differ
 - Coefficient direction is broadly consistent with the paper even when magnitudes differ
@@ -158,7 +167,7 @@ AroProp      -0.422
 ## Verification
 
 This RP is a baseline calibration run for the ESOL workflow, not a pass/fail verification run by itself.
-The practical acceptance range recorded here is an EasyMolKit operating bound for the public MoleculeNet/RDKit setup, not a direct transcription of Delaney's paper metrics:
+The acceptance range recorded here is set by EasyMolKit for the public MoleculeNet/RDKit setup; it is not taken from Delaney's paper:
 
 | Metric | Practical target |
 |---|---|
@@ -198,8 +207,8 @@ If you want stronger ESOL performance, use later RP variants rather than expecti
 
 | File | Content |
 |---|---|
-| `README.md` | English canonical README |
-| `README.jp.md` | Japanese companion README |
+| `README.md` | This README (English) |
+| `README.jp.md` | Japanese README |
 | `rp00_esol_pilot.m` | Reproduction script |
 | `lock_template.json` | Runtime metadata template |
 

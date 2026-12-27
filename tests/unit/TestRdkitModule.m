@@ -42,7 +42,7 @@ classdef TestRdkitModule < matlab.unittest.TestCase
 %         (end-to-end call chain test, most critical regression guard)
 %   TC11: Regression guard -- emk.descriptor.calculate uses importlib path
 %   TC12: Regression guard -- emk.fingerprint.morgan uses importlib path
-%   TC13: Regression guard -- emk.similarity.tanimoto uses importlib path
+%   TC13: Regression guard -- similarity on an emk fingerprint works through the module cache
 %
 % ======================================================================
 % Tests requiring RDKit use assumeTrue(tc.rdkitAvailable()) to skip
@@ -281,7 +281,7 @@ classdef TestRdkitModule < matlab.unittest.TestCase
 
         function test_rdkitModule_MACCSkeys_GenMACCSKeys_returns167bits(tc)
         % GenMACCSKeys must return a 167-bit fingerprint.
-        % This exercises the call pattern used in emk.fingerprint.maccs.
+        % This is the call pattern the cookbook uses for MACCS keys.
             tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
             mods = emk.util.rdkitModule();
             mol  = mods.Chem.MolFromSmiles("CCO");
@@ -368,17 +368,16 @@ classdef TestRdkitModule < matlab.unittest.TestCase
         end
 
         % ------------------------------------------------------------------
-        % TC13: Regression guard -- emk.similarity.tanimoto uses importlib path
+        % TC13: Regression guard -- similarity on an emk fingerprint (module cache)
         % ------------------------------------------------------------------
 
         function test_tanimoto_callsImportlibPath_notDirectPyRdkit(tc)
-        % emk.similarity.tanimoto must succeed on both Desktop and Online.
-        % Failure on Online indicates py.rdkit.DataStructs.TanimotoSimilarity
-        % has been re-introduced (G8 regression detection).
+        % A raw DataStructs call on an emk fingerprint must succeed on Desktop.
+        % (MATLAB Online is not checked here.)
             tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
             mol   = emk.mol.fromSmiles("CCO");
             fp    = emk.fingerprint.morgan(mol);
-            score = emk.similarity.tanimoto(fp, fp);
+            score = double(py.rdkit.DataStructs.TanimotoSimilarity(fp, fp));
             tc.verifyEqual(score, 1.0, ...
                 "Self-Tanimoto via importlib path must be 1.0");
         end

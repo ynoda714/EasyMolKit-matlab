@@ -137,6 +137,20 @@ classdef TestMordred < matlab.unittest.TestCase
                 "Struct must have exactly the requested number of fields");
         end
 
+        function test_mordred_defaultNames_returnsAllDescriptors(tc)
+        % Default call: names such as "AXp-0d" must map to valid field names.
+            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
+            tc.assumeTrue(tc.mordredAvailable(), "Skipped: Mordred not installed");
+
+            mol  = emk.mol.fromSmiles("CCO");
+            desc = emk.descriptor.mordred(mol);
+            tc.verifyEqual(numel(fieldnames(desc)), ...
+                numel(emk.descriptor.mordredNames()), ...
+                "Default call must return one field per descriptor");
+            tc.verifyTrue(isfield(desc, "AXp_0d"), ...
+                "Hyphenated name must be available with underscore");
+        end
+
         function test_mordred_allValuesDoubleOrNaN(tc)
         % All returned values must be double scalars (or NaN for failures).
             tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");

@@ -1,215 +1,158 @@
-%[text] # S06: Search Compounds in PubChem
-%[text] EasyMolKit Application Story — Layer 2
-%[text] 
-%[text] PubChem, the world's largest free chemical database, has over 100 million compounds registered. Checking each one via a browser is inefficient, but by querying directly from MATLAB, you can obtain and compare data for dozens of compounds in seconds.
-%[text] In this script, we will retrieve data for 5 antipyretic analgesics via the PubChem PUG REST API and combine it with RDKit to construct a property comparison table.
-%[text] ### Story
-%[text] You are a researcher at a small pharmaceutical company.
-%[text] Your team has just launched a new anti-inflammatory drug project and needs to quickly understand the profiles of existing competing antipyretic analgesics (Aspirin, Ibuprofen, Acetaminophen, Naproxen, Celecoxib).
-%[text] Normally, this would involve manually browsing the PubChem website one by one, but here we will use the `emk.db.searchPubchem` function to directly hit the API from MATLAB and obtain and compare structure and property data in bulk.
-%[text] **Exercise Flow**
-%[text] 1. Search for a single compound by common name
-%[text] 2. Search for a compound from a SMILES string (when the structure is known but the name is not)
-%[text] 3. Query a list of compounds and create a comparison table
-%[text] 4. Visualize structures obtained from PubChem
-%[text] 5. Sort and filter the table to find candidates with the best profiles \
-%[text] ### Learning Objectives
-%[text] - Query PubChem via PUG REST API using `emk.db.searchPubchem`
-%[text] - Utilize three query modes: name, SMILES, CID
-%[text] - Construct a comparison table for multiple compounds from API results
-%[text] - Combine obtained properties with Lipinski Ro5 filter
-%[text] - Visualize structures from obtained SMILES strings \
-%[text] ### Prerequisites
-%[text] - Completion of F01 (Molecule Drawing) and F02 (Property Calculation)
-%[text] - **Internet connection required** (PubChem PUG REST API)
-%[text] - RDKit installed (execute `emk.setup.install()` once)
-%[text] - No additional Toolbox required (works with MATLAB alone) \
-%[text] **Estimated Time**: 25–40 minutes | Execution Method: Run each section with Ctrl+Enter
-%[text] 
-%[text] **References**: 
-%[text] - Kim S et al. (2023) PubChem 2023 update. *Nucleic Acids Res* 51:D1373-D1380.
-%[text] - doi:10.1093/nar/gkac956 — PubChem PUG REST: https://pubchemdocs.ncbi.nlm.nih.gov/pug-rest [Open Access]\
-%[text] **Note**: This story sends queries to the live PubChem API. An internet connection is required. Results may vary slightly if PubChem updates its database.
+%[text] # S06: Search compounds in PubChem
+%[text] EasyMolKit applied stories -- layer 2
+%[text] Story: you are a researcher at a small pharmaceutical company. The team is developing a new anti-inflammatory drug and wants a quick survey of existing compounds in the same therapeutic class.
+%[text] Instead of browsing the PubChem website by hand, you write a short MATLAB script that queries the PubChem PUG REST API directly. It gets the structures and properties of common analgesic and antipyretic drugs (aspirin, ibuprofen, acetaminophen, naproxen, celecoxib).
+%[text] **In this lesson you will:**
+%[text] 1. Search for a single compound by common name.
+%[text] 2. Search for a compound from a SMILES string (when you know the structure, not the name).
+%[text] 3. Query a list of compounds and make a comparison table.
+%[text] 4. Visualize structures obtained from PubChem.
+%[text] 5. Sort and filter the table to find the candidate with the best profile. \
+%[text] Learning goals
+%[text] - Query PubChem through the PUG REST API with `emk.db.searchPubchem`
+%[text] - Understand three query modes: name, SMILES, CID
+%[text] - Build a comparison table of several compounds from API results
+%[text] - Relate properties from the API to Lipinski-type drug filters
+%[text] - Visualize structures from the SMILES strings obtained \
+%[text] Prerequisites
+%[text] - F01 (drawing molecules) and F02 (property calculation) completed
+%[text] - No extra toolbox (MATLAB only)
+%[text] - Internet connection required (PubChem PUG REST API) \
+%[text] **Estimated time:** 25 to 35 minutes
+%[text] Reference: Kim S et al. (2023) PubChem 2023 update. Nucleic Acids Res 51:D1373-D1380. doi:10.1093/nar/gkac956
+%[text] PubChem PUG REST API documentation: https://pubchemdocs.ncbi.nlm.nih.gov/pug-rest
+%[text] Lipinski CA et al. (2001) Experimental and computational approaches to estimate solubility and permeability in drug discovery and development settings.  Adv Drug Deliv Rev 46:3-26. doi:10.1016/S0169-409X(00)00129-0
+%[text] Note: this story sends queries to the live PubChem API and needs an internet connection. Results may differ slightly when PubChem updates its database.
+%[text] **How to run:** run one section at a time with Ctrl+Enter
 %%
 %[text] ## Section 0: Setup
-%[text] Initialize paths and Python environment.
-%[text] **Always execute this section first.**
-% Resolve project root (works for Desktop, MCP, and MATLAB Online)
-sDir = fileparts(mfilename('fullpath'));
-if strlength(sDir) > 0
-    addpath(genpath(fullfile(sDir, '..', '..', '..', 'src')));
-elseif ~isempty(which("logInfo"))
-    addpath(genpath(fileparts(fileparts(which("logInfo")))));
+%[text] Find the EasyMolKit root folder and move there, so the lesson runs from any folder.
+emkStarts = string({pwd, fileparts(which("logInfo"))});
+if matlab.desktop.editor.isEditorAvailable, emkStarts(end+1) = fileparts(matlab.desktop.editor.getActiveFilename); end
+for d = emkStarts
+    while ~isfolder(fullfile(d, "src", "+emk")) && d ~= fileparts(d), d = fileparts(d); end
+    if isfolder(fullfile(d, "src", "+emk")), cd(d); break; end
 end
-projectRoot = resolveProjectRoot();
-addpath(genpath(fullfile(projectRoot, 'src')));
-emk.setup.initPython();
-%[text] Warm up Python/RDKit process (the first call may take some time).
-mol_warmup = emk.mol.fromSmiles("C");   % Methane -- lightweight
+addpath(genpath("src"));
+logSection("S06", "Section 0: Setup", "Stories L2"); %[output:198d126a]
+emk.setup.initPython(); %[output:8efca12f]
+%[text] Warm up the Python/RDKit process before the main run
+mol_warmup = emk.mol.fromSmiles("C");   % methane -- lightweight
 clear mol_warmup;
-logInfo("S06: Setup complete");
+logInfo("S06: setup complete"); %[output:83ee72a6]
 %%
-%[text] ## Section 1: Search for a Single Compound by Common Name
-%[text] ### PubChem PUG REST API
-%[text] PubChem is the world's largest free chemical information database managed by the National Institutes of Health (NIH). It serves as an infrastructure for drug discovery research with a vast amount of data:
-%[text] - Compound Database: Approximately 115 million unique compound structures (standardized)
-%[text] - Substance Database: Approximately 300 million unrefined registered structures (including source information)
-%[text] - BioAssay Database: Approximately 270 million bioactivity test data \
-%[text] The mechanism for direct programmatic access to this database is the "PUG REST API". API requests (URLs) are basically constructed according to the following rules (web patterns):
-%[text] [https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/\<input\_type\>/\<query\>/property/\<property\_list\>/JSON](https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/%3Cinput_type%3E/%3Cquery%3E/property/%3Cproperty_list%3E/JSON)
-%[text] [Meaning of Each Parameter]
-%[text] - \<input\_type\>  : Type of search key (name (common name), smiles (structural formula), cid (compound ID), etc.)
-%[text] - \<query\>       : Specific search keyword (e.g., "aspirin" or structural string)
-%[text] -  \<property\_list\> : List of desired property items (comma-separated) \
-%[text] [Specific Examples of API Requests]
-%[text] - Retrieve properties by common name:   /compound/name/aspirin/property/MolecularWeight,IsomericSMILES/JSON
-%[text] - Retrieve molecular formula from SMILES: /compound/smiles/CCO/property/MolecularFormula,MolecularWeight/JSON
-%[text] - Retrieve IUPAC name from compound ID: /compound/cid/2244/property/IUPACName,MolecularFormula/JSON \
-%[text] The `emk.db.searchPubchem` function automatically handles this complex URL generation, HTTP communication, and response (JSON) parsing internally, and returns it wrapped in a MATLAB "table type" for easy handling. Let's first search for "Aspirin (Acetylsalicylic Acid)", a classic antipyretic analgesic discovered in 1897, by its common name and check the API behavior.
-logInfo("Querying PubChem for Aspirin by common name...");
-tbl_aspirin = emk.db.searchPubchem("aspirin");
-
-logInfo("PubChem results for Aspirin:");
-logInfo("  CID              : %d",   tbl_aspirin.CID(1));
-logInfo("  IUPAC Name       : %s",   tbl_aspirin.IUPACName(1));
-logInfo("  Molecular Formula: %s",   tbl_aspirin.MolecularFormula(1));
-logInfo("  Molecular Weight : %.2f g/mol", tbl_aspirin.MolecularWeight(1));
-logInfo("  SMILES           : %s",   tbl_aspirin.IsomericSMILES(1));
-%[text] **✏️ Try It 1**
-%[text] Q: What is the PubChem CID for Aspirin?
-%[text]    CID (Compound ID) is an invariant number that uniquely identifies a compound in the database.
-%[text]    Hint: Check the value of `tbl\_aspirin.CID(1)`.
-%[text]    Expected value: `2244`
-%[text] Q: The IUPAC name returned by PubChem is much more systematic than "aspirin".
-%[text]    What does it reveal about the structure?
-%[text]    Expected value: `2-acetyloxybenzoic acid` (The name indicates that an acetyloxy group is attached at the 2-position (ortho position) of benzoic acid).
-%[text] Q: Try searching for "paracetamol" -- this is the British name for "acetaminophen".
-%[text]    Do both queries return the same CID?
-%[text]    Even if called by different common names worldwide (UK: Paracetamol, US/JP: Acetaminophen), if they refer to the same compound, PubChem returns the same CID.  
-%[text]    Hint: Execute `emk.db.searchPubchem("paracetamol")` and `emk.db.searchPubchem("acetaminophen")` in the command window and compare the CIDs.
-%[text]    Expected value: Both return CID `1983`.
-% ... (Try writing code here)
+%[text] ## Section 1: Search for a single compound by common name
+logSection("S06", "Section 1: Search for a single compound by common name", "Stories L2"); %[output:518ace52]
+%[text] **Concept:** the PubChem PUG REST API. PubChem is the world's largest free chemical information database, maintained by the US National Library of Medicine (NIH).
+%[text] As of 2023 PubChem held: about 115 million unique compounds (Compound database), about 300 million deposited structures (Substance database) and about 270 million BioAssay data points (BioAssay database)
+%[text] The Power User Gateway (PUG) REST API gives programmatic access without a license or account. Requests follow this pattern:
+%[text] https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound /\<input\_type\>//property/\<property\_list\>/JSON
+%[text] **Examples:**
+%[text] - `/compound/name/aspirin/property/MolecularWeight,IsomericSMILES/JSON`
+%[text] - `/compound/smiles/CCO/property/MolecularFormula,MolecularWeight/JSON`
+%[text] - `/compound/cid/2244/property/IUPACName,MolecularFormula/JSON` \
+%[text] `emk.db.searchPubchem` wraps this API call and returns a MATLAB table.
+%[text] Type= chooses the kind of identifier. There are four:
+%[text] - `Type="name"` -- common or trade name (default), e.g. "aspirin"
+%[text] - `Type="smiles"` -- structure (used in Section 2), e.g. "CCO"
+%[text] - `Type="cid"` -- PubChem CID, e.g. "2244" (aspirin)
+%[text] - `Type="inchikey"` -- InChIKey, e.g. "BSYNRYMUTXBXSQ-UHFFFAOYSA-N" (aspirin) \
+%[text] For compounds with ambiguous names or many synonyms, a CID or InChIKey is more reliable. A CID is a stable number attached to a PubChem entry and an InChIKey is a 27-character hash determined by the structure; both point to exactly one structure. The same compound reaches the same CID by any route.
+%[text] Aspirin (acetylsalicylic acid) -- the classic analgesic discovered in 1897
+logInfo("Querying PubChem for aspirin by common name..."); %[output:94e59250]
+tbl_aspirin = emk.db.searchPubchem("aspirin"); %[output:00c56698]
+logInfo("PubChem result for aspirin:"); %[output:8e46b9d5]
+logInfo("  CID              : %d",   tbl_aspirin.CID(1)); %[output:8a634a2e]
+logInfo("  IUPAC name        : %s",   tbl_aspirin.IUPACName(1)); %[output:82977fb8]
+logInfo("  Molecular formula : %s",   tbl_aspirin.MolecularFormula(1)); %[output:75a65ef6]
+logInfo("  Molecular weight  : %.2f g/mol", tbl_aspirin.MolecularWeight(1)); %[output:68aa73b2]
+logInfo("  SMILES           : %s",   tbl_aspirin.IsomericSMILES(1)); %[output:7a07d6d3]
+%[text] **How to read:** a CID is a stable numeric identifier of a PubChem entry; aspirin is 2244.
+%[text] The IUPAC name PubChem returns (2-acetyloxybenzoic acid) directly describes the structure: benzoic acid with an acetyl ester at the ortho position. The British name paracetamol and the US name acetaminophen are the same compound, so either search returns the same CID (1983).
 %%
-%[text] ## Section 2: Search with SMILES -- When the structure is known
-%[text] ### Structure-based search
-%[text] In actual drug discovery workflows, there are cases where you have "structures drawn with ChemDraw" or "new structures designed with computational chemistry," but you don't know their exact chemical names, or you want to check if they are registered as known compounds in a database.
-%[text] By querying PubChem with the "SMILES string," which is a structural representation of the compound, you can gain the following powerful advantages:
-%[text] 1. Quick determination of whether the structure is "known (registered)"
-%[text] 2. Identification of unique identifiers (CID) and official IUPAC names registered in the database
-%[text] 3. Acquisition of highly reliable basic physical property data verified and standardized by public institutions \
-%[text] **Note**: The SMILES sent as a query must be a valid structure that can be correctly parsed by RDKit, etc. PubChem performs its own "canonicalization" internally, so even if the input SMILES order is slightly different, it will still match correctly.
-%[text] Here, let's try a reverse search using the structure (SMILES) of "Ibuprofen (R/S racemate)," which is widely used as a commercial antipyretic analgesic.
+%[text] ## Section 2: Search by SMILES -- when you know the structure
+logSection("S06", "Section 2: Search by SMILES -- when you know the structure", "Stories L2"); %[output:3e3c54be]
+%[text] **Concept:** structure-based search. In real chemistry you may know the structure of a compound (drawn in ChemDraw or generated by calculation) without knowing its name or whether it is registered in PubChem.
+%[text] **A SMILES query lets you:**
+%[text] - get the canonical PubChem name and CID
+%[text] - check whether the structure is already known
+%[text] - get standardized properties from an authoritative source \
+%[text] The SMILES must be valid (parsable by RDKit). PubChem also converts it to its canonical form before searching.
+%[text] SMILES of ibuprofen (R/S racemate -- the most common form of the commercial product)
 IBU_SMILES = "CC(C)Cc1ccc(cc1)C(C)C(=O)O";
-
-logInfo("Querying PubChem for Ibuprofen with SMILES...");
-tbl_ibu = emk.db.searchPubchem(IBU_SMILES, Type="smiles");
-
-logInfo("PubChem results for Ibuprofen (Type=smiles):");
-logInfo("  CID              : %d",   tbl_ibu.CID(1));
-logInfo("  IUPAC Name       : %s",   tbl_ibu.IUPACName(1));
-logInfo("  Molecular Formula: %s",   tbl_ibu.MolecularFormula(1));
-logInfo("  Molecular Weight : %.2f g/mol", tbl_ibu.MolecularWeight(1));
-logInfo("  SMILES (PubChem) : %s",   tbl_ibu.IsomericSMILES(1));
-
-%[text] **✏️ Try It 2**
-%[text] Q: Does PubChem return the same SMILES as input,
-%[text]    or does it return a different (canonicalized) form?
-%[text]    SMILES are not unique -- there are many valid SMILES strings representing the same molecule.
-%[text]    PubChem always returns its canonical form.
-%[text] Q: What is the PubChem CID for Ibuprofen? Expected value: 3672.
-%[text] Q: Let's search for the pharmacologically active (S)-Ibuprofen.
-%[text]    Does it have a different CID?
-%[text]    (S)-Ibuprofen SMILES: "[C@@H](C(=O)O)(Cc1ccc(cc1)CC(C)C)C"
-%[text]    Hint: Pass the SMILES `"[C@@H](C(=O)O)(Cc1ccc(cc1)CC(C)C)C"` and `Type="smiles"` to `emk.db.searchPubchem`.
-%[text]    Note: The (S) form is registered in PubChem as a structure with different stereochemistry,
-%[text]    so it has its own unique CID.
-% ... (Try writing the code here)
+logInfo("Querying PubChem for ibuprofen by SMILES..."); %[output:13c40f7d]
+tbl_ibu = emk.db.searchPubchem(IBU_SMILES, Type="smiles"); %[output:80b11d38]
+logInfo("PubChem result for ibuprofen (Type=smiles):"); %[output:0f1441e4]
+logInfo("  CID              : %d",   tbl_ibu.CID(1)); %[output:0e2fb9ba]
+logInfo("  IUPAC name        : %s",   tbl_ibu.IUPACName(1)); %[output:43303f7c]
+logInfo("  Molecular formula : %s",   tbl_ibu.MolecularFormula(1)); %[output:52f35437]
+logInfo("  Molecular weight  : %.2f g/mol", tbl_ibu.MolecularWeight(1)); %[output:3c809054]
+logInfo("  SMILES (PubChem)  : %s",   tbl_ibu.IsomericSMILES(1)); %[output:1bf0e702]
+%[text] **How to read:** SMILES is not unique; many valid strings describe the same molecule. PubChem returns its own canonical form rather than the string you entered. The CID of ibuprofen is 3672.
+%[text] A structure with different stereochemistry (for example: the pharmacologically active (S) form) is registered as a separate entry with its own CID.
 %%
-%[text] ## Section 3: Create a Comparison Table for Antipyretic Analgesic Panel
-%[text] ### Drug Panel Comparison
-%[text] Comparing a "set of similar and effective drugs (drug panel)" targeting a specific disease or a "series of synthetic compounds (chemical series)" under study side by side is one of the most fundamental tasks in medicinal chemistry. To decipher how slight structural differences affect properties and activity (Structure-Activity Relationship: SAR), it is first necessary to compile the data into a uniform table.
-%[text] In this section, we will treat "five famous pharmaceuticals" representing the evolution of antipyretic analgesic and anti-inflammatory drugs over more than a century as a panel and obtain data at once:
-%[text] - Aspirin         : Classical non-selective COX inhibitor (introduced in 1897)
-%[text] - Ibuprofen       : Representative non-steroidal anti-inflammatory drug (NSAID / introduced in 1961)
-%[text] - Acetaminophen   : Antipyretic analgesic mainly acting on the central nervous system (introduced in 1956)
-%[text] - Naproxen        : Long-acting non-selective NSAID (introduced in 1976)
-%[text] - Celecoxib       : Selective inhibitor targeting COX-2 to reduce gastrointestinal side effects (introduced in 1998) \
-%[text] Let's use MATLAB's loop processing to extract and compare how the "evolutionary history" of molecules, from simple small molecules like aspirin to modern molecules optimized for increased target selectivity like celecoxib, is reflected in property data.
+%[text] ## Section 3: Make a comparison table of an analgesic panel
+logSection("S06", "Section 3: Make a comparison table of an analgesic panel", "Stories L2"); %[output:9ef6e270]
+%[text] **Concept:** drug panel comparison. Comparing a set of structurally related drugs (a "chemical series") is a basic task of medicinal chemistry. The aim is to understand structure-activity relationships (SAR) and find which properties differ across the series.
+%[text] **The panel:** five widely used analgesic, antipyretic and anti-inflammatory drugs:
+%[text] - aspirin -- COX inhibitor (non-selective), 1897
+%[text] - ibuprofen -- COX inhibitor (non-selective NSAID), 1961
+%[text] - acetaminophen -- central analgesic and antipyretic (mechanism not settled; central COX inhibition and others have been proposed), 1956
+%[text] - naproxen -- COX inhibitor (non-selective NSAID), 1976
+%[text] - celecoxib -- selective COX-2 inhibitor (NSAID), 1998 \
+%[text] **Note a century of evolution in a therapeutic class:** from non-selective COX inhibition (with gastrointestinal side effects) to selective COX-2 inhibition designed to protect the stomach.
 PANEL_NAMES = ["aspirin"; "ibuprofen"; "acetaminophen"; "naproxen"; "celecoxib"];
 N = numel(PANEL_NAMES);
-
-logInfo("%d compounds being queried in PubChem...", N);
-
-%[text] Pre-allocate result arrays
+logInfo("Querying PubChem for %d compounds...", N); %[output:9d1aa37c]
+%[text] Preallocate the result arrays
 cids     = zeros(N, 1, 'uint32');
 iupac    = strings(N, 1);
 formulas = strings(N, 1);
 mws      = zeros(N, 1);
 panelSmiles = strings(N, 1);
-
-for i = 1:N
+for i = 1:N %[output:group:1a589e2d]
     name = PANEL_NAMES(i);
     try
-        r = emk.db.searchPubchem(name);
+        r = emk.db.searchPubchem(name); %[output:7cc7c98d] %[output:4cb51436] %[output:036f08fe] %[output:5b23a10c] %[output:520a04ea]
         cids(i)     = r.CID(1);
         iupac(i)    = r.IUPACName(1);
         formulas(i) = r.MolecularFormula(1);
         mws(i)      = r.MolecularWeight(1);
         panelSmiles(i) = r.IsomericSMILES(1);
-        logInfo("  [%d/%d] %-15s -> CID %d, MW=%.1f", i, N, name, cids(i), mws(i));
+        logInfo("  [%d/%d] %-15s -> CID %d, MW=%.1f", i, N, name, cids(i), mws(i)); %[output:5c035dce] %[output:9116cbc2] %[output:80ed469a] %[output:78b48b55] %[output:2e2564b7]
     catch ME
-        logWarn("  [%d/%d] %s: Query failed -- %s", i, N, name, ME.message);
+        logWarn("  [%d/%d] %s: query failed -- %s", i, N, name, ME.message);
     end
-end
-
+end %[output:group:1a589e2d]
 %[text] Assemble the comparison table
 panelTbl = table(PANEL_NAMES, cids, iupac, formulas, mws, panelSmiles, ...
     'VariableNames', {'Name', 'CID', 'IUPACName', 'MolecularFormula', ...
                       'MolecularWeight', 'SMILES'});
-
-logInfo("--- Antipyretic Analgesic Panel (from PubChem) ---");
-disp(panelTbl(:, {'Name', 'CID', 'MolecularFormula', 'MolecularWeight'}));
-
-%[text] **✏️ Try It 3**
-%[text] Q: Which compound in the panel has the highest molecular weight?
-%[text]    Hint: panelTbl(panelTbl.MolecularWeight == max(panelTbl.MolecularWeight), :)
-%[text]    Expected: Celecoxib ($&dollar&;MW \\approx 381~\\text{Da}&dollar&;$).
-%[text]    Reflects the trend towards larger, more selective molecules in modern drug discovery.
-%[text] Q: Both aspirin and acetaminophen are small molecules ($&dollar&;MW \< 180~\\text{Da}&dollar&;$).
-%[text]    Despite similar sizes, their mechanisms of action are completely different.
-%[text]    What does this indicate about the relationship between MW and activity?
-%[text]    (Hint: Size alone does not determine mechanism; functional groups do.)
-%[text] Q: Looking at the molecular formulas, which compound contains sulfur (S)?
-%[text]    Hint: panelTbl(contains(panelTbl.MolecularFormula, "S"), :)
-%[text]    Expected: Celecoxib (C17H14F3N3O2S -- the sulfonamide group is key to COX-2 selectivity).
-% ... (Try writing code here)
+logInfo("--- Analgesic panel (from PubChem) ---"); %[output:9b226b8d]
+disp(panelTbl(:, {'Name', 'CID', 'MolecularFormula', 'MolecularWeight'})); %[output:3c41727d]
+%[text] **Handling failures:** when given an identifier PubChem does not have, searchPubchem stops by raising `emk:db:searchPubchem:notFound` (if the communication itself fails, `emk:db:searchPubchem:networkError`). The loop above wraps each query in try/catch for this reason, so that one failure does not stop the whole panel.
+%[text] In the catch branch the row keeps its default values (CID = 0, empty SMILES), so Section 4 onward skips that row.
+%[text] **How to read:** celecoxib has the largest molecular weight in the panel (about 381 Da). Aspirin and acetaminophen are both small molecules of about 180 Da or less, but their mechanisms are completely different.
+%[text] The size of a molecule does not decide the mechanism; functional groups do. Only celecoxib contains sulfur (C17H14F3N3O2S), and its sulfonamide group is the key to COX-2 selectivity.
 %%
-%[text] ## Section 4: Calculate RDKit Descriptors and Integrate with PubChem Data
-%[text] ### Combining API Data and Local Calculations
-%[text] External web APIs (such as PubChem) are very useful, but they may not cover all the advanced compound descriptors needed in drug discovery research (e.g., detailed lipophilicity indices or specific 3D descriptors). A commonly used workflow in practice is a hybrid approach: "Obtain basic information from the API and calculate more specialized descriptors locally to combine them."
-%[text] [Hybrid Data Construction Flow]
-%[text] 1. Obtain the correct "structural information (standardized SMILES)" and "basic information" of compounds from the PubChem API
-%[text] 2. Input the obtained SMILES into a local cheminformatics engine (RDKit)
-%[text] 3. Use `emk.descriptor.calculate` to quickly calculate descriptors (LogP, TPSA, various atom and ring counts, etc.) that were not available from the API locally
-%[text] 4. Use MATLAB's powerful table join function to integrate all data into a single refined data frame (matrix table) \
-%[text] Through this section, you will learn the method to construct a "complete compound property profile table" that can be directly applied to data science and machine learning inputs.
+%[text] ## Section 4: Calculate RDKit descriptors and combine them with the PubChem data
+logSection("S06", "Section 4: Calculate RDKit descriptors and combine them with the PubChem data", "Stories L2"); %[output:51bad3fc]
+%[text] **Concept:** combining API data with local calculation. PubChem provides a set of precalculated properties (MW, molecular formula, SMILES). Descriptors not obtained from the API (TPSA, LogP, ring count and so on) are calculated with `emk.descriptor.calculate` from the PubChem SMILES strings.
+%[text] **This shows a common workflow:** get identity and basic properties from the API, calculate advanced descriptors with local RDKit, and merge both into one data frame as a MATLAB table
 PROP_NAMES = ["LogP", "TPSA", "NumHDonors", "NumHAcceptors", ...
               "NumRotatableBonds", "RingCount"];
-
 nProps   = numel(PROP_NAMES);
-descMat  = nan(N, nProps);     % Rows: compounds, Columns: descriptors
+descMat  = nan(N, nProps);     % rows: compounds, columns: descriptors
 validIdx = false(N, 1);
-
-logInfo("Calculating RDKit descriptors from PubChem SMILES...");
-
+logInfo("Calculating RDKit descriptors from the PubChem SMILES..."); %[output:8aaa757a]
 for i = 1:N
     smi = panelSmiles(i);
     if strlength(smi) == 0
-        logWarn("  Skipping %s: Could not obtain SMILES from PubChem", PANEL_NAMES(i));
+        logWarn("  skipped %s: no SMILES obtained from PubChem", PANEL_NAMES(i));
         continue;
     end
     if ~emk.mol.isValid(smi)
-        logWarn("  Skipping %s: Cannot parse SMILES with RDKit", PANEL_NAMES(i));
+        logWarn("  skipped %s: RDKit cannot parse the SMILES", PANEL_NAMES(i));
         continue;
     end
     mol = emk.mol.fromSmiles(smi);
@@ -219,194 +162,264 @@ for i = 1:N
     end
     validIdx(i) = true;
 end
-%[text] Construct descriptor table
+%[text] Build the descriptor table
 descTbl = array2table(descMat, 'VariableNames', cellstr(PROP_NAMES));
-%[text] Combine PubChem table and descriptor table
+%[text] Join the PubChem table and the descriptor table
 fullTbl = [panelTbl(:, {'Name', 'CID', 'MolecularFormula', 'MolecularWeight'}), ...
            descTbl];
-
-logInfo("--- Complete Property Table (PubChem + RDKit) ---");
-disp(fullTbl);
-%[text] **✏️ Try It 4**
-%[text] Q: Verify that all 5 compounds pass Lipinski's Rule of Five ($&dollar&;MW \< 500&dollar&;$,
-%[text]    $&dollar&;\\text{LogP} \\le 5&dollar&;$, $&dollar&;\\text{HBD} \\le 5&dollar&;$, $&dollar&;\\text{HBA} \\le 10&dollar&;$) using
-%[text]  `emk.filter.lipinski`.
-%[text]    Hint:
-%[text]      roTbl = table(fullTbl.MolecularWeight, fullTbl.LogP, ...
-%[text]                    fullTbl.NumHDonors,      fullTbl.NumHAcceptors, ...
-%[text]                    'VariableNames', {'MolWt','LogP','NumHDonors','NumHAcceptors'});
-%[text]      result = `emk.filter.lipinski(roTbl)`;
-%[text]      disp(result)
-%[text]    Expected: All 5 compounds have Pass\_Ro5 = true.
-%[text] Q: Which compound has the highest TPSA?
-%[text]    TPSA (Topological Polar Surface Area) correlates with membrane permeability:
-%[text]    $&dollar&;\\text{TPSA} \< 90~\\text{A}^2&dollar&;$ predicts good oral absorption.
-%[text]    Expected: Celecoxib (sulfonamide + pyrazole with highest TPSA).
-%[text]    Still, Celecoxib's TPSA is below $&dollar&;90~\\text{A}^2&dollar&;$ ($&dollar&;77.98~\\text{A}^2&dollar&;$), indicating no issues with oral absorption.
-%[text] Q: Which compound has the lowest LogP (most hydrophilic)?
-%[text]    Hydrophilicity affects solubility and bioavailability.
-%[text]    Expected: Aspirin (RDKit $&dollar&;\\text{LogP} \\approx 1.31&dollar&;$) or Acetaminophen (RDKit $&dollar&;\\text{LogP} \\approx 1.35&dollar&;$)
-%[text]    — Both are nearly equivalent and the most hydrophilic in this panel.
-%[text]    **Note**: Experimentally, Acetaminophen ($&dollar&;\\approx 0.46&dollar&;$) is the lowest, but
-%[text]      RDKit Crippen model may not match experimental values.
-% ... (Try writing code here)
+logInfo("--- Full property table (PubChem + RDKit) ---"); %[output:8986e3e1]
+disp(fullTbl); %[output:1c371532]
+%[text] **How to read:** all five pass the Ro5 (MW \<= 500, LogP \<= 5, HBD \<= 5, HBA \<= 10).
+%[text] TPSA correlates with membrane permeability, and TPSA \< 90 A^2 predicts good oral absorption. The highest TPSA is that of celecoxib (sulfonamide and pyrazole), but it is below the guide of 140 A^2 for oral absorption.
+%[text] The lower the LogP, the more hydrophilic the compound, which affects water solubility and bioavailability.
 %%
-%[text] ## Section 5: Visualizing Panel Structures
-%[text] ### Visualization of Structures and Properties
-%[text] In medicinal chemistry, it is crucial to not only look at property data as numbers (such as molecular weight and LogP) but also to visually observe which parts of the molecule (functional groups or skeleton) these numbers originate from by aligning 2D structural formulas.
-%[text] When visualizing the current panel of antipyretic analgesics, let's focus on the link between the following "chemical structural features" and "actual pharmacological properties and side effects":
-%[text] - Presence of carboxylic acid group (-COOH): Aspirin, Ibuprofen, and Naproxen all share the carboxylic acid. This indicates acidity and is the main cause of the stomach pain and gastrointestinal disturbances (physical and physiological irritation to the gastric mucosa) typical of NSAIDs.
-%[text] - Adoption of amide group (-NHCO-): Acetaminophen does not have a carboxylic acid but has an amide structure. This structural difference is directly linked to its clinical property of being gentle on the stomach (less likely to cause gastrointestinal disturbances).
-%[text] - Distinctive functional groups: Visually confirm how the "sulfonamide group (-SO2NH2)" and "trifluoromethyl group (-CF3)" introduced in Celecoxib change the molecular weight and lipophilicity. \
-%[text] Pass the high-precision SMILES data obtained from PubChem to `emk.viz.draw2d` and utilize MATLAB's graphics functions (subplot) to draw a neat structural formula grid.
-logInfo("Drawing panel structures (from PubChem SMILES)...");
-
-%[text] Draw all compounds as a grid in one figure (same pattern as F01 Section 5)
+%[text] ## Section 5: Visualize the panel structures
+logSection("S06", "Section 5: Visualize the panel structures", "Stories L2"); %[output:293a97ae]
+%[text] **Concept:** visualizing structures and properties. Drawing structures next to property data is a standard technique of medicinal chemistry. Main observations:
+%[text] Aspirin, ibuprofen and naproxen all have a carboxylic acid group (C(=O)O), the cause of their acidity and stomach irritation. Acetaminophen has an amide (NHCOCH3) -- gentle on the stomach. Celecoxib has a sulfonamide (SO2NH2) -- its characteristic functional group.
+logInfo("Drawing the panel structures (from PubChem SMILES)..."); %[output:1a89dca6]
+%[text] Draw all compounds as a grid in one figure (the same pattern as F01 Section 2)
 nCols = ceil(sqrt(N));
 nRows = ceil(N / nCols);
-figure("Name", "Antipyretic Analgesic Panel -- Structures", "Position", [100 500 1100 560]);
-for i = 1:N
+figure("Name", "Analgesic panel -- structures", "Position", [100 500 800 500]); %[output:454a7144]
+for i = 1:N %[output:group:09fe148b]
     smi = panelSmiles(i);
-    subplot(nRows, nCols, i);
+    subplot(nRows, nCols, i); %[output:454a7144]
     if strlength(smi) == 0 || ~emk.mol.isValid(smi)
         text(0.5, 0.5, "N/A", HorizontalAlignment="center");
         axis("off");
         continue;
     end
     mol = emk.mol.fromSmiles(smi);
-    titleStr = sprintf("%s\n[CID %d] MW=%.0f", PANEL_NAMES(i), cids(i), mws(i));
+    titleStr = sprintf("%s  [CID %d]  MW=%.0f", PANEL_NAMES(i), cids(i), mws(i));
     emk.viz.draw2d(mol, Title=titleStr, Width=320, Height=300);
-end
-
-%[text] **✏️ Try It 5**
-%[text] Observe the 5 structures drawn above. Identify each of them:
-%[text]   (a) Acidic or amide functional groups (related to mechanism and gastrointestinal effects)
-%[text]   (b) Ring systems (1 ring vs. 2 rings vs. none)
-%[text]   (c) Heteroatoms in the ring (Aspirin/Naproxen: benzene only;
-%[text]       Celecoxib: pyrazole ring with 2 nitrogens)
-%[text] Q: Celecoxib has a trifluoromethyl group (CF3) and a pyrazole ring.
-%[text]    Both are common "bioisosteres" in medicinal chemistry.
-%[text]    Why introduce a CF3 group?
-%[text]    (Hint: CF3 increases lipophilicity, improves metabolic stability,
-%[text]     can mimic a methyl group while inhibiting oxidative metabolism at that site.)
-% ... (Try writing code here)
+end %[output:group:09fe148b]
+%[text] **How to look at the structures:** (a) acidic or amide groups relate to mechanism and effects on the stomach. (b) Ring systems can be divided into one ring, two rings and others. (c) As for heteroatoms in rings, aspirin and naproxen have only benzene-type carbon rings, while celecoxib has a pyrazole ring with two nitrogens.
+%[text] The trifluoromethyl group (CF3) of celecoxib is a substituent often used in medicinal chemistry; it raises lipophilicity and improves metabolic stability. It mimics a methyl group while preventing oxidative metabolism at that site.
 %%
-%[text] ## Section 6: Rank and Filter Panels
-%[text] ### Property-Based Prioritization
-%[text] When narrowing down (or prioritizing) lead compounds from hit compounds or existing drug candidates for the desired treatment, researchers use medicinal chemistry screening criteria to filter and sort (rank) the candidates.
-%[text] [Examples of Common Filtering Criteria]
-%[text] 1. Evaluation of oral drug-likeness (Lipinski's Rule of Five: Ro5)  \
-%[text]              \-Molecular weight (MW) $&dollar&;\< 500&dollar&;$, lipophilicity (LogP) $&dollar&;\\le 5&dollar&;$, number of hydrogen bond donors (HBD) $&dollar&;\\le 5&dollar&;$, number of hydrogen bond acceptors (HBA) $&dollar&;\\le 10&dollar&;$
-%[text] 2\. CNS permeability (ease of crossing the blood-brain barrier (BBB))
-%[text]             \-Topological polar surface area (TPSA) $&dollar&;\< 90~\\text{A}^2&dollar&;$ (ideally $&dollar&;60~\\text{A}^2&dollar&;$ or less is more ideal)
-%[text]             \-Molecular weight (MW) $&dollar&;\< 450&dollar&;$+    3. Avoidance of side effect risks (e.g., reduction of gastrointestinal irritation)
-%[text] 3\. Avoidance or masking of strongly acidic functional groups like carboxylic acids
-%[text] In this section, we will sort and graph panel compounds predicted to have high CNS permeability (easy to reach the central nervous system) based on locally calculated "TPSA (polar surface area)" values using RDKit. Learn the basics of a logical decision-making process based on property data.
-logInfo("Ranking compounds in ascending order of TPSA (ascending = best CNS permeability):");
-
+%[text] ## Section 6: Rank and filter the panel
+logSection("S06", "Section 6: Rank and filter the panel", "Stories L2"); %[output:20fa9e41]
+%[text] **Concept:** property-based prioritization. When choosing candidates for further development, scientists rank them by key physicochemical criteria:
+%[text] Good oral drug-likeness (Lipinski Ro5): MW \<= 500, LogP \<= 5, HBD \<= 5, HBA \<= 10
+%[text] **CNS penetration (BBB):** TPSA \< 90 A^2 (required), MW \< 450 (recommended)
+%[text] **Minimizing stomach irritation (informal):** low acidity (avoid carboxylic acids if possible)
+%[text] Here we sort by ascending TPSA (the best CNS penetration first).
+logInfo("Ranking compounds by ascending TPSA (best CNS penetration first):"); %[output:9527dafa]
 [~, sortOrder] = sort(fullTbl.TPSA, "ascend");
 ranked = fullTbl(sortOrder, :);
 ranked.Properties.RowNames = {};
-
-for i = 1:height(ranked)
+for i = 1:height(ranked) %[output:group:055f4dea]
     cnsFlag = "";
     if ranked.TPSA(i) < 60 && ranked.LogP(i) >= 1 && ranked.LogP(i) <= 3
-        cnsFlag = " [Good CNS permeability: TPSA<60 + LogP 1-3]";
+        cnsFlag = " [good CNS penetration: TPSA<60 + LogP 1-3]";
     elseif ranked.TPSA(i) < 60
-        cnsFlag = " [CNS permeability: Low TPSA]";
+        cnsFlag = " [CNS penetration: low TPSA]";
     elseif ranked.TPSA(i) < 90
-        cnsFlag = " [CNS permeability present]";
+        cnsFlag = " [some CNS penetration]";
     else
-        cnsFlag = " [Difficult CNS access]";
+        cnsFlag = " [hard to reach CNS]";
     end
-    logInfo("  %d. %-15s  TPSA=%.1f A^2  LogP=%.2f%s", ...
-        i, ranked.Name(i), ranked.TPSA(i), ranked.LogP(i), cnsFlag);
-end
-
-%[text] Bar Graph: TPSA Comparison
-figure("Name", "Antipyretic Analgesic Panel -- TPSA Comparison", "Position", [100 100 560 380]);
-bar(fullTbl.TPSA(sortOrder));
-xticks(1:N);
-xticklabels(ranked.Name);
-xtickangle(20);
-ylabel("TPSA (A^2)");
-title("Antipyretic Analgesic Panel -- Topological Polar Surface Area");
-yline(90,  "--r", "TPSA=90 (Oral Absorption Threshold)", "LabelHorizontalAlignment", "left");
-yline(60,  ":b", "TPSA=60 (CNS Recommended)", "LabelHorizontalAlignment", "left");
-grid("on");
-
-%[text] **✏️ Try It 6** — Reading Property Profiles
-%[text] Q: Explain why TPSA (topological polar surface area) is used as an indicator of blood-brain barrier (BBB) permeability.
-%[text]    Why do highly polar molecules find it difficult to pass through lipid bilayers (cell membranes)?
-%[text]    Also, how does the lipophilicity indicated by LogP contribute to CNS permeability?
-%[text]    (Hint: CNS permeability requires passing through the phospholipid bilayer.
-%[text]    The larger the polar surface area, the higher the water solubility, making membrane permeability difficult.)
-%[text] Q: Celecoxib has the highest TPSA in the panel.
-%[text]    Do you think it can easily pass through the blood-brain barrier?
-%[text]    Why is this acceptable for its intended use (arthritis inflammation)?
-%[text]    (Hint: CNS permeability is not required for COX-2 inhibition against inflammation.
-%[text]    Celecoxib targets peripheral COX-2 in inflamed tissues.)
-%[text] Q: Create a bar graph of molecular weight with a horizontal line at MW=500.
-%[text]    Hint:
-%[text]      figure; bar(fullTbl.MolecularWeight);
-%[text]      xticks(1:N); xticklabels(fullTbl.Name); xtickangle(20);
-%[text]      yline(500, "--r", "Lipinski MW Upper Limit"); grid("on");
-%[text]    Which compound is closest to the Lipinski MW upper limit (500)?
-% ... (Try writing the code here)
+    logInfo("  %d. %-15s  TPSA=%.1f A^2  LogP=%.2f%s", ... %[output:3a84da2e]
+        i, ranked.Name(i), ranked.TPSA(i), ranked.LogP(i), cnsFlag); %[output:3a84da2e]
+end %[output:group:055f4dea]
+%[text] **Bar chart:** TPSA comparison
+figure("Name", "Analgesic panel -- TPSA comparison", "Position", [100 100 560 380]); %[output:79ef8031]
+bar(fullTbl.TPSA(sortOrder)); %[output:79ef8031]
+xticks(1:N); %[output:79ef8031]
+xticklabels(ranked.Name); %[output:79ef8031]
+xtickangle(20); %[output:79ef8031]
+ylabel("TPSA (A^2)"); %[output:79ef8031]
+title("Analgesic panel -- topological polar surface area"); %[output:79ef8031]
+yline(90,  "--r", "TPSA=90 (oral absorption threshold)", "LabelHorizontalAlignment", "left"); %[output:79ef8031]
+yline(60,  ":b", "TPSA=60 (recommended for CNS)", "LabelHorizontalAlignment", "left"); %[output:79ef8031]
+ylim([0 100]); %[output:79ef8031]
+grid("on"); %[output:79ef8031]
+logInfo("Bar chart shown."); %[output:043d8403]
+%[text] **How to read:** looking only at TPSA and LogP, the one compound that matches the CNS guide (TPSA \< 60, LogP 1 to 3) is acetaminophen, a centrally acting analgesic. Ibuprofen (LogP above 3) and aspirin (TPSA above 60) fall just outside, so treat such a guide as a rough screen.
+%[text] Celecoxib has the highest TPSA in the panel and crosses the blood-brain barrier poorly. For joint inflammation, however, it only needs to inhibit peripheral COX-2 in the inflamed tissue; CNS penetration is unnecessary.
+%[text] The desirable property targets change with the intended use.
 %%
-%[text] ## Exercise
-%[text] 
-%[text] E1: Search PubChem by CID.
-%[text]     The CID for the antimalarial drug Quinine is 3034034.
-%[text]     Retrieve the properties and draw the structure.
-%[text]     Hint:
-%[text]       tbl\_q = `emk.db.searchPubchem("3034034", Type="cid")`;
-%[text]       mol\_q = `emk.mol.fromSmiles(tbl_q.IsomericSMILES(1)`);
-%[text]  `emk.viz.draw2d(mol_q, Title="Quinine")`;
-%[text]  `emk.descriptor.calculate(mol_q, ["MolWt","LogP","TPSA","RingCount"])`
-%[text] 
-%[text] E2: Search by InChIKey.
-%[text]     The InChIKey for Aspirin is "BSYNRYMUTXBXSQ-UHFFFAOYSA-N".
-%[text]     Confirm that the same CID is returned as with the common name search.
-%[text]     Hint: `emk.db.searchPubchem("BSYNRYMUTXBXSQ-UHFFFAOYSA-N", Type="inchikey")`
-%[text]     Expected value: CID 2244.
-%[text] 
-%[text] E3: Expand the panel.
-%[text]     Add Diclofenac (another NSAID) and Tramadol (an opioid analgesic)
-%[text]     to the panel and reconstruct the comparison table and bar graph.
-%[text]     How does the TPSA ranking change?
-%[text]     Hint: Add names to PANEL\_NAMES and rerun sections 3-6.
-%[text]     Diclofenac SMILES: "OC(=O)Cc1ccccc1Nc1c(Cl)cccc1Cl"
-%[text]     Tramadol: Search by common name ("tramadol").
-%[text] 
-%[text] E4: Error handling.
-%[text]     What happens when you search for a name not present in PubChem?
-%[text]     Hint: Try `emk.db.searchPubchem("xyzzy_notacompound123")`
-%[text]     Expected value: An error with ID emk:db:searchPubchem:notFound occurs.
-%[text]     To handle the error gracefully:
-%[text]       try
-%[text]           r = `emk.db.searchPubchem("xyzzy_notacompound123")`;
-%[text]       catch ME
-%[text]           logWarn("Not found: %s", ME.message);
-%[text]       end
-%[text] 
-%[text] E5: Create a similarity heatmap for the analgesic panel.
-%[text]     Since the SMILES for all 5 compounds have been obtained from PubChem,
-%[text]     calculate the Morgan fingerprints and construct the Tanimoto similarity matrix.
-%[text]     Which two compounds are the most similar?
-%[text]     Hint:
-%[text]       fps = cell(1, N);
-%[text]       for i = 1:N
-%[text]           fps{i} = `emk.fingerprint.morgan(emk.mol.fromSmiles(panelSmiles(i)`));
-%[text]       end
-%[text]       S = `emk.similarity.matrix(fps)`;
-%[text]       figure; imagesc(S); colormap("hot"); colorbar; clim(\[0 1\]);
-%[text]       xticks(1:N); xticklabels(PANEL\_NAMES); xtickangle(20);
-%[text]       yticks(1:N); yticklabels(PANEL\_NAMES);
-%[text]       title("Analgesic Panel -- Tanimoto Similarity Matrix");
+%[text] ## Section 7: Summary
+logSection("S06", "Section 7: Summary", "Stories L2"); %[output:4b39d280]
+logInfo("1. PubChem PUG REST needs no key or account and works with webread alone (no Python needed)."); %[output:4606f28b]
+logInfo("2. There are four identifiers (name / smiles / cid / inchikey). If a name is ambiguous, use CID or InChIKey."); %[output:93621823]
+logInfo("3. The SMILES PubChem returns is its own canonical form, not necessarily the string you entered."); %[output:2b0b65a8]
+logInfo("4. Use API properties (MW, formula) together with local RDKit descriptors (TPSA, LogP)."); %[output:58b5e8cd]
+logInfo("5. An identifier that is not found stops with notFound, so wrap loops over lists in try/catch."); %[output:300dce08]
+logInfo("6. A 'good value' of a property depends on the purpose. Do not apply CNS criteria to a drug that only has to act peripherally."); %[output:1697d1aa]
+%[text] **Next steps:**
+%[text] - F04 similarity search: make fingerprints from the SMILES obtained here and rank by similarity
+%[text] - S03 structural alerts: screen the obtained structures with PAINS and structural alerts
+%[text] - A10 lead optimization: multi-objective narrowing toward property targets \
+logInfo("S06 complete -- PubChem search and property panel comparison finished."); %[output:4f741d95]
 
 %[appendix]{"version":"1.0"}
 %---
 %[metadata:view]
-%   data: {"layout":"inline","rightPanelPercent":40}
+%   data: {"layout":"inline"}
+%---
+%[output:198d126a]
+%   data: {"dataType":"text","outputData":{"text":"[12:47:56][INFO]  --- S06 | Section 0: Setup  [Stories L2] ---\n","truncated":false}}
+%---
+%[output:8efca12f]
+%   data: {"dataType":"text","outputData":{"text":"[12:47:56][INFO]  initPython: Python 3.14 already active (Status: Loaded) -- skipping.\n","truncated":false}}
+%---
+%[output:83ee72a6]
+%   data: {"dataType":"text","outputData":{"text":"[12:47:59][INFO]  S06: setup complete\n","truncated":false}}
+%---
+%[output:518ace52]
+%   data: {"dataType":"text","outputData":{"text":"[12:47:59][INFO]  --- S06 | Section 1: Search for a single compound by common name  [Stories L2] ---\n","truncated":false}}
+%---
+%[output:94e59250]
+%   data: {"dataType":"text","outputData":{"text":"[12:47:59][INFO]  Querying PubChem for aspirin by common name...\n","truncated":false}}
+%---
+%[output:00c56698]
+%   data: {"dataType":"text","outputData":{"text":"[12:47:59][INFO]  searchPubchem: querying PubChem (Type=name, query=aspirin)\n[12:48:01][INFO]  searchPubchem: found 1 compound(s)\n","truncated":false}}
+%---
+%[output:8e46b9d5]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:01][INFO]  PubChem result for aspirin:\n","truncated":false}}
+%---
+%[output:8a634a2e]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:01][INFO]    CID              : 2244\n","truncated":false}}
+%---
+%[output:82977fb8]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:01][INFO]    IUPAC name        : 2-acetyloxybenzoic acid\n","truncated":false}}
+%---
+%[output:75a65ef6]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:01][INFO]    Molecular formula : C9H8O4\n","truncated":false}}
+%---
+%[output:68aa73b2]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:01][INFO]    Molecular weight  : 180.16 g\/mol\n","truncated":false}}
+%---
+%[output:7a07d6d3]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:01][INFO]    SMILES           : CC(=O)OC1=CC=CC=C1C(=O)O\n","truncated":false}}
+%---
+%[output:3e3c54be]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:01][INFO]  --- S06 | Section 2: Search by SMILES -- when you know the structure  [Stories L2] ---\n","truncated":false}}
+%---
+%[output:13c40f7d]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:01][INFO]  Querying PubChem for ibuprofen by SMILES...\n","truncated":false}}
+%---
+%[output:80b11d38]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:01][INFO]  searchPubchem: querying PubChem (Type=smiles, query=CC(C)Cc1ccc(cc1)C(C)C(=O)O)\n[12:48:02][INFO]  searchPubchem: found 1 compound(s)\n","truncated":false}}
+%---
+%[output:0f1441e4]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:02][INFO]  PubChem result for ibuprofen (Type=smiles):\n","truncated":false}}
+%---
+%[output:0e2fb9ba]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:02][INFO]    CID              : 3672\n","truncated":false}}
+%---
+%[output:43303f7c]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:02][INFO]    IUPAC name        : 2-[4-(2-methylpropyl)phenyl]propanoic acid\n","truncated":false}}
+%---
+%[output:52f35437]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:02][INFO]    Molecular formula : C13H18O2\n","truncated":false}}
+%---
+%[output:3c809054]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:02][INFO]    Molecular weight  : 206.28 g\/mol\n","truncated":false}}
+%---
+%[output:1bf0e702]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:02][INFO]    SMILES (PubChem)  : CC(C)CC1=CC=C(C=C1)C(C)C(=O)O\n","truncated":false}}
+%---
+%[output:9ef6e270]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:02][INFO]  --- S06 | Section 3: Make a comparison table of an analgesic panel  [Stories L2] ---\n","truncated":false}}
+%---
+%[output:9d1aa37c]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:02][INFO]  Querying PubChem for 5 compounds...\n","truncated":false}}
+%---
+%[output:7cc7c98d]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:02][INFO]  searchPubchem: querying PubChem (Type=name, query=aspirin)\n[12:48:02][INFO]  searchPubchem: found 1 compound(s)\n","truncated":false}}
+%---
+%[output:5c035dce]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:02][INFO]    [1\/5] aspirin         -> CID 2244, MW=180.2\n","truncated":false}}
+%---
+%[output:4cb51436]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:02][INFO]  searchPubchem: querying PubChem (Type=name, query=ibuprofen)\n[12:48:03][INFO]  searchPubchem: found 1 compound(s)\n","truncated":false}}
+%---
+%[output:9116cbc2]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:03][INFO]    [2\/5] ibuprofen       -> CID 3672, MW=206.3\n","truncated":false}}
+%---
+%[output:036f08fe]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:03][INFO]  searchPubchem: querying PubChem (Type=name, query=acetaminophen)\n[12:48:03][INFO]  searchPubchem: found 1 compound(s)\n","truncated":false}}
+%---
+%[output:80ed469a]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:03][INFO]    [3\/5] acetaminophen   -> CID 1983, MW=151.2\n","truncated":false}}
+%---
+%[output:5b23a10c]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:03][INFO]  searchPubchem: querying PubChem (Type=name, query=naproxen)\n[12:48:03][INFO]  searchPubchem: found 1 compound(s)\n","truncated":false}}
+%---
+%[output:78b48b55]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:03][INFO]    [4\/5] naproxen        -> CID 156391, MW=230.3\n","truncated":false}}
+%---
+%[output:520a04ea]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:03][INFO]  searchPubchem: querying PubChem (Type=name, query=celecoxib)\n[12:48:04][INFO]  searchPubchem: found 1 compound(s)\n","truncated":false}}
+%---
+%[output:2e2564b7]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:04][INFO]    [5\/5] celecoxib       -> CID 2662, MW=381.4\n","truncated":false}}
+%---
+%[output:9b226b8d]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:04][INFO]  --- Analgesic panel (from PubChem) ---\n","truncated":false}}
+%---
+%[output:3c41727d]
+%   data: {"dataType":"text","outputData":{"text":"         Name           CID      MolecularFormula    MolecularWeight\n    _______________    ______    ________________    _______________\n\n    \"aspirin\"            2244    \"C9H8O4\"                180.16     \n    \"ibuprofen\"          3672    \"C13H18O2\"              206.28     \n    \"acetaminophen\"      1983    \"C8H9NO2\"               151.16     \n    \"naproxen\"         156391    \"C14H14O3\"              230.26     \n    \"celecoxib\"          2662    \"C17H14F3N3O2S\"          381.4     \n\n","truncated":false}}
+%---
+%[output:51bad3fc]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:04][INFO]  --- S06 | Section 4: Calculate RDKit descriptors and combine them with the PubChem data  [Stories L2] ---\n","truncated":false}}
+%---
+%[output:8aaa757a]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:04][INFO]  Calculating RDKit descriptors from the PubChem SMILES...\n","truncated":false}}
+%---
+%[output:8986e3e1]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:05][INFO]  --- Full property table (PubChem + RDKit) ---\n","truncated":false}}
+%---
+%[output:1c371532]
+%   data: {"dataType":"text","outputData":{"text":"         Name           CID      MolecularFormula    MolecularWeight     LogP     TPSA     NumHDonors    NumHAcceptors    NumRotatableBonds    RingCount\n    _______________    ______    ________________    _______________    ______    _____    __________    _____________    _________________    _________\n\n    \"aspirin\"            2244    \"C9H8O4\"                180.16         1.3101     63.6        1               3                  2                1    \n    \"ibuprofen\"          3672    \"C13H18O2\"              206.28         3.0732     37.3        1               1                  4                1    \n    \"acetaminophen\"      1983    \"C8H9NO2\"               151.16         1.3506    49.33        2               2                  1                1    \n    \"naproxen\"         156391    \"C14H14O3\"              230.26         3.0365    46.53        1               2                  3                2    \n    \"celecoxib\"          2662    \"C17H14F3N3O2S\"          381.4         3.5139    77.98        1               3                  3                3    \n\n","truncated":false}}
+%---
+%[output:293a97ae]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:05][INFO]  --- S06 | Section 5: Visualize the panel structures  [Stories L2] ---\n","truncated":false}}
+%---
+%[output:1a89dca6]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:05][INFO]  Drawing the panel structures (from PubChem SMILES)...\n","truncated":false}}
+%---
+%[output:454a7144]
+%   data: {"dataType":"image","outputData":{"dataUri":"data:image\/png;base64,iVBORw0KGgoAAAANSUhEUgAAAyAAAAH0CAYAAADFQEl4AAAQAElEQVR4AeydB5wURdqH3wZBkop6KoooKibAHPEwJ+4+MeuZczpzljtPRT0TeuZwZsWccw5nFnNWzIhgRMWASv7632MtvbMzuxO6Z7p7Hn7UVH7rrad2Z\/vtSu2m8w8CEIAABCAAAQhAAAIQgECNCLQz\/kEAAnUiQLMQgAAEIAABCECg8QhggDTemNNjCEAAAhCAAAQgAAEI1I0ABkjd0NMwBCAAAQhAAAIQaDwC9BgCGCD8DEAAAhCAAAQgAAEIQAACNSOAAVIz1PkNEYcABCAAAQhAAAIQgEDjEcAAabwxp8cQgAAEIAABCEAAAhCoGwEMkLqhp2EIQAACEIBA4xGgxxCAAAQwQPgZgAAEIAABCEAAAhCAQPYJJKaHGCCJGQoUgQAEIAABCEAAAhCAQPYJYIBkf4zpYT4B4hCAAAQgAAEIQAACdSOAAVI39DQMAQhAoPEI0GMIQAACEIAABgg\/AxCAAAQgAAEIQCD7BOghBBJDAAMkMUOBIhCAAAQgAAEIQAACEMg+gcYzQLI\/pvQQAhCAAAQgAAEIQAACiSWAAZLYoUExCGSPAD2CAAQgAAEIQAACGCD8DEAAAhCAAASyT4AeQgACEEgMAQyQxAwFikAAAhCAAAQgAAEIZI8APcongAGST4Q4BCAAAQhAAAIQgAAEIBAbAQyQ2NAiOJ8AcQhAAAIQgAAEIAABCGCA8DMAAQhAIPsE6CEEIAABCEAgMQQwQBIzFCgCAQhAAAIQgED2CNAjCEAgnwAGSD4R4hCAAAQgAAEIQAACEIBAbARqZoDE1gMEQwACEIAABCAAAQhAAAKpIYABkpqhQlEIVEyAihCAAAQgAAEIQCAxBDBAEjMUKAIBCEAAAtkjQI8gAAEIQCCfAAZIPhHiEIAABCAAAQhAAALpJ0APEksAAySxQ4NiEIAABCAAAQhAAAIQyB4BDJDsjWl+j6qKL7zwwkXrt5ZXtFJeRiEZSnMuXNylyVe6\/LBTWlvOlc8vVyxd5ZQnP98VSi+Ull\/PxYuVdenOL1Y+P9+Vy\/cLlVOaXKGyhdLzyxGHAAQgkGUCUX8PRi2vNfaF2lKac+G6Lk2+0uWHndJKcaqTX05pclGk58soFi\/Unsq6dOcrTa6tuMoUcoXqKc25\/DpKz09r9DgGSKP\/BLTR\/08++aRoidbyilZqI0O\/pJLrnOKuitIUdr4LKy4XLqu8fKd8lZNT2OUrrDQ5hV26\/Py40uSKpSuvHJcvJz9ejqxCZQvJU5r6Kqewq6ew0uQUdun4hQk4Rs4vXCq+1DjbLSRbac6Fe+XS5CtdftgprS3nyueXK5Tu0pwfrlMoTflKl1+KK1bWpTvfyWor7sqFfdWRC6cprDQ5hcNOaXLhNMItCUTJSN+DLVtIZ4q4qD\/OKe56ojSFne\/CisuFyyqvkCtURmmqL6ewq6ew0uQUbivd5Zfjh+WqXn5cadW4YvLUJ+fC8ouVD5dpxDAGSCOOekL7rF9S\/fKG1VNc6eG0YuFyyhaTkbV0Mclan5LSn3qy1e9ELdt37alNOcXdOCiusPNdWHG5cFnl5Tvlq5ycwi5fYaXJKezSFXfOpclXGZeusNIqdfn18+OVylU9ySqkZ7npkoVrgwDZ5n6uwij086f0cFqxcCllVaZY\/Syml9vfcstnkVmhPmGAFKKSgTR9uTgX7o5Lk+\/SFQ47ly5f6YX8QmkqK6e8KF1Uv7zF5BRLj7IPxWSpbcdMvuKurMJKU1x+sbjywk7lcRCIioB+tvSzF5anuNLDacXC5ZRtTUaxvEZKF8ss9lc\/S86F++fS5LeV7so4X+UVdk5x55SmsHw5F5bvXH664nIuX77iziku5+LOV1rYFUp3afJdWReWL+fSo\/KT9rMUpT6S5ZjJV9xxU1hpissvFlde2Kl8W86Vb6tco+S31U8MkLYIpTRfv1TO6ZdC3ZDv0uQrrnQ5xZ0LpyvPOaWrjIuHfZenfIXDeWkNqx\/qT77+xdLzy9UiLv3yXVvtqrz6IKdwW+XJL0xA\/FyOws6F01xYvvKdr7BzSpNTPOy7sNLlFJdzYee7NMXlFJdzYflySovSRfWz05oc6S1XSG+lh+uGw4XKl5MmWZKvOvIVV1hOYaUpLL9YXHlhp\/JyKi+\/HOfklFMnTWXFxDn1VbrLd2nyFW8tXWWU73wXVlzO1Ve6nOJKD4eVpni+U7rKyimsfPmKO6e40uVcmvxwusJKk1NYZeUr7pziSpdTuFC68tLq1B\/1S07hcD+UJpefHi5Ti7Daz3eltOvqqA+llG\/0MhggGf0J0C+Ac66L+uVQWjjuwqX4ql+sXGt5xeqUmh7WudQ6rZWTvEL6FktvTVbrecnMdf0UA4WTqWW6tBJL50ph6srKD5dXWGnqvQsrLqe40hUO+0pXmnOKK19O4ULpykuSk55y0jWsl+JyygunJz0snfNdNTo7WWnjUGqf1S\/nitURA5fnysp3aYV85TuXnx+WFw7nl1O8rXyVKcUVk+N0lB+WU6x8uEyl4fy2KpVTrJ50Vxty4TKKK09O4XCe0uTy08NlkhqW3knVLal6YYAkdWSq0Eu\/vPplcC4sSmnKlwunN0pY\/RaD\/P62lq6yypfvnIs736VX4ksfyZFfbn3Vy3flyqB8cghU8jMg7cM\/A4o7V6k8V781X222ll9OnvSUi0KmZEiWlaNAHcqmRc+40TgOGjO5UtpTubArVKcSuYXk1CIt3BeFa9FmLdpQX+RKaUvjVUq5UsuoXcmUX2odV0718p3LK+arfLE80gsTwAApzCWTqe4XRL+Qci6elM4W0kk6Kr0UHdsqWyy\/WLralVPbzndhF3e+0uNwkh\/Wr1BcaWEXhx7ITDaB8PgrnGxtm2unn+\/mKW3HVKdQP4ulty2xZQnJr1Se6uW7cAvKk\/xwGuHWCYhZoRLF0guVTUNa1P3Rz1m+TMWVXgqPcsqG5aleOJ6ksPou\/eRLL\/n5caWFncrhoiWAARItz0RI0y+Nfpmcc0rlpyvu8lxZ+eF0l18rX21LB+cUd20rTWHnu7DicuGyyivkVM65cL5Lkx9Or1W4FN2j0kVtqZ9yCju5CitNTmGXjl89ATGtXkppEqJuSz8L+TIVV3opGpVTthR5xcrUqh21r76H2ysUV1rYqZ5cuJ7ije7ESEycczzy0xVXnnxXVr7iSpdTWGnhsOJySovSubYkW05xJ19x58LpLj\/sK9+Vla94OD+KsGRKtnOKO7lKU9j5Lqy4XLis8kp1qqf6cgq7egorTU7httJdfiV+WH4l9cupo7bUJzmFy6nbqGUxQGIb+foK1i9A2DltCqUpr7V0ly8\/7FRHcecrLJcfV1prTr+wcq6M6jvn0uS7NPn5cZem9GJOZcLOlQunKezSnV8oTXnhdOkvp\/RSXbh+uE5+elvxcN1C4fz6KqM0OYXDTmly4TTCbRPQ2Dvn+MnPT3OSXLp8lXPpYV\/pyndO8XC+CyvdlZGvuMuLypdMyXZOcSdbaQo734UVlwuXVV6+U77KySns8hVWmpzCLr01X2Wda61cqXmltluqPFfO6SjfpaktxeUUbivd5WfBV3\/DzvWpUJryiqW7PPly4XIKK02unHC4bKG6ypdTnnOKOxdOc2H5ypcvp7BzisspLt+5\/LhLL+br50jO5au+cy5NvkuTnx93aUpvyxUqqzS5\/LpKk2srXfrL5ZdrLV5Irsrnp7cVV53WXH59lVWanML5rlh6frlGimOANNJoJ7Cv+qV0LoHqlayS64P8kitRMD4CNZDsxlp+2IWbdulKU1i+nMLOKS6nuPywU5pz+en58fxyiueXCcfbCusPv5wrJ3nOuTT5Lk1+ftylKb01p3Jy+WWUJlcovVCayjqnfOkvp3CpTvULlc1PbyteSIbSVC\/slOacS3dx5xdLd\/n4EAgTcD8v8sPpaQtLf+fSpjv6tk0AA6RtRpkvoV\/wzHeSDkIAAiUT0HeCcyVXSmBB1wf5CVQvsyo1csf4WWvk0afv5RDAACmHFmUhAAEIVEmAB5QqAVIdAhCAAASKEUhNOgZIaoYKRSEAAQhAAAIQgAAEIJB+Ahgg6R9DepBPgDgEIAABCEAAAhCAQGIJYIAkdmhQDAIQgED6CKAxBCAAAQhAoC0CGCBtESIfAhCAAAQgAAEIJJ8AGkIgNQQwQFIzVCgKAQhAAAIQgAAEIACB9BPIngGS\/jGhBxCAAAQgAAEIQAACEMgsAQyQzA4tHYNA7QnQIgQgAAEIQAACEGiLAAZIW4TIhwAEIAABCCSfABpCAAIQSA0BDJDUDBWKQgACEIAABCAAAQgkjwAalUsAA6RcYpSHAAQgAAEIQAACEIAABComgAFSMToq5hMgDgEIQAACEIAABCAAgbYIYIC0RYh8CEAAAskngIYQgAAEIACB1BDAAEnNUKEoBCAAAQhAAALJI4BGEIBAuQQwQMolRnkIQAACEIAABCAAAQhAoGICkRkgFWtARQhAAAIQgAAEIAABCECgYQhggDTMUNPRDBOgaxCAAAQgAAEIQCA1BDBAUjNUKAoBCEAAAskjgEYQgAAEIFAuAQyQcolRHgIQgAAEIAABCECg\/gTQILUEMEBSO3QoDgEIQAACEIAABCAAgfQRwABJ35jla0wcAhCAAAQgAAEIQAACqSGAAZKaoUJRCEAgeQTQCAIQgAAEIACBcglggJRLjPIQgAAEIAABCNSfABpAAAKpJYABktqha2zFp0yZ0tgA6D0EIAABCEAAAhCoE4Fqm8UAqZYg9WtGYPjw4dahQwfzPC\/w11577Zq1TUMQgAAEIAABCEAAAtEQwACJhiNSYiJwzjnnWPv27QOj45JLLrExY8bY9OnTAzdixAjbdNNNY2q5FLGUgQAEIAABCEAAAhAolwAGSLnEKB8rgXfeecdWXHHFwODwPM8effRRGz9+fGBwPPPMMzbPPPM0tf\/bb7\/Za6+9Zv369WtKIwABCDQIAboJAQhAAAKpJYABktqhy47iMiz69OkTGB1rrrmmHXfccTZx4kTTTMc999xjs8wyixX799lnn9kcc8wRuGJlSIcABCAAAQhAIDoCSIJAtQQwQKolSP2KCUydOtUOOuggW3311e3jjz+2vfbay7766isbPHiwdezYsWS5miX54Ycf7N577y25DgUhAAEIQAACEIAABOpDAAOkYu5UrISAZjRmm222YLZjpplmCkRMmzYtmO24+OKLzaUFGXkfmilZdNFF81LNZp555qC+DJehQ4e2yCcBAhCAAAQgAAEIQCA5BDBAkjMWmdVEp1fJSPA8z4YMGWIvvfRSYDBoiZU2mXueV7Tvmt3o0aNHYLDssMMOduWVVxYtK3nDhg2zzTff3H7\/\/fei5cjIAAG6AAEIQAACEIBAaglggKR26JKr+OjRo23gwIHNTq\/SXg0ZCNpkvthiixVV\/tdff7WddtrJZp111sDo0BKt++67LzBYRo0aFcgtWtnPUH0ZOJ078Lf7GQAAEABJREFUd7axY8f6KfyHAAQgAIEoCSALAhCAQLUEMECqJUj9gIAMC3d61ZJLLhns5wifXqVZjKBggY9x48YF+z48zws2nOtUK51u5QyWFVZYoUCt4kmff\/65fffddzb\/\/PPb888\/X7wgORCAAAQgAAEIQCA9BDKjKQZIZoayPh3ZcMMNg5kKzXjo9CoZDRMmTAhmMVo7vcrNZnieZ7169QoMENXVxvSjjjrKFllkkao6pJOxJk+ebKuttppdccUVVcmiMgQgAAEIQAACEIBAdAQwQKJj2ZCSHn744WB5lE6h0ibw1iBog7jneYHBstxyywWzJDI6dJ+HTsBqrW6zvBIj2tAu+XvuuWdw2laJ1SgGAQhAAAIQgAAEIBAjgXYxykZ0gxPQbIb2cHhezuj45JNPbNKkSU0Gi\/Z61AKR9LjqqqtsvfXWq0VztAGBTBOgcxCAAAQgAIFqCWCAVEuQ+i0I6IFfhof2YJx77rm2wAIL2NNPP206DatDhw4tytci4fHHH7fHHnvMvvnmm1o0RxsQgAAEIACBqAkgDwKZIYABkpmhrH1HXn75ZdOG83DL1157bXCXx+yzzx5cDKglUDoBS3tEwuVqHdZGdl1yOM8885g2uNe6fdqDAAQgAAEIQAACEMgRSJ8BktObzwQQOO+88+yAAw5oponu6pDRof0eeuhvllnniIyPiRMn2vLLLx9cXlhndWgeAhCAAAQgAAEINCQBDJCGHPbqO\/3jjz+aZjv22GOP6oXVUELHjh2DPSi6sNDzvCBcw+ZT3xQdgAAEIAABCEAAAtUSwACplmCD1tfsx7Rp06xeezqqxa49Ko888oi1a9fOdHlhtfKoDwEIQCBmAoiHAAQgkBkCGCCZGcraduT888+vbYMxtKZTsT766CPr2rWrjR49OoYWEAkBCEAAAhCAQPoJ0IOoCWCARE20QeR9\/fXXttFGG6W+t7rwUHeYLLjggvbUU0+lvj90AAIQgAAEIAABCCSdAAZI0kcoQfrlq5K\/AT0\/Py3x7t2725QpU2zNNde0nXfeOS1qoycEIAABCEAAAhBIJQEMkFQOW32Vnjx5snmeZyuttFJ9FYmw9fbt29sJJ5wQ3FWy+uqrRygZURCIhABCIAABCEAAApkhgAGSmaGsXUcuu+wy23HHHU13fdSu1fhbOuaYY6xPnz72zDPPxN8YLUAAAhCAQEoIoCYEIBA1AQyQqIk2gDydgJWV5Vf5w8Vm9HwixCEAAQhAAAIQgEC0BEo2QKJtFmlpJvDee+\/ZiiuumOYuBLo\/8MADwb6PIPLHx6RJk2yrrbb6I4YHAQhAAAIQgAAEIBA1AQyQqIkiLzUEis3kJHB2JzVMURQCEIAABCAAAQi0RQADpC1C5DcjoCVKc845Z7O0tEY0A7Lllls2qf\/ss8\/aMsssY2xCb0JCAAIQMBBAAAIQgEDUBDBAoiaacXnnnnuuHXjggZnspWZEstq3TA4YnYIABCAAgWwToHeZJYABktmhjadjL774oq288srxCK+z1Cz3rc5oaR4CEIAABCAAAQg0EcAAaUKR2ECiFHv66adt0KBBidKpEmVkbPTt27dZ1U8\/\/dT69+\/fLC3Vkc8+M5tlFjPPyzldsuj30fgHAQjMIDBypNmtt5pNmzYjjRAEIAABCMRKAAMkVrwITyqBzC+3+uILs969zd56y2z69Jz76COzhRc2Gz06qcOSQL1QKbMEfvzRrHdvs2+\/NdNesIEDzWSMZLbDdCxSAiefbP4bKwte8KywgtnEicY\/CECgdAIYIKWzaviSP\/\/8s80888yp5zB+\/Hi77rrrbLfddmvqy\/vvv2\/zzz9\/Uzz1gT59zK64wqx37xldefZZsyuvNFt00RlphCDQqATWX99srrnMVl89R+C558xWWikX5jMZBJKqxbrrmn3zjdlrr+Ve7jz9tFmnTknVFr0gkEgCGCCJHJZkKnXBBRfYXnvtlUzlytBKG+mn+7MCHTp0aKqlGZFMHb\/7229mu+7a1L+mwC67mE2a1BQlAIGGJfD222ZLL928+7\/80jxODAKFCDz+uNnZZ5u5vyFdupgNHWqmWZFC5UmDQAoJxK1yu7gbQH52COghPQunRMmQyh+VSy+91P7+97\/nJxOHAASySuAvfzF74IHmvVtiieZxYhAolcDgwWaPPVZqacpBoOEJYIA0\/I9A6QC++OIL66OlPaVXSWTJb\/yp84033riZbroBfRZt2G6WmvJIobe5mhlJebdQHwKRENhzT7Mvv5whSsZIBmZ4Z3SIUE0JfP652bzz1rRJGoNAmglggKR59NC9YgKZWm5ViMJmm5lpnXI4T6f8rL222SabhFMJQyCZBOLWSqf56XdizTXNZp01twH9kEPMZKTLGIm7feSnm0D+Uta99zY77bR09wntIVBDAhggNYSd5qamTp1qnueluQuB7pMnTw76seKKKwZxfXz33XfWtWtXBbPjjj\/e7MUXm+\/32GcfsxdeMDvxxOz0k55AoBoC+k578kmzn34yk\/EhWTpo469\/VQgHgcIEdGqaDjH59ddc\/g8\/mH39tVnPnrl4Bj7pAgTiJoABEjfhjMi\/4oorbNttt019b7TXY6eddrLu3bs39UWb0vfbb7+meCYCSy1l9uijZnqY0kOWnE75eeQRM+VlopON3YkPP\/ywsQFE3ft2\/p9DLVuUP2yYmU7FGz8+6laQlwUCt9ySOz1tww3Nf6NltvXWxj0yxj8IlEXA\/8Ytq3wDFaarYQLagJ6FZUuF+qFN6VnoW3i87Nxzc0uwpv9xB4h8nfqz3nrNihFJJwEZ0f\/5z3\/SqXxStX7nndxSLOl3xBFm\/syozTGHYjgIzCDwt7+ZXXyxmZZc6fhdfbfqxY5e8swo1ZAhvaTUaoLwEfcNCYJOl0QAA6QkTBR66623bNVVV20G4sknn7S0vYUdOXKkraBLo0I90RKsTN0Boj+IBx0U6qEfTNuSEl9l\/hcncM0119h\/\/\/vf4gXIKZ\/AkkuaLb+82cEH5+r+\/LOZlmpmbXY01zs+KyVw880548PV32Ybs4sucrGG8h\/1Z9m1nNnzPH8iyLNPPvnE1lprLbvyyitNL\/saCgadLZsABkjZyKjgCOiLZ7HFFrOHHnrIJeEngcANN7TcaM6m2iSMTCQ67Lzzzpm4jycSGFELeflls3POMZswwWymmXL7qC680ExLs6JuK8HyUK0MAjfdZNYgR7jfcsst1rNnz8DY8DzPhgwZYqeeeqrpXi25F154we67774gfvDBB2OElPFj1IhF2zVip+lzZQS22mqrZhU11Tpt2jQbNGiQnX766c3ykhgZNWqUzTXXXM1U0xdm\/\/79m6WlPnLeeWYHHJD6btCBwgSGDx9uF2sJSOFsUqsl8PrrM5ZiSdYbb5jNNptCuEYnoKVWeTPoWUbyyiuv2Prrr99kcFxyySV29913BwaGDI6XfYN9vSLLenVwDUZIRT8dDVMJA6Rhhrq6jurL5q677jK9fQ1L8jwv+DI6+uijTevSw3lJC2tKOH+vR6G0pOldtj4jRuT2f7iK\/hspf17cxfBTTODjjz+2Dh06pLgHKVB9mWVyG4p1HK\/UXXrpIP6rO\/FIabjGJHDUUdbsqN1HH80t28sIDc1w9OrVq8ng2HrrrYPZVv39l3vEN8DylzCHu647tsJxjJAwDcL5BDBA8okQL0pAl\/U98MADtsoqq7QoozwtxVp55ZVb5JWdEFMFrZnff\/\/9m0m\/\/vrrLfMb5rQh\/cADm\/WbSDoJLLHEEqZ9TOnUPkVav\/qqWbduZs8+Gyj9xuuv2yyzzBKE+WhgAq+91vzlzpAh1swgSRmaQjMcd955p2llgwwOvfDIX\/nQWhf32Wcfm3322e2ll15qKoYR0oSCQB4BDJA8IERbJ\/D888\/biy++aJ999lmLgsrTF4++tFpkJiBBbzD15RhWRV+yM2mtdzgxa2F\/Gt0SbBhmDXdc\/dEGT\/28LrzwwnE1Ecjlwyew3HL2\/YYb2qa77OJHzJbxZ0X69etnR+h0rCCFj4YnoFPSZJD8+c+pQ6GlVJrd0D5ObSTXrIZmN+QU9jyvoj7ddNNNNn78eNtggw2a1dfLv4PyD0ZpVoJIIxLAAGnEUa+iz4sssoj9\/PPP1rt37+BNR1iUHoyU16dPH9MJWeE8wjUi8PDDZvl\/EPWHsmfPGilAM3EQkMG\/5JJL2nvvvReHeGQWIDDH\/ffbYpttZn379g1y33zzTTvjjDPs999\/D+KRfXz6qZleEkybNkPkN9\/MCGsD\/BdfzIgTqg8B3bvzpz\/NaPsf\/wiW5lnnzjPSqg\/FKsHzvGB5lYwO7d3QCw251vZylKOQlodqNcTaa6\/d7Plgzz33DPattdMdO+UIpGymCWCAZHp44+lct27dbMqUKbbddttZ\/uyB8jR9u9Zaa7XIi0eb0qTKMJpZl\/KFimumpkePHqGUDAS1AZ3lVhkYyOZd0GlzWsqw6KKLNs8gFiuBYcOG2QcffGB6QFNDWrKi7ziFI3F6INPekiWWMNMb4n\/\/Oyd24MCcr0\/d98ILBJGor9P+j1NPnaHDpZeazTnnjHhKQjI4br755mBvRxwqywi5\/fbbrTUjRHsv42i7bJkTJ+bu+ym7IhWiIJA8AySKXiEjdgLt27c3XeB3+eWXB29UZJC4Rj0vtzH9iiuuaJHnytTa1xee1qeG2z333HPtwCw9rOtN6r33mm299YxuakP6UkvNiBNKHQHNfsj4ePfdd1OnexYU\/umnn2yllVYKurL88sub9uH861\/\/CuJVfTzwgNldd5n162fWtauZXh4cc0xVIqkcI4E77jDbfffmDYQNkuY5iYtddtlltsUWW9RMr9aMkLqfjqW7svznFNOe0AsuMP9Bxezxx63pn\/KaIn5gkUX8D\/5HTQADJGqiDSZPp2KN8B9y9dZDF\/qFu69TsXTMrfLGjRsXzqp5WGtT8zegax3s37N0frseYPLJKq2MI3nzqxOvPwHNfsj4kF9\/bRpPgy5dugQvKpZddtmg82+\/\/baddNJJNlFvT4OUGR8TJkywd955x+z++3OX02mT8t57mw0aZLbkkma+rOBhRw84L79sln+ghwwRiRs1ynxLJ+fOP18puDoTmLTQQjM0ePFFM81G7rHHjLSEh\/75z3\/aaaed1qSlDo35UMvKmlKiDxQzQvRC5eB63hMy77xmH39splmsY481k0Gy7rpmCkePAYlFCGCAFAFDcukEdCrW2LFj7U9\/+pO99dZbzSrqVKwvvvgiuH9Da6ibZdYw8sYbb5j2poSb1Fru7t27h5PSHdbN2HqwCfdClxLuums4hXCKCIwePdr0xxrjo76Dds455wTfbfp+8zwvUKZTp06+LeE1c7pnaMstt8zNZvjfOda9u9lyy+WWV912m9m33+YedvTAs9ZaZo89Fsj648PMN2CCcO\/eZiNH5pze0gaJfNSLwP2+QbnmPPM0Nf+w\/+A6ZdiwpqrKYaAAABAASURBVHgaAt\/6P3vawyldtUx6xx13DH52FY\/TFTJC1J6+1+pmhHz9tVn+YR6zzmp28slSLedGjTIbNcps1CizKVNyaXxGSgADJFKcjStsvvnmCzZnLr300nab\/tCGUMzrv23Qw75Okrn11ltDOQQjJaB7C\/w\/Ks1k6kEn66d8NetwtiLa8xG8Uc9Wt1LZGy3F0vebZkS0jr6Q00l7wUEBWl6lFwKaAdlnH7O\/\/MVMm9ndDIcIrL66mV4O+A+39sEHZhtvbHbddcrBJYzAEH8cw7MHG152mc206aYJ07K4Ovr7G94ArsMUZJDkv5QrLqG6nEQaIfld6u6\/LJg6dUbq3XebOedeDMzIJRQBAQyQCCAiIkdAm7z1R1lvAIcOHZpL\/OPT5elMcX2Z\/5FcN+\/ee++1geGNnnXTJLqGZ5t5ZhupjaxOpIwPF8ZPJQGdKLP44ounUvesKd3VNx48z7OLLroouq498YTZJpuYaYz9N9S23XY52d265Xx9+r\/Xxh0kIlE3p5mvNdZYo27tV9vwcccdZ0ceeWSTmKFDh1rYIGnKiDEQNkJ0XL9rKvaZkKuuMtNhM\/7vrvmzlqZDH1zjYd+fbbbwGGt\/qHOzzRYuSTgiAhggEYHMgpio+qCN6ccff7zl77mQfG1M15ukQnnKj9vpTZD2pmyzzTaWv2cl7rbjlP\/jjz\/aJP8LduH+\/ZuaGffJJzZV686bUgikiYD2J+2www5pUrmFrlp+qRmce+65x7SMSXcBDB48ODD+NWvqec2XMHXSA0ILKclI0IOSXrDo+yMyjVZd1Wzy5NyyrOefnyFWFyG6mP\/23X76ycXw60zg66+\/Ns2C1VmNspp3x+66Sr\/5s+XLaWmgS6iRr72Y48ePr809IY8+arbiirlZRn\/MbKutzD76KLcPS6fOjRjRstfuBUDLHFJiIIABEgPURhepm8WfeOIJu\/baa4Oj+MI8dt11V9OFhTfeeGOLvHC5KMM\/\/PCD6dIlz\/Osc+fOpvtKdJymllToIqYo26qXrPPPP990ylfHjh2bVDjhnHPs9J12aooTSDSBFsrp8q5rrrmmRXpSEnS4hOc1NyA8r3m8v28Q63dPBz584hvE+t3ba6+97NRTTzVdeqa16Hqod05xpSelj2E91Jcrr7wynES4AQjoAIgeeoP+R1+H+AbhiSee+EcsHd6rvkG7rjZZh9TV72AoWpOgvjM0q7t2K\/eE6MTKipS55BKz2Wc387+DAuePk\/nfM6aVAHI332w2\/\/wW\/NN9SqutZrbOOmY772xBeS2D1IERxr9aEWhXq4Zop7EIrLnmmjbef9Px1Vdf2ULh00N8DKv6b\/10KlahPD87kv+ff\/656U2r53nBBvg\/\/\/nP\/vfQ9MANHTrUtKxlzJgxpgf28B+XSBqvgxAdiXxA3mlXeujbd99966ANTVZLYL\/99jPds1OtnLjq6\/dLR287w6GY\/\/333wenQhWaAdHN4p7nNVNReyh0i3LSjsfW7MfIkSNtl112aaYvkawQKN6PIf6DrGbtXYmrrrrKDjnkEBdNna87QNZff33TRYT1UF5GSHg5ltPBXVZY6sZ0zeroBaLnefa8b9CYZjx08IOMDTmdMrfeek58S3\/aNAuO3r366twMpE41c6VU34Xl68Qs+bhICWCARIoTYfkEtCFTDxqFLu9qLS9fTilxLfHwPM9\/meEFBob2m+jBSA9KWvpRSMZzzz1n\/\/d\/\/2fao1IoPy1pX375ZTCzE9ZXx4TOqpM9womEE01ARrmOrr7wwgvtugRvSNbmeP3+RgXz6aefNi0L0cWmWr6pt6C\/\/PJLVOKrlqMjeLW0tGpBCEgdARnP+cvuPM9LTT+0Z0lLjp3C+QaVS6+1X8wIkbF\/8MEHm74Dwjrphdqcc84Z\/H33PM\/UD83i6G\/8gP\/9z0wzHAssEK5COOEEmgyQhOuJeikmoA3fhx9+eMFNb8rTm3utdy+3i1quodkMz\/OCLyUtq9IeD30h6U1q\/h+NYvL1YDFs2LBAhuoWK0c6BIoR0M\/Np59+av\/z\/xDqDakeorUUUcsedPRl+A+n5+V+Xj2vpa+T4vT7UKydJKS72Y8ltI7aVyj8dtiPVvR\/lllmMfeS4thjj7XXX3\/dZkvIxk99z+juD41nRZ2jUmYIPPvss7ZkyvbVHX300XbKKac0jYG+p+qx\/6NJgVCgkBGibBkhemmo707Py31PPv7446alZPqulXvZn+Go1yyOdMRVTwADpHqGSCiBgAwFHcHreZ5pDWi4ir4c9ZYmnFYs\/Mwzz5iO9fU8z3Qbu\/Z3TJ48OVhaNXz48IpnMvRlpyldnQyi6Wmr7b+qWnvttdcs\/56IBx980FbXMZ9VSaZyqQT0c6Nlfsccc4zpzgAtPZIxoTd5d999d3CHhP5otuW0wfXFF1807f\/QnRKltl+rcppp0\/JFGQhq84gjjrARhTZzKrMMpxmGvn37mt5qqprYyenFheL1dNLtsssuq6cKtF0nAvrdDX+P6uczCoO7lt3R38jevXsHTerBPggk6ENGyFprrWV6SRNW66yzzgr+rrnvTO0bXXDBBcNFCKecAAZIygcwTepvvvnmpssItdxJazdL1V1T4FpK5Hme7b333nbLLbcEBoe+mLTsSss2SpXVWjm9rf7444\/ts88+a3FpYWv16p2nqer8t+aF0uqtZ5bb18+iTnySgaw11vq5lFGrfUhagqgTn8rpv37OtYROf5zLqRd3Wb2RlF7akK22dJ\/AHXfcoWDVTked6uFOs5gSpred\/\/nPf4KlWYrH54pL1uyH9Np9992LFyInswRkAGsvo+d5puW6+v3W73RaOjxhwoTgRZ3TV0uWkrgvUN8hmplxesrXTCiGv0hk12GAZHdsE9mzpZZaKniroeVSH374Yas66s2NTtDZeOON7eeffzadZa4jPeO8v0On9Dz11FMmQ8S95W1VyQRkas\/AKqus0kwTTU\/npzUrQCTxBDQzqM3oSVJU+zT0OymddJCE\/CidjLV\/\/\/vfTSJl6Gg5W1NCjQOatV2AdeU1pl7\/5u677z7TjJz+RskAlUbaUyg\/Te7JJ5+0lVZaqUllzfInbtnSH9rpJeMfwcDTKZU9e\/YMwnxkkwAGSDbHNdG9ev\/9900bTLVs6KGHHmqmqzaa6ZQMz\/MKnl7VrHBMEZ2KpbewwTrZ226LqZXoxOqYyPAfGUn+5ptvjAcnkUivk\/Gh3xO9HUxCL3Qy1d\/+9je74YYbAnVkrGu5WBCJ6EN7LU466SSTISKRevgLz4oorVZOM1nqrx5Ca9Um7dSHgI6IlmHtebn9BnrZde6555r+Dmh2U057P6Kaba9VL\/OXjD3xxBO22Wab1ap52oFAqwQwQFrFU5PMhmyka9eupvWogwYNso022ijYAO55nj388MPBBYH6wm\/t9Kq4oWmZmHQILi8aMiTu5pAPgYIEdMGkli4WzKxxopb1aR22mtUlnpqVzDd8lVet01IXvaTQLKlkaY+JNqkrXEsn40NGvI7qrmW7tBU\/Ac0EaBmw9hF6nmc6Gl4zA\/rOl9MMsuL6O+C0UR3tVdALKpeWdF8G\/BprrJF0NVvod9ddd1ka9W7RERJaJYAB0ioeMuMkoI27Wk+uTbvuTZOWPORPxcapQ5uydVb4eeeZbbxxm0XrUWD06NE2xxxzNGtafzz1tq5ZIpEiBJKdrN8R7YPQUgQtSayXttpMH16Cort9tPQvDn0GDBhgWn6hB0TJ11JCzZZqTbjitXD6HurVq5cx+1EL2vG3ocMTwjMcmhnQfgjtkZDBoRljXZDZlia6JFPLiNNkhLg+6Vjvv\/71ry6aaP+oo44yjU+ilUS5qglggFSNEAHVENCSK13uFX7TVI28WOpOmGCmC4769YtFfDVC9VZ6xx13DDbNa1ZJxpzS8jelV9MGdetL4NBDDzUZH\/mGZi210qZ6LUlSm272Y+WVV1Y0FtelSxfbf\/\/9LVgG6begvV+6fTr\/BD0\/K5b\/MrZkfDD7EQveGUJjCmn2TKcZel5uSZVObtMpdTI25PSSRjMcnTp1KlsDGSHamyQjRMtfyxZQowpaQqa\/Da65If5MvpYzuniSfc2A6kVEknVEt+oJYIBUzxAJVRBIzcPyZ5+ZzTmn+dMNZs88U0WPo6mqB7IllljCdArR1VdfHZzzrnsTdKniNddcY3vssUc0DSElEQS0F0QPUPvss0\/N9dGtz1tuuWXQro4X1uyHlkUFCTF+6LvhDd\/w174QNaM7GGRkKxyn08ljmv1I9EuROAGkULYu8NTJcZ6XMzg026EZDRkbcppR06l0UXVNy7FkhGivUhKNEC1f1pHgJ598clOXx4wZY9K5KSGhAY1XQlXLnFr17hAGSL1HoMHb\/+CDD5reciYexVNPmf3tb2a6X+Pii2uqrvbL6A+ojnP1PM\/+8pe\/2Omnnx4cR6y343pjq2NgdWyovsC1kbemCtJYrAS0FEtHgF7s\/9xp70WsjeUJP\/vss4Ojr5WsY3jVvpZFKR63U1ta8qJ2VlttNdN9BnH\/bG+xxRYsvRLwlDh9N\/bp08d0KIL7\/tMphvpOjLMLMkK0hEtGyIcfjomzqbJl6yQ5GV3zzz9\/UFcGSRBIwYeWnHLpZwoGKgIVMUAigIiItBKoQO+LLjL\/qd9s\/\/1zrgIRpVbRkac77bRTsEFfp6907tzZtAxGBob2fhQ6j97zPF+96aap9qRsXi61v5Rrm4Detmqmq+2S0ZQ47LDDzP0c6T4Euaeffjoa4SVI0YzHnnvuGWwSVnEti\/rXv\/5lkydPVjRyd+edd9q8885rzH5EjjY2gdpIrhlC7RvwPC+2dgoJ1lLBCRN+tcUWm9\/8d2mFitQlTTMf+pvhGpdBohdYLp5UX0sshw4dGszoJ1VH9IqOAAZIdCyR1EgEbr3V7IILzH77LZ5eX3ON6WZYLadaYYUVbOTIkaZNeaXegfLAAw+Yjm\/VKUrxKIjUehDQ4QL6eajVw8SZZ55pt\/1xFLWWXsn4KPVnsE0+JRbQPjEd9yvjS1Uee+wx06lYWoaoeBTu888\/N80w6YhSvT2PQiYyGoNAly6dbd11zZJ02JQM9PAeCu1b0Z6XpI+Ifgc1qzT33HMnXVX0i4AABkgEEBFRGQEd6VnoLX5l0mpca5NNzN5806xLl2gaHjvWbJ11zGaayfwpD7OrrrJxn3wSzGZow6Q2UVoZ\/3RcpG6W7d69u\/9m7oMyalI06QQuv\/xyO\/\/882NXUxcNet6MN8qa\/ai18eE6ueuuuzbta1rH\/z3R6Xml3k6umUQZK\/fcc4\/JmNEbVs0sqi9aPqPZDh23u\/rqqwdGv2YaXbv4ECiFwKOPmvXvb9ajRymla1NGs+CuJR1trePuXVx+Et2QIRx5n8RxiUundnEJRi4E2iKgUzpSfVrTUkvllmO5jmrjtx7Yws43Ilx2C\/\/TT80GDrTA4OjTx2yXXczGjcvJ9N\/ydqnyr1nv3r1aTy5IAAAQAElEQVSDCx9lvGhGxPiXCQJLL710sG9Kp2PF2SHNeGjmQW3oYrYNNthAwbo4GV3PP\/+86cI4KfDggw+adPM8z\/\/1ad1p39T2229vl112mWlDu2ZPNt54Y9PJXrpvQMt3tKxRbvnll7fwyUFqCweBUggkxQi58sorbdNNN7XwDEgtXliUwqitMi+99JI\/m+RPJ7VVkPxMEGhgAyQT45fqTuiBQkclproTTnn\/AcfuvjtnPEyfnvM1q7HIImaTJrlSZkOHmi2xhPlPTWYrrGB20EG5slrKtdNOZv6MhUX4T2votTFT578PGzYsQsmIqicBzYqdddZZprf7ceih2Q89mLu7OE444QR76KGH4miqZJkyELTRWBW0pETxUpwOaXj99ddNxoZeemhfi0710lI2bV7u0KGDRAZOF6Fee+21wbHHQQIfECiDgIwQvZeq8t1RGS3OKKpN8fp91Qbu\/CVM++2334yCCQ+FZ24SrirqVUkAA6RKgFSHQEDg+uvNvv46CDZ9zDefmY4v9d+2mjbN+m9r7csvzU4\/PWd0fP+9BTetN1WIJ+B5uY3peovteZ6vSjwbeMvSnsJVE3j11VetW7duVcvJF6CTp8KzH8cff7wlbf24TsrRW9583aOIa5alnneuRNEHZNSPwCOPmDkj5N1349Oj2OWKMsqvuOIK\/x2XF1\/jMUjW8kidXKYXAzGIR2QCCWCAJHBQGkElbY7uVMElUIlm4z\/ct9DvgAPMf3Vspresmhm5+GKzwYNbFKtFgt6W6825LlfTzb+1aJM24iOgS\/q0KV17F1wrGlctY7jllluCO2K0xFHLjbRsS6dneZ4XPJh4XnFfp0BpI6h8yZXhqhkHhZPgjjzySNtkk02CQxbi0EfGl5hm+S6dOLghcwYBZ4T062cWlRHy+OOP28orr9z0+6vjqfViQAaHnL7bFZcW2oSu7wDP8xRNhTv66KNNB62kQlmUjIRAu0ikIAQCZRLQJWN\/\/\/vfy6yVwuIJM7L0dkmXds0zzzz22muvpRAoKocJaE+DTo7xPC94MFlwwQVtl112seHDh5tOdtISIy03uvDCC+29994LZr\/0sNKa09Krr\/3ZPF3GF24rKWHdf6PjcuPU56mnnjLtO3H3KMTZFrKzSUBGyIQJZuPHm284mPnvBJo6euedZiuu2BQtGPj8c7PttjP\/9zrnzjvvBtNxuu53V8skddmiFfmn3\/s0GSHqj1tiWaRLWUmmH38QwAD5AwRebQloU5zezta21Tq0dv\/9Zn371qHh4k3K+NApQtpwq5PIipckJw0E3AOJfM1yuROftMlax\/W6E5+0GTt8N0BrfZtrrrlMR9Im7eScIUOG+BOItZlBlMH23Xff+ROY9d370to4kZdsAjokcbXVzF55xWzrrWfoqrNGlDYjJVdm\/fWtyeBYckmzZZbJrdbV5Pkdd1xq5R4EkRYjRN9bus\/F+NdQBDBAGmq4k9HZUaNGmd6waqlDMjSKSIvx41sKuukms\/XWa5le5xQtwzr88MP9N2z+K7Y660LzySRw++2323333WdjdZhCQlTUBtW7ddhDDfRZYoklTPthBg0aVIPWaCLrBDbc0Oz551v2UgclyjjRjIg2setsEs2eaIvgUUe1LF9uiowQvXiQ8V5u3VqV14yjXojVqj3aSQYBDJBkjENDaaHlV5nrsDahzz672S+\/zOjaOeeYjRxpJn9GamJCWspy9dVX+2\/c2JiemEGpgSLlNLHppptaUpZKajaiHN2jKKsHN+1VS9IemCj6hYzaE3jwQTPNhuS3PGBA7h2VZjnkXn45F+\/YMb9k5XHtCdHBDUk1Qo7yLS29XKi8h9RMIwEMkDSOWsp1\/u9\/\/xs89Ka8G83V33ZbsxEjzOaay\/zO5ZxmP\/QXxZL7T3ce6D4FzYisssoqyVUUzepC4I477jBd4KcZy7ooEGpUM6YvvPBCKKU2Qc2ClLv0pTaa0UraCFx1ldlmmzXX+uuvzfbaq3laHLEkGyFvvPGGrb322nF0G5kJJoABkuDByapqv\/76q+2www7Z654e4HWfh4wOueeeS0UfV1ppJfviiy9s0qRJpn0CqVAaJWtGYMyYMdajHhcbhHqo2Q8ZAjoFKJRck6BmQYYOHWpskK0J7kw3svPOZvfeazZ1an26WW8jRPvUzjjjDPtUl\/DWBwGtJohA7Q2QBHUeVepHoCE2oNcPb9kt68hVnYql40c7JezkrrI7Q4VICfTs2dM23HBD22abbSKVW44wPfyP0AxjOZUiLKujiGWIPf300xFKRVQjEtDejn32qV\/PnRHieV5NlLjzzjtt8cUXN8\/zrF27djZy5EjT75L98U8H0myn477+iOM1DgEMkMYZ60T09LHHHrNVV13V9NY9EQo1mBJtdfemm24yXTznebX549SWPuQng8CDDz5o+tn49ttva67Q+PHj7aeffrJ6LxHU8cRrrLFGzftPg+knoO2BrhezzJK7Ciqc5vJq5csIieuIXl0ouPXWWwcGh+d5wdHBF1xwgWn2Q+6yyy4zvehyff3HP\/5h3P\/haDSWjwHSWONd995qAzqzH3UfhlYV0IbAu+66K\/gDouMRWy1MZsMQ0LKJueee23Q6Vi07rb0fSZh50D6pf\/7zn6bTsSrsP9UalMA66zTv+EknWd0PR9TpWFEYIY8++qituOKKwd8Lz\/NMcV2IKGNDLnxBYnMKZtoYL8M+qXcO5etLPFoCGCDR8kRaGwT0YLutNmy3UY7s+hLYeOONTfdJdOnSJbjQrr7a0HoSCPTu3dvWXHNN22KLLWqmzo8\/\/miaARk4cGDN2mytoZP8J8dPPvnEXnrppdaKkQeBZgTClxAqQxvP89OUXmtXiRGSP8MxZMgQ0wyGjA25m2++2YpdkHjllVea7qHyPC8wWE488US76KKLatRtmkkaAQyQpI1IA+jjeV4D9DL9Xezbt68tvfTSzabL098relANgSeeeMLOOuusmh1W0Ns3enRHQDU6R123Xpvho+4H8iAgAjJCdNDCEN+QULyY02yJZiP33ntvU1j7smRstDbD4WRpVkSzJLvttpt988031qNHD7v44ouDlwv71HNDjFMQvy4EMEDqgr0+jdIqBMoloOMR9YcjCUtgytWd8vEQOPjgg4MHhwceeKCqBn744Qd79dVXTUf9nn322XbIIYfYuHHjmmS62Y\/wevGmzDoGZp55ZjvssMNsmWWWqaMWNA2B6AhoT4iWQxUyQs4888xgtkIzH7feemvTXo6PP\/7Yttpqq4JKaJYwvA9EcsOzJF9++WXRWZKCAknMJAEMkEwOazI79frrr9uiiy6aTOXQqigB\/dFJ2kNgUWWTm5EpzbR0Yo899mi1Tzra+ZlnnrHhw4fb0KFDbaeddrLBgwdbv379ghmUOeaYw1ZYYQXbfPPNA+NDRshXX33VJFMzLVpL3pSQoID6\/+abbyZII1RJOoH11svt+5B\/5JHJ07aYEXLooYcGRocu49TvayHN3QyH53mBsTJgwADT766WZMmVMktSSC5p2SaAAZLt8U1U79iAnqjhQBkIVExAMwCawXjooYeaZHhe7uHD83K+Zs705lMPJyqkfRxaG+6WbejBJN\/1799fRQOn09j00BNEEvbRuXPn4KEsYWqhTlEC9c949FEz54YNq78+hTRwRojneYWym9LamuH4+uuvmeFookWgGAEMkGJkSI+cwNVXX82XUuRUEQiB+hDQ6TWDBg1qajzfmMifAZHxEZ4BaapYILDuuuuyxKkAF5IgEDcBGSHa4+F5M4wQvUTQCwXP84IZDh2JzQxH3CORIflFuoIBUgQMydETmDp1qmn9dPSSkQgBCNSagC4V06lQs846a7OmdXSz3pDmL7\/SDMgiiywSXEbmebkHGc8r7D\/++OOmJZvNBBOBAARqQkAb0w8++ODA2PA8zzSTGd7DofuA9EKhJsrQSGYJYIBkdmiT2bFp06YlU7F4tUI6BDJJQPdiTJgwoelBxfM809HNMjb00KI3p+q43pbqAebuu++2KVOmBMuX8mdM8uOqh4NAFghMn968F9oHkp\/WvET9Y9qD5X4n2cNR\/\/HIogYYIFkc1QT2adiwYcGRru3btw9uNU6giqgEAQhUQEAzm+5Bxfn5y6+0AV1GiTaga+akgmaqqEJVCEAAAhBIGgEMkKSNSEb1uf3222322We3nj172jrrrGPapJbRrtItCEAAAhCAAAREAAeBIgQwQIqAITkaAp9\/\/nlw9OYLL7wQXDw0ZswY69ixY3ARke4AiKYVpEAAAhCAAAQgAAEIpIUABkj8I9VwLZxzzjlNG00XWGABW3DBBYM134svvnjA4rnnnrOJEycGdwDccMMNQRofEIAABCAAAQhAAAKNQQADpDHGOfZe6qIxz8udaPPKK6+YTsJx68EvuugiO+igg5rpoFkQ5e+www4t8poVJAKBqghQGQIQgAAEIACBpBHAAEnaiKREnwcffDC408PzckbHTz\/9ZG4zqm4+Dh+3q\/Qrr7zSNthggxa9c3nrr79+izwSIAABCEAgxQRQHQIQgEARAhggRcCQXIDAzTebzTKLmW90\/OgbFPPNN1+wtEozGWeeeWaw7MqK\/JOB8umnn9qSSy7ZooTyRo0aZX369GmRRwIEIAABCEAAAhCAQHkEkl4aAyTpI1SKfgMGtCxVKO36681\/yjfr0cPs0EPN3nmnZb38lOHDzWae2WR02LBhZq++ar7VYX+76SbTsisr49+HH35ovXr1Ck7Deuqpp5rVVJ72i+ikrGYZRCAAAQhAAAIQgAAEMkUAAyQLwzliRMte5Kf5sw+2\/fZmn3xi9ssvZmedZbbMMmbFLgaU4TF4sNnOO5tNnWp29tlmL79stuiiLdsqI+Wee+6x8ePHF1yOpWVdy+lWZc20lCGzeFFyIAABCEAAAhCAAASSRgADJGkjEpc+Cy9sNnZszuCQAaJrWGWEzDTTjBbPOcesnf8j4Xlmt9xittVWptkOmzLFLG8T+YxK5YW0N0RLto4\/\/nh\/UsVvJ1RdG9Mf\/+wzs222MT8z17bxDwIQSCUBlIYABCAAAQgUIeA\/bRbJITk7BP77X7M55zSbb77mfTrggNxD\/sSJZn\/7m9krr5j9\/HMuzZ+psJ12al4+wthRRx1ld999t29neMGJWc1Ea1ZG7csY+u23ZllEIAABCEAAAhBonQC5EEg6AQyQpI9QqfqtsopZ2IXr3Xef2SabhFOahx97zOymm8y07Kpr1+Z5McYGDx5s77zzjnXp0iU3OxNua6ONzN591\/xMs9GjwzmEIQABCEAAAhCAAARSTCDDBkiKR6US1e+\/3yzswjK0zEr7OMJp4XD79uFYTcN9+\/a16d9\/bzb\/\/GbPPNO8bZ2Y9cMPZgsu2DKveUliEIAABCAAAQhAAAIpIYABkpKBalNNLbEKu3CFTTc1u\/32cErzcL3v4Jh9dgv2may+utmllzbXrXv3EIuacQAAEABJREFUGXmXXNI8j1hyCaAZBCAAAQhAAAIQKEIAA6QImEwl6yQr7e346KPm3TrpJLMOHSzYeN48p\/YxzcJoY\/y++5rtv781O53L5e23Xy6v9trRIgQgAIHUEEBRCEAAAkkn0C7pCqJfRAS++ip3hK5OuJLRIf\/f\/zabNCmiBiISM3my2bXXmsno+PHH5kKVd+ONZmuvbZaf17wkMQhAAAIQgAAEIFBrArRXIgEMkBJBJbrYFlu0VC8\/bZ55zO6912yppcx69TI77jiz999vWS8JKc8+a8GekIEDW2rzv\/+ZPfGE2ZprtswjBQIQgAAEIAABCEAg8QQwQBI\/RCUoeOutLQsVSvu\/\/zN7883cZYRDh5otsEDLelGkVCujXz+zzz83m3XW3PHBYXkyoMaNY1N6mAlhCEAAAhCAAAQgkCICGCApGqyGU1UzIZtvbsE+lXDntdm+W7dwCmEIQOAPAngQgAAEIACBpBNol3QF0a\/BCehUrDPPNNOeFV1QaKF\/\/\/ynBekdO+Z8lRk71vgHAQhAAAIQqAMBmoQABEokgAFSIiiK1ZHAAQeYPfKINTut66mnzE45xUwnZ2kjvfwPP7Rg70gdVaVpCEAAAhCAAAQgAIHWCURvgLTeHrkQqIzAeuvNqPf772YbbGB2ww0z0hTq08dsllnMrrhCMRwEIAABCEAAAhCAQAIJYIAkcFBQqQ0CDz9sNnGi2ZZbtiy46aa5075a5jRECp2EAAQgAAEIQAACSSeAAZL0EUK\/lgR0R4hS8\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\/A0CwEIQAACEIAABCDQmAQavdcYII3+E0D\/IQABCEAAAhCAAAQgUEMCGCA1hE1T+QSIQwACEIAABCAAAQg0GgEMkEYbcfoLAQhAQARwEIAABCAAgToRwACpE3iahQAEIAABCECgMQnQawg0OgEMkEb\/CaD\/EIAABCAAAQhAAAIQqCGBOhogNewlTUEAAhCAAAQgAAEIQAACiSCAAZKIYUAJCNSYAM1BAAIQgAAEIACBOhHAAKkTeJqFAAQgAIHGJECvIQABCDQ6AQyQRv8JoP8QgAAEIAABCECgMQjQy4QQwABJyEA0qhoLL7xwi64rzblwpkuTr3T5Yae0UpzqhMspHnaF8sJpCrvyCoddsXSVUZ78sCuUFs4Ph4uVdenOd3XairtyYV915MJpCitNTuGwU5pcOI0wBCAAAQhAAAIQaI0ABkhrdLKal+B+6WH2k08+MecUd+oqTWHnu7DicuGyyivkipVRfedcPZV1aQpXmq564fqKV+ry5eTHK5WrepIVVX8lD9ecgPg2T4kv5tpyfiUtFaqrNOfCMl2afKXLDzulteVc+fxyUabnyy4WV5uF8ly6812ZtuKuXNhXHblwmsJKk1M43xVLzy9HHAIQgEDSCWCAJH2EGkg\/\/XHVA3C4y4orPZxWLFxKWZUpVr+19ErrOZnV1ndy8NNPoBY9iOPnTb+Hkuuc4q4vSlPY+S6suFy4rPLynfJVTk5hl6+w0uQUrjTd1SvHD7enevlxpVXqJEt9klPYyVFYaXIKu3T5+XGl4SAAAQiklQAGSApGzv3hkS8XVllx51y6izs\/nK6w0uXLKeyc4nKKy3cuHFfYufz8\/HSXX62vP8bVymirfjHdC6XXQp9i+qpt6aR8+YorLKew0hSWXyyuvLBTeTmVl5\/viqXnlyOeXQL6ecn\/OVBc6aX0upyyxeRJRqG8YumFyqY5rVH6GfMYIR4CEEgIAQyQhAxEW2roD73+AMkp7Mor7lwp6Sqj8qrvworLKa70cFhpiivdhRWXU1zpcgorTU5hpaXJSW+5fN2VJpefrric8tLYT+ntXCn6q69yqlNK+UYoIx7Ohfvr0uSH08Nh5TlXabrq59d18XCews65\/Kj8qH4eWpNTTPdC6a3JKbfPkqU2VE++4grLKaw0heUXiysv7FReTuXl4yAAAQg0DoHmPcUAac4jsbFif7AK\/XFrrRPF5OTXUTnJlh\/OU5pz4fT8cuG8asNqr1oZrdWvRHfVkQvr5uLhtNbaTWqe9FdfwvopLqe8cHqjhsVBPJxTXCzkuzT5iis97JSmPOcUV758lyZf8dbSC5VR+Xyncs45mfllkhwvpnux9KT0xekX9sO6aSzklO\/SFVaanMIuHR8CEIBA1ghggKR4RN0fKf2hkqtFV9RO2NWizbjbEMdy2mitvGNTTF4U6WpDOsgvV57q5buwDOXly1VauAzhlgTCzMTLuZYlcykuX34upeVnWGbL3FyKykiG\/FxKbT\/VdpQtSl4UfYlKTpR9y5elfspJV5ensNLkFHbp+BCAAASyRgADJGsjGlF\/9MevrT+CKhNRc4GYQu2pDaUHBdr4KKdsG6Iqylb7FVWMsJJYSQ\/5Eis\/P660sFM5uXA5xXGVEQizVbiQFKWHXaEyjZYW1c9fK3LKRqoxqlSe6uU7p4DSXRgfAhCAQCMSwABJ8ai7P476YyYX7orizqlcOM+Fle7KyFdceeGw0hRXugsrLqe40qN0kinZzinu5CtNYee7sOJy4bLKK9WpnurLKezqKaw0OYUrTXf1ovTD+kQpV311zslVWy5N4bbSXX4j+eJTqL\/F0sNli5Uplp5fV2NSStlwvXLDhdpQm0ovRVZbZdvKL6UNlYlKjmS15dT3cHuF4koLu7Zkkg+B7BKgZxBoTgADpDmPRMb0ByysWDiucNi5csXSXL7zSymnMpWWd\/Va8\/VHXM6VUXvOuTT5Lk1+ftylKb0tV6is0uTy6ypNrtp01Q\/LUX\/llF6qC9cP18lPbyserhsOq17YFcoLpynsyivcSE791vg5p7j6L9+lyVdc6WGnNOU5p7jy5bs0+Yq3ll6ojMrnO5VzzsnML1NKXHWdHPmKu3qKK+x8F1ZcLlxWeYWcyjnn8lXPpSncVrryXXn5ilfrwu1WK8bO8wgAABAASURBVMvVl0zpJ6dwW+kuHx8CEIBAVghggNRwJGmqJQH98XWuZW52U1yf5We3l9numcbOuXBPXZr8\/HQXV55zLk2+S5OvuHOKOxdOc2H5ypcv58Lyw0555Tg9IMu5OsVk5aeH4wq7+sV8lQm7cDmXHk5TuFC6S3O+ykl\/OYVLdapfqGx+elvxQjJcmurKubjzlSbn4mG\/WHq4DGEIQAACaSCAAZKGUSpTR\/5IlQmM4o1AgD6WSUDfI86VWTVRxV0f5CdKMZSBAAQg0MAEMEAaePDpOgQgAAEIQCB+ArQAAQhAoDkBDJDmPIhBAAIQgAAEIAABCEAgGwQS2gsMkIQODGpBAAIQgAAEIAABCEAgiwQwQLI4qvQpnwBxCEAAAhCAAAQgAIGEEMAASchAoAYEIACBbBKgVxCAAAQgAIHmBDBAmvMgBgEIQAACEIAABLJBgF5AIKEEMEASOjCoBQEIQAACEIAABCAAgSwSaAQDJIvjRp8gAAEIQAACEIAABCCQSgIYIKkcNpSGQFoIoCcEIAABCEAAAhBoTgADpDkPYhCAAAQgAIFsEKAXEIAABBJKAAMkoQODWhCAAAQgAAEIQAAC6SSA1q0TwABpnQ+5EIAABCAAAQhAAAIQgECEBDBAIoSJqHwCxCEAAQhAAAIQgAAEINCcAAZIcx7EIAABCGSDAL2AAAQgAAEIJJQABkhCBwa1IAABCEAAAhBIJwG0hgAEWieAAdI6H3IhAAEIQAACEIAABCAAgQgJxGiARKgloiAAAQhAAAIQgAAEIACBTBDAAMnEMNIJCOQRIAoBCEAAAhCAAAQSSgADJKEDg1oQgAAEIJBOAmgNAQhAAAKtE8AAaZ0PuRCAAAQgAAEIQAAC6SCAlikhgAGSkoFCTQhAAAIQgAAEIAABCGSBAAZIFkYxvw\/EIQABCEAAAhCAAAQgkFACGCAJHRjUggAE0kkArSEAAQhAAAIQaJ0ABkjrfMiFAAQgAAEIQCAdBNASAhBICQEMkJQMFGpCAAIQgAAEIAABCEAgmQTK0woDpDxelIYABCAAAQhAAAIQgAAEqiCAAVIFPKpCIJ8AcQhAAAIQgAAEIACB1glggLTOh1wIQAACEEgHAbSEAAQgAIGUEMAASclAoSYEIAABCCSLwPpvvGHHjRoVuGRphjYQqDUB2oNAeQQwQMrjRWkIQAACEIBAQKBXp052fO\/egQsS+IAABCAAgZIIYICUhKm0QpSCAAQgAIHGIfDtpEl29VdfBa5xek1PIQABCFRPAAOkeoZIgAAE6k8ADSBQcwJzdexoO\/foEbiaN06DEIAABFJMAAMkxYOH6hCAQAMS+PBDsx9+aMCO0+XkEkAzCEAAAuURwAApjxelIQABCNSPwMwzm\/XpY\/bLL2aDBtVPD1oOCFyx+OKBr483NSYK4CAAAQjUkkBK28IASenAoTYEINCABP71LzPPM+vVy+yll4x\/ySFw5Vdf2cmjR0em0Ojff7eHv\/++yUUmGEEQgAAEEkAAAyQBg4AKVRNAAAQag8DUqTP6GQ7PSCVUJwJn+TNTt3\/7bWStP\/vTT7bBHHM0ucgEIwgCEIBAAghggCRgEFABAhCAQEkETj\/dbOJEs\/feS9ASrJI0b4hCR\/gzU5u+\/XZkfb1g7FiTe943RiITiiAIQAACCSCAAZKAQUAFCEAAAiUR+PHH3Ab03r3NbryxpCoUqh2Bv809t43xDcTxU6ZU1ei7EyYE9ffr2dPkBsw6axDnAwItCJAAgZQSwABJ6cChNgQg0IAEOnQw69HDrEuXBux8Orp8S79+tsGbb1ak7O\/Tptnqr71me3zwQUX1qQQBCEAgLQSyYICkhTV6QgACEKicwDvvmC25ZOX1y6g5duxYm2mmmWzLLbe0M88805599lmbUuVb\/TKaT3XRhTp1sm7nn2\/3339\/Wf3Y\/f33baBvfJyz6KL23HLL2bb+bEpZAigMAQhAIEUEMEBSNFioCoHkEUCjmhH4\/HOz+eevSXNrr722TZ061W677TY77LDDbODAgdbBn31ZccUVbfDgwXbaaafZo48+apMnT66JPmlrZPBSSwXcStH7G5\/hyZ99Zm\/88ov9c8EFbflu3UqpRhkIQAACqSaAAZLq4UN5CECgYQiMGGE2YEDs3f3www9Nbvr06RZ2MjbOPfdc23HHHe2rr76yY4891jp37mye5zVz7du399UcYJtttpnde++9seubxAYOOeQQGzlypH333XdF1RPbTd96y\/7vzTftl2nT7OUVVrDN\/\/SnouULZpAIAQhAIKUEMEBSOnCoDQEINBiB5583W3XV2Du92GKL2U9\/nLq0995724EHHmjXXnutjR492lZbbTXbeuut7ayzzrLnnnsuWJalB+mwmzhxov3nP\/+x2WefPZgtiV3hhDbwzjvvWI8ePUx+vorbbLONtWvXzrZ+7z17yTc8Tl5oofwixCEAgYQTQL3qCGCAVMeP2hCAAARqQmD03j\/Y9DVWtWm\/fG\/T+y4WeZuff\/65zTnnnHb++efbLLPMEsjfa6+9rE+fPsF+hnXWWafZTIfn5WY+5p13Xttkk02CZVlPPfVUk6FyxRVX2LLLLmvXXHNNIKvRPvr27WvdunWz\/v37N3X9lltuCRhO82c8ZLRt5xtzTZkEIAABCDQQAQyQBhrs6LuKRAhAoBYEfvvtHft2wZfM6zq7\/Tz1Ofv4rj6RN7vAAgtY165dbb\/99muSvYL\/dl4zINdff72NGjWq2ZIsPUDLvfvuu3bAAQfYb7\/9ZieeeGIw67H99tsHMkaMGGE77bRTEK7nxy67zGjdV3dGJObQ119\/bZpROumkk4IZDy3NkvFx8803x9wy4iEAAQgkmwAGSLLHB+0gAAEI2IQJzzdRmDBhhG8orGrWlFJ9QLMYekjWMqtypWmp1XrrrWdDhw61Rx55JFhydN111wViZp55ZuvUqZN98sknQbxeHz\/\/bPbhh7nWv\/0259fi88YbbwyWsx1\/\/PGBATdmzJhgBqQWbdMGBCAAgSQTwABJ8uigGwQgAAGfgIwO3wv+\/\/LL874BEt1m9JNPPtn0Vv6f\/\/xnID\/qjxdffDFYihW13HLkLbVUTbbPNKn00UcfBYbG0UcfHSxN22WXXYJZoqYCBFJPgA5AAALVEcAAqY4ftSEAAQjY++\/nIGjv9pdf5sLu88gjXcis0iX\/MjqcFBkj3bpFsxl9\/PjxpodkLRVy8qP2l\/Kf\/n\/2pyB0rG\/UssuRp5mPf\/wjV6PSccjVLv4pQ04bzxdffHH74osvTPtqtATtkksusbvvvjvYtF+8NjkQgAAEGodAFQZI40CipxCAAARaI\/DNN7nc3383kxGSi+U+Tz\/d7NZbc+Fbbsn55X5Onjymqcq0ab9au3bR3BWx22672UorrdQkO67AIossUvcjedv5f+3OO89s6lQzjcP665s99FC0PV5++eVNxpwubtSytrB0bea\/\/PLLw0mEIQABCDQsAf8ruWH7TschkF4CaJ4aAsOHm+nBtxqFl132R1thhek2ffpEW3rpsdWIaqr79ttv2x133GFaItWUGFPgtddes0033TQm6cXFyiAcN85svfVyZcb4dtyii5rP0Wyjjcz23NPM88yGDrWq\/g0ZMsSX4wV91Mb8VQscl6y7VfbZZ5+q2qEyBCAAgawQwADJykjSDwhAoG4EXnrJ7OGHzZ58srAKSnfPpP36mf+wmnO9e5ttt53ZEUeYbwyYTZ78pRX6N3LkavbJJ9v4WZ4\/+5E7Iteq\/KelUb\/++muVUkqrrmN9dUGhLjAsrUb1paZPN+vc2UyzUwMH5uR17262wAJmMgoPOshs9OicMaIrVmSIbCPEuaKtfrrMpZde2h9LLzDiZHhoI77LK+RrxmmLLbYolEUaBCAAgYYigAHSUMNNZyEAgTgIaBXTBhuYrblmcekHHJDLe+ed3EOvHpAff9zsr381+9OfzO677zd7773l7ZVXvGZOxsf06ZPtt99e8wW0t\/btZYBM88OV\/59tttlMy4E66wm9cjFl1Xzc7+wyyyxTVp1KC194ofmGmpia9e3bXIpmRU45xXzDwax7d7Ox\/oSSlmJpPJZb7n4\/3bMll1zSfldBK\/zPzXhsvvnmQTn1rXDJ5qkB8223tepGr7lMYhBoMAJ0NyME2mWkH3QDAmURmDx5sl166aW28847l1WPwhAoRGDBBXOp3brljIl777WmvSDLL5\/L09UYp56aC7vPhRc222EHs6OOMrvsss629NJfBkuttNzKuSWWeM5\/IH7J+vV737799nz77rurfQOlve+aGyqvvtrR3n9\/oH388TF2++23B5ugXTth\/yD\/1f9cc81lehsfTo87vMYaa\/izEd+YZgribMu3c0xXmZxxRs64y29r5pnNN\/RyRuD99+dmRLQ\/5H\/\/+58\/Dn8N9Bs2bJg\/e9I5MEa0idzJePTRR4O0l\/wpL\/VDMx46atjll+LvtO66NuiNN0opShkIQAACmSWAAZLGoUXnkgi8479q\/s9\/\/mPrr7++zTTTTMGDg+d5ga83v3obec0115geyEoSSCEIFCGgZT3K6tLFbM45Ldhf4JbzaMmV8uRkaMgv1\/3666t+lem+7J1t8uSxLYwUGSvLLfeL9ex5ij9TMq8NHz7cL7NC8LPuebmfec\/L+eeee67pmFhfYM3\/H3\/88bbZZpvF1u5HH5n5z\/c2bZrZYYe13cxqq+U2pX\/77S+2rT8z4XmenXXWWcFlijIw5Dp16hRw7NChg2299dY2adIke+yxx9oWXqTEBrPPbuOnTLHPJ04sUoJkCEAAAtkngAGS\/THObA8n+n\/A77nnHtt7771Np+x4Xu4By\/Ny\/sYbb2wffPCB7bXXXqZjQPUw4dwU\/wFAtzTr2Ew9kI0cOTKznOhYtARKkda7t1mvXqWULK1Mly7L2u+\/v+8bH19bjx6F7+vwvI7Wrdvq1r\/\/vnbnnXfal19+GbzNdz\/zzrc\/\/umywGWXXfaPWG28Y4891u666y47+OCDI2\/wxx\/NtMH8l1\/MNxisrH9zztnNtD9F3wdaTuV5XmBsaIO+jtAVO31nfP\/99yZDpCzhBQrfu\/TSttnbbxfIIQkCEIBAYxDAAGmMcc5MLwcPHuw\/XOQMjFlnndVkPPTt2ze4gVkPCWH38ccf28UXX2xbbbVVsJwiH4LO6FeajBOt+VYYB4EoCIwaZf7PXhSSzL74YqjvjrdOnZbwH5JPse++u7IqwQMGDPB1u9i23357e6MOS4HW9acozjnnnKr6kF9ZR+t2757bVN61a35u6XHP80wvNfQ9svDCC9vhhx8eVH799ddNG86DSAQfc\/uzKfN27Gj3fPddBNIaSgSdhQAEMkIAAyQjA9ko3bj33ntNF5rpAUEzII888kiwhEoPC+Uy0Ln8t9xyi\/\/WuJvpONKO\/gNBuTIoD4G4Cejiwa5dVw2amTDheevadUAQrvTj6aefNncc7O677x4ZFY4NAAAQAElEQVT8\/lQqq5J6+p3VRX3ap1JJ\/UJ1tt7a7MUXo511OvXUU+2pp54Kmnv++edNhlsQiejj7qWWsuNHjYpIGmIgAAEIxE0gWvkYINHyRFqMBMaMGWMyEtppx2gE7ciA0Zrun376yTbddFNbbbXV7M9\/\/nOwxjsC8YiAQCQEJk363P+5z63nmjRJvwPzVyVXx+E6AVoKdeWV1c2oOFlt+ev9cRmH53m27777BksnDzvsMLv11lttrI6iaktAKH+RRcyefTaXsMceZjffbKaTyHIp0X\/qu2f++avjnq+V5yf01I543+c\/BCAAgUYjgAHSaCOe4v7qci+9PVUXxo0bF2wsV7gapz0iOpJUMp544gl7+eWXrbVTbVQOB4FaEvj993etc+f+QZPTpv1q7dp1C8LVfMgA0CxI\/\/79g\/1RmlWsRl5bdXXC1JNP5i5J0e\/ZoYceasccc4zNO++8dv311\/vGw0pNSys9z7Nll13Tj5vNMYfZ4MFmp51m9uijZlOm5Frq0cN8IyYX\/uors\/btc+G4PuOYAZGud\/n8133jDdv\/ww8DpzQcBCAAgUYggAHSCKOckT7qLenqq68e9EZvbf\/v\/\/4vCFfzseiii\/oPOp65hyOdmiV5OkFLPg4CWSRwwQUXBPtA1LfzzjvP1l57bQVjcdrYvc4665ju1dDSSbU1cOBAO\/DAA4M9FlqK9cUXXzTbMP\/660\/6cbOPPzbbay+zH34IjBDr1Mns5JNzBof\/3B7coRKL0nlCX3jhBVtllVXyUqOJ9u3Sxc73v4fkopGIFAhAAALJJ4ABkvwxqpuG+qOrB4e6KRBqePTo0f5b4M6BsaCz+I888sjgroNQkYqDOt1mrbXWCpZe7b\/\/\/vbrr7+a3gzrYalioVSEQEQEljpltSZJXX6cpylcbUCbqm+44QbTz7z2hVQrr1j9Tr7VoI3dWvql8N13322aBSlWPpw+++y5GZBTTzV75JHcDMg\/Q4eAaVXX5MnhGvGE9Z3QTZe8xCB+1O+\/25mffx64GMQjEgIREUAMBKIlgAESLc9MSNPeCJ0wpSVPWjqhh\/96d0wbQGV4SI+\/\/vWvwfIrPdAoXq3TnhIZW27ple4I0QOT7g6pVjb1IVAtgY63PdckYsl1v24KVxvQEbPbbbddIEYnxemI3CAS4Yfu1lh22WVto402MrUlo0cn2UXVxKGH5gyTqOTVQ05v30A7tFcvk6tH+7QJAQhAoB4EMEDKoN4oRd2DuOuvTqxx4Xr5WqKhTeKalZjsv\/K87777IlVl5ZVXtt12280WWmgh++6774IHpg033DC2ZReRKo+wxiDw\/fdm3btH1lf9nutQh08\/\/dRuvvlmO\/HEE+2yyy6LTP7bb79tN954o8nQ0ZJGzba89NJLkcj\/43CqQNarr5qdckoQTOUHG9FTOWwoDQEIVEkAA6RKgFmt\/uOPPwb3Z6h\/Wru91lprKVgXp+VWMg7U+Oabb+4\/bJxiG2ywgaKROt2M\/ssvv9if\/vSnQO79999veoi64oorgjgfdSXQmI2\/+67ZEkvk+v7882YDqjuCNydoxqc2Vy+\/\/PJBgk552nPPPYNwFB9LLbWUTZgwIRClJY0uHCRE+OFPsFh4WVaEomsiasgCC9SkHRqBAAQgkCQCGCBJGo0E6eJ5XvBWVDMDUkubtEeNGqVgzd3pp59uMg7U8J133mlDhgxRMBb37bff2vHHH29z6PgdvwU9NOmuBJ265Ucj\/e8uQoxUKMKyRSBsdIwYYbZq7j6QqDop42P8+PGmjeK6lLBr1642cuTIqsXrZDnNpnTp0sUU1m3iClctuIgA3Rc4cGCRzCqT9bvvvg+qFJXi6qgOAQhAIFoCGCDR8sycNO2NWHLJJYN+OT+I1Ojj\/fffDy4KVHO6hHARXQCgSIxOa+H1wLHTTjsFrWgPzFxzzRWEy\/nQQ93jjz9umsHR2nfP84JN9J6X8xfw33wOGzasHJGUbTQCY8aYufsnPv98RjhCDrrE84EHHgiM7u23397OP\/\/8qqRrD5nu1pHhruWSCkc5s1JIuWOPnXEvSKH8atLiuAOkGn2oCwEINBiBjHYXAySjAxtlt959913r3bt3cIxmrZdi6dhdzb6oP5tuuqlpyYjCcbuPPvrIrrnmGtOa9V69egXLvmbXkTx5DX\/yySemt7u60FBvjz0vZ1x4nmfaJC\/jQ5vcdWyw9q+EnQyUo446qmmZivEPAvkEjjvObOjQXOpZZ5ltuWUuHOHna6+9Fux5ksiLL77YdESvwpU4LVvUIQ7u91T7TJ577rlKRJVVZ5ZZzJZe2iwOe1590SEYZSlEYQhAAAIQaJUABkireMh0BM4444wgqBmRIFCjDy2JWn755YPWdFlaJTMRQeUKPvbbbz\/bYostgpoyFLRURZtpdRqXloGtuOKKphmZvffe22655Zbg+N4VVljBdtxxx2D5mt78vvzyy3bqqaea0gNBoQ\/P86xv374W99vhUJME00agUyezb74xu\/VWsz59zGadNfIe6MQ7Gclff\/11IPu2224L\/HI\/ZFDrbp5BgwbZqquuauutt57pIIdaPbzrXhDfni9X7TbLjxgxIuhPmwUpAAEIQAACJRPAACkZVWMX1IP4cf7bWG1IX3PNNWsC47333gvWj6uxO+64w5Zwm3GVUAOnpSiTJk3yn\/++CZZO7bDDDqYZIF1W2KNHD7vuuussPKOhsAyO4cOHBxv4Z9Fr2SJ6Dh06NMiRQaOTguK8hyFoiI90ErjwQjP\/Zy2Y+fjwQ7PHH4+lH4888ogts8wypkMYdNBD80ZKi2mWVMd2axZEP88Ka2lXabWjKXXIIdP9372dqxL21FNPmY4PdkKYAXEk8CEAAQhERwADJDqWmZekh2YZIvoD\/cEHH8Te3z\/\/+c\/mLizTPQXPPvts7G3mN\/DVV1\/Z3HPPHSRfe+21phkZPVQdfPDBVs3xxFq65QwqGTlrrLFGcBFi0BAfEHAEOnZ0ITOFfYN4RkJ0IV04qhkQGc2e59l8881nWlZ42mmn2TPPPGOafWyrNe2VWmuttQKjXD\/P2gvSVp2o88880\/Mni4ZbKW2rT2+99Zbtu+++pqVinpdbPnnIIYcEszdOtw99w6+a33UnBx8CFRGgEgQySgADJKMDG1e3br311mA5gt6WnnzyyXE1E8j94YcfbNlllzVtZNXDgjaGBxl1+HjzzTete\/fukbWsWRIZN5pN0YWHesuqhyDtO4msEQSln4A7FnfsWDPfILdBg2Lrk2bwnNNMnox+\/Q4OGTLEt306BrOAnpd7SPc8L3ho1zLEgw46KFiCKKNaRrp+jjVjqZ\/r2JRtRbCWSOqlgQyqcDFdLqpLED0v1wfppyViKvvll18GhpP6\/8orr5g20H\/22Wem\/oRlEIYABCAAgWgItItGTKxSEJ4wAnpY1oV9Rx99dPBHOw71\/v73v5sebCT7L3\/5S9Un80hONU6b4fUmuBoZ+XXHjx9vhx9+uI31Hy5XXXVV22WXXUwnb+kOlvyyxBuUwG+\/mT36qNnvv5tpk0ONMGgGRAaI9i\/p514vAPRwHnY\/\/\/yzadO6TtHSHqj1118\/2P+kFwU6MKJGqrZoZt1117XffG49e\/ZsyvM8zzSboz6F+6ALTjWzqz0w6qtOpvO8nIEi4+r6668PLmhsEkQAAhCAAAQiIYABEgnGxhOik7G0FKt3796Rd\/7SSy+1\/\/73v3b22WcHsh977DHThvAgUqcPbSjv169f5K3r1nVdACfBOilLt1JHOdMiudU5atedwHrrmdXg+Oly+9mxY8fgcAW9KLj55pvt448\/Dl5IaGavXFlRl9fsh36PdHS3ZMvokCElA1\/7rqSzZmo8L2dsaBZE32laXqmyclpuqf0s\/\/rXvyQCBwEIQAACERLAAIkQZqOJ0qyAlmeccMIJFXVdSzbcEbYdOnRoWuKx1157BWEnVA8DLlwPX\/ocdthhsTStt8UytnR0qRqQQXfMMcfYnHPOqSgOAhCogICOzJYhpCVXmmV0e1s8z7Mtt9zSt+cWsfH+DKS+W+S0D0vLIuN4yVCB+jOqEIIABCCQUQIYIBkd2Fp1S0uldFGX\/ojnt6mNoFp3rWNqdVyt5+XeNnpezteSDa231rIIzTBIhnNaQy6jJF9mPeKakXHHEMfRvvj079\/f9LCko0xl0Ont7T777BNHc8iEQEMQ0B4PfYdon5VO99poo43s7rvvNp2ud+CBB5oz+hsCBp2EAATKJkCFeAlggMTLtyGkax241lGPGzcu2IyqB2oZHPoDv\/HGGwcX9Wm2Q2vFNZug5Rpvv\/12sGRDdWWAqGwY1iabbGJTpkwJ9keE07Ma1t0LWi5y0kknBV28\/fbbg\/X1QSTqj+HDzVZc0ewf\/4haMvIgkBgCepmhAyzky+lliIz8xCiIIhCAAAQamAAGSAMPfttdL62E53mmt\/a6JFBLqnTpnu4VkAGhP\/zOaY24MzhKWeqgddxuf0RpmkRfatdddzVdQhi95OYStflVDI899liTsaZTxmSsLbjggs0LVhu79FKzRRc1e\/llM78tW3nlaiVSHwKJJKCjgM8999xE6oZSEIAABBqdAAZIo\/8ERNh\/GRoyPPTgrNkOnSxTjXhtDNVlgN26datGTFV1r7rqKtPpOFUJKbGy9n7o2FPNHqmKjDWd5qMLIBWPxB1+uNmAATlRnTubvfRSLsxn8gigUcUENKuqTecHHHBAxTKoCAEIQAAC8RHAAImPbcNI1skyOpI3jg7r9CtdAqalXHHIb02mHmB69OjRWpHI87p3727XXXddcO+ChH\/zzTfB7NJHH32kaGnulVfMTjvNbP31zfzZqSZn\/r+ZZ\/Y\/+A+BbBPQfUW77bZbtjtJ72IlgHAIQCBeAhgg8fJtCOm6PO\/f\/\/53bH3VRnUdh\/nQQw\/F1kYhwdokrztPCuXFmbbddtsFlz3qPgO1ow36i2rZlCK+0yyJ7l3YeuutbbbZZvPti9ymfj9ggdt7b7MffjA76iizadPMpk\/POfP\/XX652c03+wH\/\/7ffmm26qR\/gPwSyQ0D7qP7617\/a5fpZz0636AkEIACBTBFoxQDJVD\/pTEwEnnzySZt33nljkj5DrI7JHDRoUHDB2IzUeEO\/\/\/676VjceFspLF13rMi9\/PLLpiNEtQzL83KGhpZoyQBZb7317LPPPvPti+mB8z9yhoZfx0491czPDwyScBODB5vNP7+Zb7zY3Xeb3XFHOJcwBFJPQPd26ECH1HeEDkAAAhDIMAEMkAwPbi26JqOgFrME2k\/y+uuvW5cuXWrRLdt2221NJ3vVpLFCjfhpOsFnRZ1W5Ye1D8UZG99\/\/70\/iXGzaa+Nlmz52eX9X2213CzI7rvn6vmGTS7AJwTSTUAzpTq4wvO8dHcE7SEAAQhknAAGSMYHOO7uaZYg8pOaiiitk6GUpVkB+XE63UOiE7DibKMc2bpTRSdllVOn5LIdO5pdc03JAT7eggAAEABJREFUxSkIgaQS0J0fBx98cNXqIQACEIAABOIlgAESL99MS3\/00UetV69eNe2jlmKttNJKpuVHlTYsGTrqVkcGa5+HLizzvBlvTHWaV6wP\/GUqLs6xGR\/SZeJEs512MltsMcVwEEgtgccff9wOO+yw1OqP4hCAgIGgQQhggDTIQEfdTd3RoY2etVh+Fda9Q4cOpocM7T3RLEU4LxzWzIz2SbhLET3PM8\/LOR3rK8NDm9u1jEllZXS4+jrCM85N9a6dUv2acP70U7Pvv7dg70ipilEOAgkicPjhh9sOO+yQII1QBQIQgAAEihHAAClGpp7pKWh74MCBpj0KPXv2rLm2a6+9tmkWY\/PNN7cJEyY0te95OQPD8zzT3gjNcLhLEWVgOKe64UsRNQMiIV988YVJ5m233WZxHSusdspx06ZNCzjPN9985VQrv2zv3mbjxpn94x9mo0aVX58aEKgzAS2\/0ol8dVaD5iEAAQhAoAQCGCAlQKJISwK6l+KUU05pmVGjFM\/zbOTIkabZDNekMzDka1YjfCmiykydOtW0nElvSjfddFPr3Llz06yI53m23HLL2fjx44M03QGiOvV2Moi0Ab1memgWZKGFatZcEhtCp\/QRuPbaa22JJZZIn+JoDAEIQKBBCWCANOjAV9PtE044wXQHxZAhQ6oRU3VdXVB4yCGH2Nxzz90ky+3tkG46QcrzZsyKaKZD6TJatt9+e9MyMhkrzimu5V2a2Vl99dWDWZYmwXUK3HXXXXaU7vOoVfuzz27vX399zU4bq1W3aCfbBHbccUd77bXXst3JxugdvYQABBqEAAZIgwx0lN3UnRQ33nhjlCIrlnXmmWeajqX1vJyh4fZ2zO4\/SF988cXmjAvn6wQtHa+rfR6zzjprwXbbt29vI0aMsJlnnrlgfq0S77nnHuvTp0+tmmtqZ\/Ftt7Xll1\/exLIpkQAEEkpAM6E6nrtTp04J1RC1IAABCKSBQG11xACpLe\/Ut\/b5559bx44dg2VKSenMlClTmgwNt7dDswba\/1GpjqussorpGN7F6ngy1GabbWbPPfdcpV2oqp6WoP3vf\/+z1jb6V9UAlSFQIYEvv\/zSdNHgpZdean\/\/+99Nx3O\/9dZbFUqjGgQgAAEI1IMABkg9qKe4Tf3R33LLLVPcg9ZVD+deeOGF9uGHHwbGTTi9VmHtWZlrrrlq1VyLdnQS2G677dYinQQIRE1AB0No1vGCCy6w3Xff3TbaaCObd955gxcdnpeb3fS8nK+9WhdddJHpBL5+\/foFB0dsuOGGUauEPAhAAAIQiJFAuxhlIzqDBE488UTThs8Mdq1Fl7Sk4+GHHzbtHWmRGXPC7bffbksuuWTMrbQuXvtl9BCo\/TKtlyQXApUR0H0++jnXcscBAwbY\/vvvb1dccYXdd9999tVXXwVGiIyRY4891rQfasyYMUG68lVO5a+66irToRiVaUAtCEAAAhCoBwEMkHpQT2mbo0ePDh7GPc9LaQ\/KV1v7IAYNGhSckFV+7cpraI+KlkFVLiGamu+++65df\/319vTTT0cjECkQ+IPATz\/9ZI899pjpuGzN9rl9WmFfR2NrL9Txxx9vG2+8sc0xxxym34tzzz3X\/vGPfwQ\/lzJeFFfeH6LxIACBsglQAQK1JYABUlveqW1NJ0MttNBCwcZsnbef2o5UoLjetn7wwQd2+eWXV1C7\/Cpirfs\/kvJApeUxOhWs\/J5QAwLFCfTv398efPBB08+Wfr+uu+46O+yww2yttdYKZv88z2uxBEuHS2h\/l5ZGdu3atekEvAMOOMA0Y1nTI6uNfxCAAAQgUCkBDJAQudQGL7tshur+H+0g8swzZt26ma2yiln79mbjxwfJrX1867\/tPuOMM0zLInQSlOd5TQ8A2njeq1cv++WXX0z3aGgpRGuyspanCw\/32GMPG6fL+mLunGZctBY+5mZKFt+hQ4eSy1IQAqUS0IEWbu\/G4MGDTTMd88wzjx1zzDGmy0DDMyEurPt9nn32WTvvvPPsX\/\/6l+kobteeZks0K6KZFZeGDwEIQAACySSAAZLMcaleq403Nt9aMHvhBbOpU81mn93s11\/Nbr7ZTBuLdbO2b2D4FoY5N\/PBB9vYsWPtiCOOsIkTJwabr90ffh3LqtNmzP\/33XffmYwRvXX0ow3zX0vQtClcD0jVdlozHLoUUayXWmqpZuJ0F8m+++7bLK0BInSxgQjI8AjPVmhGQ0d7H3nkkbbuuuta3759K6IhObPNNltFdakEAQhAAAK1I9Cudk3RUmwE9tvPrGvXnHONbLGFC+V8zYZ89JHZTTeZDRhgNmKE2bRp5lsZTW7Whx+2s846y\/RwkL\/x+pVXXgmOvnzooYeCddj\/\/e9\/7fzzz7dXX301J78BPmV06aFJp0Pp7oG2uuwuRdSljbqnwPNmzChphkmbvLWM5KqrrmoSpf0Wyy67bFOcAASyRmCXXXYxHe6gpVRR90335uj3beDAgf57l6lRi8+wPLoGAQhAoLYEMEBqyzue1i64wGzChJxzLbz5pgvl\/F9+MVt6abPbbjPbc0+zBRawYObDSv+nvQlaHvTbb7\/Z3nvvbfJ114be5pcuJd0l9dD0888\/B2vUwz3p3bu3j3OGgeF5XnCR3xtvvGE77rij\/fDDD76tN72Zc5ciiqFkaa+JTpx66qmnFMVBIJMErr76avvb3\/4WW99u8l+y6Ehf7QmJrREEQwACEIiKQIPKwQDJ6sC\/\/HLznmkGpHlK2bF27drZwgsvbIccckhQV3\/gtVH6P6eeGsQb5aObz3LWWWcN1qG7Pn\/22WcBm7322ss0SyLjQpciai+H1rfrpB5XNuyPHz\/ebrnllsCg0yk\/yptlllnk4SCQOQJnn322rbnmmqblVnF2TntFVlxxRdNsSJztIBsCEIAABCojgAFSGbdk1Zp55hn6dO+eC\/\/4o5kusfPfxJv2GPhv7XMZ1X3qofriiy82PWBLkvaDHHH00WajRilaqUtdvR99vgceeKBp46uU114Zx0azJG5WQ3lavnbaaaeZloV4XvNZkh49etjw4cNN5XW8qI4jVR0cBLJIQJvHddJV3H3TElLdVyTjPu62kA8BCEAAAuUTwAApn1nyauy44wydfvghF\/bf0tu33+b2d7z1Vi4tok+9Xdx3443t2113zUlUmwstlAs30KcuSuvZs6e95fOVEaG3rZoZ8bzmRoaWq2kJ1tChQ5stwZLRIpY6\/UczJwMGDDDNMjUQQrqaCAK1U0L7ojQjWIsWF1lkEdt2221tpZVWqkVztAEBCEAAAmUQwAApAxZFcwS0nOjFa6+1uXxnd9xh1r272XXXmXXsmCvQIJ86MnT33Xc3bRp\/8sknbcsttzQdTyzDIuw0W6RlWTreuEHQ0E0ItCCgJYbHH398i\/Q4E3Sow2uvvWY6WS7OdpANgYoJUBECDUoAA6RBB77qbq+zjtmkSWabb27B8b7bbWe26qpm665bteg0CbjsssuC03Z0SaGbAUmT\/ugKgVoR0EzfscceW6vmmtrRLKOO9m1KIAABCEAAAnUnkAQDpO4QUKBCAp5nNnLkjON\/dXrT00+b3XprhQKpBgEIZJHAcccdZ5tttllduqb9IHpB4Hn+91VdNKBRCEAAAhDIJ4ABkk+EeHkEFl\/cTKdizTtvrt7EiWZbbZUL85kCAqgIgfgJnHDCCXb77bfH31BeC56XMzo22mijvByiEIAABCBQTwIYIPWkn5W2zzzTrH17syOOMNMf\/OnTjX8QgAAEROCOO+6whepwSIUuO5xvvvmkgvXr18+e1uxsEEvQB6pAAAIQaFACGCANOvCRd\/vGG83+85\/IxSIQAhBIN4HNN9\/c3vzjYtRPP\/20Jp3RyXSDBg0K2tVFqePGjQuOwa5J4zQCAQikggBK1pcABkh9+Wen9YEDzSZPzvXn4IPNjjvO7LHHzA4\/3OyEE3LpfEIAAg1JQMdQq+O6yFTHVyscp9MlhDrSes4557TVV1+92aWhcbaLbAhAAAIQKI0ABkhpnDJaKuJuaRmWROp4Xh23qROxzjjD7N\/\/VioOAhBoQAL9+\/e37bffPui5jqLeZZddTMdUBwkxfUyaNMm2+mMv2nPPPWdqM6amEAsBCEAAAhUQwACpABpV2iCw9NLNC\/Tt2zxODAIQMGsQBloO9eyzz9qIESPskUceMe3N6Ny5c2y9P+uss2zNNde0G264wbTkS\/cWdevWLbb2EAwBCEAAAuUTwAApnxk12iKQv9nzjTfaqkE+BCCQYQK6i2PAgAFBD3\/99VdbbLHFbL\/99gviUX8ceuihTRcPLrXUUvbKK69E3QTyMkCALkAAAvUlgAFSX\/7ZbP2558zmntts443N5pjD7L33stlPegUBCJREoEOHDnbxxRdb9+7drVOnTsHm8AsvvNC++OKLkuqXWuiJJ57wv3rmNu3\/mDhxok2YMCE4AavU+pSDAAQgAIHYCQQNYIAEGPiIlMBKK5l9843Z3Xebff+92RJLRCoeYRCAQPoI7LXXXjbbbLPZ8dof5qv\/9ddfW8+ePf1QdP\/XXXdde+edd4I9Jssvv7xdd9110QlHEgQgAAEIREYAAyQylAiCQBkEKAqBBiTw2Wef2dChQ22BBRYIZioOPPBAW3TRRSMh8Y1eeviS\/vSnP5kMkXfffde22247P4X\/EIAABCCQNAIYIEkbEfSBAAQgkGECH330kf344482fPhwO+ecc2zs2LF20003Vd1jXTb41FNPBXL+97\/\/2RG6GDWItfwgBQIQgAAE6ksAA6S+\/GkdAhCAQEMRWGSRRQIDZOedd7bJkyebNqVvs802NnXq1Io5uMsG\/\/znP9thhx1mO+ywgw0bNqxieVSEAARiI4BgCAQE2gWffEAAAhCAAARqSKB3795N+0HmnXdeO+200ypu\/Y477rCFFlooqH\/55ZebTsIKInxAAAIQgEAiCWCA1GNYaBMCEIBAgxPQHR0nnXSSfffdd8FpWEcffbT99NNPFVHRzIfuG9GMipZ3LbfcchXJoRIEIAABCNSGQLvaNEMrEIAABJJBAC2SQ2D06NGmTePSaOTIkTZw4EAFy3Y9evSwrl272iqrrGJXXHFF2fWpAAEIQAACtSWAAVJb3rQGAQhAAAJ\/EOjVq5ftuOOOtsIKK9jiiy8e3A\/yR1arnu4P0QWDl1xyiR100EGB4dK+fXt77bXXbNddd221Lpl1JUDjEIAABAICGCABBj4gAAEIQKAeBHQalpZPPfDAA+aMCh3VO3jwYJtvvvnM87wWrn\/\/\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\/D\/AAAA\/\/\/rY8HaAAAABklEQVQDAKNnZqKvWw7FAAAAAElFTkSuQmCC","height":500,"width":800}}
+%---
+%[output:20fa9e41]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:08][INFO]  --- S06 | Section 6: Rank and filter the panel  [Stories L2] ---\n","truncated":false}}
+%---
+%[output:9527dafa]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:08][INFO]  Ranking compounds by ascending TPSA (best CNS penetration first):\n","truncated":false}}
+%---
+%[output:3a84da2e]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:08][INFO]    1. ibuprofen        TPSA=37.3 A^2  LogP=3.07 [CNS penetration: low TPSA]\n[12:48:08][INFO]    2. naproxen         TPSA=46.5 A^2  LogP=3.04 [CNS penetration: low TPSA]\n[12:48:08][INFO]    3. acetaminophen    TPSA=49.3 A^2  LogP=1.35 [good CNS penetration: TPSA<60 + LogP 1-3]\n[12:48:08][INFO]    4. aspirin          TPSA=63.6 A^2  LogP=1.31 [some CNS penetration]\n[12:48:08][INFO]    5. celecoxib        TPSA=78.0 A^2  LogP=3.51 [some CNS penetration]\n","truncated":false}}
+%---
+%[output:79ef8031]
+%   data: {"dataType":"image","outputData":{"dataUri":"data:image\/png;base64,iVBORw0KGgoAAAANSUhEUgAAAjAAAAF8CAYAAADRg4HlAAAQAElEQVR4AeydCZhdSVm\/684ASfiDBp0QoqhNXFhcBlFJq9DAKKOiAu4keRwyI+5LQA2CiA4aRYyOK4ra6qNoK66DPgLu4B5X3EU0wqQ1QQbchpkRGubf7+l83ZWTc2\/f\/Z7lnWd+qa++qjqn6q1zT333LLevusf\/JCABCUhAAhKQQMMIXJX8TwISkIAEJCCBEQlYfdEEDGAWPQPuXwISkIAEJCCBkQkYwIyMzAYSkIAEFk\/AHkig6wQMYLp+BDh+CUhAAhKQQAMJGMA0cNLssgQWT8AeSEACElgsAQOYxfJ37xKQgAQkIAEJjEHAAGYMaDZZPAF7IAEJSEAC3SZgANPt+Xf0EpCABCQggUYSMIAZa9psJAEJSEACEpDAIgkYwCySvvuWgAQkIAEJdInAFMdqADNFmG5KAhKQgAQkIIH5EDCAmQ9n9yIBCUhAAosnYA9aRMAApkWT6VAkIAEJSEACXSFgANOVma7ROA8fPjy13kxzW3mnZrXdfB+T2HXv37Bjm3Qci25fHueu\/Sk3mEO+jn2aw7DdRQcIGMB0YJLrNEROpufOnUukdeqXfbmSgHN0JZOmeZhDPm9N67f9lcAwBAxghqFknc4RaOlJv3Xz6Dy1bkodkASGJmAAMzQqK86SAN8U2T5piDyKfKT4qpSXY0cd7FzhJx3kpxzldbDxVYmyXFEn92Hnfmx8IfKh8EUa\/nmk7JP9kCJshJ0LH8p92PhC5HOFv5zmdbDzcvIIX6RVNmUhylHkI8W3m6JupHn98EWal4UdZZHmfuyyH1+uKCcNf26XfVFGiiivSvGFqBMKX6ThJw1fpPiqFOWRRh3y2KQIG2HnwodyHzY+JYEqAgYwVVT0zYTA4cOHU3xjJi2fnMjjD5GnI5GPNPyUhfDl5diU5X58CF9VWfgpC+GjTS58UV5Oq+rlPuy8PTa+EHm2SRq+SPFRNkjUqRJtqvz4KCuLfeIjRdjUxc6FjzJU5ac892Pjo34ufJTlwkcd0vCHjT9X+KMeKT7qYOcKP2WDVNWGtrkfG195O\/hz5XWwo6zcjnxeTj3y+HcT9aiPqFuV4gtRn3qk4YsU325llOeKtpHGNqiDHf5yPvzUoSzykYafMiWBnIABTE5De6EEOGH16wAnsVBVHdpGOXZeJ\/yRRhn18OX5sAeltBtUXlXGfkJ5+aBtRf1I83b9bLZXJepX+fFRVmfRx2CAPWxf87rRnnTY9pPWY1+hfFt5v3J\/2JTTLs+HPSil3aByythuiHw\/5duK+pH2a4M\/6pCSD+XbCx91coWftJ+fMiWBINClACbGbLoAApyQ2C1pKPKkg0R9ToChqrp5nXJ5tMvTqIOPtih8007ZNvsJDbv9qJ+nw7ZtU72c3zjjytvDcpxtjNpm0n3ST7aBRt13v\/psi+2G+tUr+6N+npbrkB91+\/n2wh5nO7RR3SRgANPNeV\/IqOMklafT7Agn0NCg7VKH8kijP5GnbJCGrTdoG+OULWq\/4\/R12m0Ye2jYbVN\/2Lp1qhf93u24jHqz6PugbQ8qm6Qvs9ruJH2ybRCoZ9rKAKbqg4APlacBHyr7zdeHACdy5ijUr2fUC1GXeuSxc+GrKgs\/ZSF8eVtsfFFeTikPRT3S8JGW21Tly21oh6+q7qx87I\/9IvaR5\/EhfJQh8qHwk4YvUnzUz4UvyiPFF3WwQ5SHP1LK8OfCRzlp7sc3jPI2bIM2pLkfGx9lufBRFsrLdrPLbcnThjS2R0oe\/7CiPu1C0a7spxwf5aTkc+GjrCz8eb1yeZ4v16UdPuqQkg\/hUxKoItC6AIaDvjxQfHwoEHaUY+ND2OE3nT4BGFdtNfyR5nVyH3auqIcPm5Q5DJHHj7Bz4QsN8lfVoX74q1LKQ3l5+CKlDJs0V+7DztWvXu6fth37j+1GPtLwk4aPlHyIfK7wk+InRdi58CF8Ma+k5PGjsk0+RHkofJHm\/rDLadQlzcvI5yqXRT6vg40\/UuxBol4orxc+UvzlFF+uKA8f+Vy7+SnP62Pj6yfKc1GPPGlZ+HPl5bkfOy\/TlkAQaF0A48EeU9u9lLkPdW\/07R5xzCtpu0fq6CQggWEJtC6AGXbg1pPAtAl0eXFt29gvH8+0jxS3JwEJTIOAAcw0KLoNCUhAAhKQgATmSsAAZgjc6+vrSclgUceA+\/XY8xjwGJjkGBhimWtkFQOYXaaNg+bUqVNpZWVFycBjwGPAY8BjoHHHwNGjR4sv4bssd40rNoDZZcoIYM6ePZvOnDmT1tbWOqjJx3zy5MmCsgy3WMpjiwOfJ1nssJDH5SzkcSUPmIwqPmOsYcVJuGX\/dCKA4YE8Xr9E2DGH2PgQdvir0iNHjqTl5WU1BgPYwZRUhssJDvLY+izJYotDfC7kIY84FqaVxjHFOadtqn0AMw7wqmAEHypvDx8q+81LQAISkIAEJFBfAq0MYOqLu5s9e9CDHpRuuOGGRNpNApePGg7y2GIiiy0O8a88gsRWKo8tDmP+2\/pmBjCtn+LFD5CT0NOf\/vTFd6QmPZDHzkTIYocFljygsCN57LDQupKAAcyVTPRIQAISkMCkBGwvgRkTMICZMWA3LwEJSEACEpDA9AkYwEyfqVuUgAQWT8AeSEACLSdgANPyCXZ4EpCABCQggTYSMIBp46w6psUTsAcSkIAEJDBTAgYwM8XrxiUgAQlIQAISmAUBA5hZUF38Nu2BBCQgAQlIoNUEDGBaPb0OTgISkIAEJNBOArMJYNrJylFJQAISkIAEJFATAgYwNZkIuyEBCUhAAhKQwPAEDGCGZ2VNCUhAAhKQgARqQsAAZtyJ6PVS6qe0+V+5bNO1\/f+gsqgUdSI\/TNqvTT9\/vk3q5PlJ7VG3N2r9SftX1X5WfajTdvv1JffndhUnfS0m4NAk0BwCBjDjztU996QUYhthk5JH2KFYFEjDFyk+6k8itlG1vX7+SfbVlrawyccCvzw\/iV3e9iTbsq0EJCABCVxBwADmCiQLcJQXThY\/fAh71l1iH+xr1vtx+80gwLHAMbGA3rpLCUhAAsMSMIAZltS06k2yOLColDWtfpW3k+8nyvBhRxo2eUR+GFE3lNcPH+m4\/mibp9ih2C557EirbMoQZShsUoSvSlEWadQhjy7l73Xve29Zme+y25JbpVv\/Uie05dn5t8ofPtKdmpdblIUuLzEnAQlIoPYEDGBmOUWxOJASuMS+sPGFwr9bSruydmszTjn9yvdDPraDTVnksUOUhX9QGvVJ8zbkQ+EnDR8pebZNSj5EHj\/Cxo+NsEOUhS9PsdOlf6gT9UnJXyoqAgx8KPdHOSlleYpNXfyb2rtvH54thZ9c2Jt1ituT5Af5y2XD1KcNom7shxSfkoAEJNAgAgYws5wsFoZQeT\/hJ2UxifKwSRH+SLH7KbYzTN1+2xjGz37yeuwvlPsH2VGfdFA9ythfXo88\/kEaps6g9oPKxt12v3ZlP2MNRT+ogy\/PV9nhM5WABCTQAQIGMPOe5HwhKu17O8uClSsKaFtWlJFGG+x5iL7EPkmH2ec4bdg27dAw+2hyHcaaK8aCj\/Gj8JlKQAIS6DABA5gmTT6LWFnR\/0kWNrY5SfvowyzS6Bd9RJGfxb7qts0Ya6SMH0V+Vv1l++xnVtt3uxKQgASmQCALYKawtRpv4vDhwwmVu4gPlf0zy7MwsEDkwjfpDtlGbBM7todd5Y\/yqjRvQ1vyw9SrqlP2sS22GcrLw0dKPcpIyYfID\/JTVla0JY321MHGh50r\/JQh8nn5MDZtaDtM3agTbWiHyFNGSj5EHn8\/UR51ScmX6+KjLFQuNy8BCUig5gQ6EcAQoJw7dy4h7JgTbHwIO\/wjpywG5UZVvqhDWa7wk+InzVXly8vDph6KfKT4UOSrUspZzKKMfCj3hR1p1Ik094ddTqNupJSHHSm+UPhIw0dKPkQekSfNhS+U+7Hxk6KyTR5RhnK7Ko8vV9SP9FLZ3XfdVVgb73hHkV72D3VDeUH4SMOf2\/jyPHaIshC+3CYfws8xQB5bSUACwxGw1kIIdCKAWQjZJu7UhauJszbdPnsMTJenW5OABGZGwABmZmjdcC0IuCDXYhrsxEwJuHEJdJKAAUwnp91BS0ACEpCABJpNoBMBTDzjMslzLnffdlu6+41vLHTPxYupnzY2NlJZ\/epW+cttyVfV6+ejfln96lb5y23JV9Xr56N+WVe9+c0J9WuT+8ttyeflu9nUL2u3Nnl5uS35vHw3m\/plldvAApX95MttyeMfVtQva9i21Cu3JY9\/oLLPA\/XLGtQWDog65XaRp2wYRf08HaZd1Mnb5XaU75bmbcLerU1eHm3KaV5nkF1uR35Q\/XIZ9atUrtcvP0lbtlnVHl8cH9QZJOqWNah+uazcNvLlev3yUT9P+9Wt8uftcruqbpUvb7O+vp4Qa9Y173pXs6OUAb3vRADD+AliEPY4uu2JT0x\/+IhHFHr94x6X7jp+vFLnz59PZfWrW+UvtyVfVa+fj\/pl9atb5S+3JV9Vr5+P+mW9\/YYb0v2f9axE2q9d+MttyUfZMCn1yxqmXdQptyUfZcOk1C+r3A4O\/XiU25Ivtx+Up35Zg+qXy8ptyZfrDMpTv6xB9XMW5XaRH9Q+L4v6eZqX72bn7XJ7t3ZRnrcJO8qGSWnDonNxMyDEDg3TljpRP0\/xD6u8XW5P0n7YttTL9xk2PPp9VmiTK9rkaV6+m523y+3d2kV53ibsKBsmjTbldJi21Mnbra6uppWVlWK9Yu168h13jLPs1b5NJwKYSa68xAw+cPOA+PBXvSqhB7\/0pWnPLbdU6tChQ6msfnWr\/OW25Kvq9fNRv6x+dav85bbkq+r181G\/rN4LX5je9rznpXudOVPJLN9WuS35vLzCvmyb1C9rtzZ5ebkt+bx8N5v6ZZXbDOJRbku+3H5QnvplDapfLiu3JV+uMyhP\/bIG1c9ZlNtFflD7vCzq52levpudt8vt3dpFed4m7CgbJqXNwYMH04EDBy47hwzTljq0Lwv\/sCq3jfwk7YdtS73YX57CY5HnDvpC34YRdcsapl3UKbeNfJTvlkZ90hMnTqS1tbVivXr7zTenP8j\/fEksai1IOxHAcOWFIAZhx7xh40PY4a9K9z\/2sekBl3TfRz86XX3ttZXau3dvKqtf3Sp\/uS35qnr9fNQvq1\/dKn+5Lfmqev181C\/r6kc+Mm08\/OGVvMrbKbclX64zKE\/9sgbVL5eV25Iv1xmUp35ZV9QfwKPclvwV7fsce9Sjfln4h1W5Lflh21KP+mXh76uMRbld5Pu2LXGI+nk6bFvq5e1ym7JhlLcJe5h2UYc2+zYXmj179lx2Dony3VLal7Vbm7y83DbyeZ1BdtTP00H1y2V5u7DhschzB\/0o97Nfnrpl9atb5S+3jXxV3Spf1CddWlpKy8vLxZrF2vWWq6+uWtYa7+tEAMMsEaAg7Fz4UO4bybayBCQgAQlIQAJzJ9CZAGbuZN2hBCQgCQVELwAAEABJREFUAQlIQAJ9CUxaYAAzKUHbS0ACEpCABCQwdwIGMHNH7g4lIAEJSGDxBOxB0wkYwDR9Bu2\/BCQgAQlIoIMEDGA6OOkOWQISWDwBeyABCUxGwABmMn62loAEJCABCUhgAQQMYBYA3V1KYPEE7IEEJCCBZhMwgGn2\/Nl7CUhAAhKQQCcJGMB0ctoXP2h7IAEJSEACEpiEgAHMJPRsKwEJSEACEpDAQgh0NIBZCGt3KgEJSEACEpDAlAgYwEwJpJuRgAQkIAEJtJ5AjQZoAFOjybArEpCABCQgAQkMR8AAZjhO1pKABCQggcUTsAcS2CZgALONQkMCEpCABCQggaYQMIBpykzZTwlIYPEE7IEEJFAbAgYwtZkKOyIBCUhAAhKQwLAEDGCGJWU9CSyegD2QgAQkIIFLBAxgLoEwkYAEJCABCUigOQQMYJozV4vvqT2QgAQkIAEJ1ISAAUxNJsJuSEACEpCABCQwPIEmBTDDj6qi5uHDhxMqF+FDZb95CUhAAhKQgATqS6ATAQwByrlz5xLCjunAxoeww28qAQlIQAISaA+Bdo6kEwFMO6fOUUlAAhKQgAS6S8AAprtz78glIAEJzIWAO5HALAh0IoCJW0TcJsKeBUi3KQEJSEACEpDA\/Ah0IoCJwIXgBXscvOvr6ym0sbGRlAw8BppyDNhPj9VuHQOxVpGOs941pU0nAphpTMaxY8fSyspKodOnT6fz58+rIRnwIbp48aK8LvGSx85nRxY7LDinyEMeHAeTanV1tVirWLNYu6axBtZxGwYwQ87KmTNn0traWqETJ06kQ4cOqSEZHDx4MB04cKCzvMrHijx2Pjuy2GHBcSIPeXAcTCrWqFivTp48OeQq17xqnQhg4tYRt4+wY5qw8SHs8FelR44cScvLy4WWlpbS3r171ZAM9u3bl\/bs2SOvS7zksfPZkcUOC84p8pAHx8GkYo2K9Yq1q2pNa4OvEwEME0WAgrBz4UO5r122o5GABCQgAQm0j0BnApj2TZ0jkoAEJCABCXSXwMwDmO6ideQSkIAE2kmAh43nIR7+R\/PYF\/to52y1d1QGMO2dW0cmAQlIYOoEWOhPnTq1\/ZYLb7rMStddd106fvx4Ip3VPvLtHj16tPi5jKlDG2+DttqFgAHMLoAsloAEJCCBHQIEMGfPnk13PuqmdMdjnt0a3f2wpyTGtTNSrboTMICp+wzZPwlIQAKLILDLPjeueWhqm3YZssU1I2AAU7MJsTsSkIAEJCABCexOwABmd0bWkIAE5k\/APUpAAhIYSMAAZiAeCyUgAQlIQAISqCMBA5g6zop9WjwBeyABCUhAArUmYABT6+mxcxKQgAQkIAEJVBEwgKmisnifPZCABCQgAQlIYAABA5gBcCySgAQkIAEJSKCeBKoDmHr21V5JQAISkIAEJCCBgoABTIHBfyQgAQlIQAKTE3AL8yNgADM\/1u5JAhKQgAQkIIEpETCAmRJINyMBCUhg8QTsgQS6Q8AApjtz7UglIAEJSEACrSFgANOaqXQgElg8AXsgAQlIYF4EDGDmRdr9SEACEpCABCQwNQIGMFND6YYWT8AeSEACEpBAVwgYwHRlph2nBCQgAQlIoEUEOhHAHD58OOXK5y\/8uW9c23YSkIAEJCABCcyHQCcCmHPnzqVQjpXgJfzYeZm2BCQgAQlIQAJzITDWTjoRwIxFxkYSkIAEJCABCdSWQKcCGK6ycMWltrNhxyQgAQlIYP4E3GMjCXQqgGnkDNlpCUhAAhKQgASuIGAAcwWSasf6+noKbWxsJCUDjwGPgSkdA406n1SfIdvjbcOcxlpF2p6ZuXIknQlgJr19dOzYsbSyslLo9OnT6fz582pIBnyILl68KK9LvOSx89mRxQ4LzilN4MFn+cqlpD2eCxcuNP5ctbq6WqxVrFmsXe2ZnctH0pkA5vJhj547c+ZMWltbK3TixIl06NAhNSSDgwcPpgMHDsjrEq\/a8bjUr0Uc07K4\/DzSBB779+8f\/QTaoBZtOFexRsV6dfLkyQbRH62rnQ5geKCXKzMIexC6I0eOpOXl5UJLS0tp7969akgG+\/btS3v27JHXJV7y2PnsyGKHBeeUpvAYdK5sehnz0HSxRsV6xdrV9Dnp1\/\/OBDD9AhT8qB8g\/TMn4A4kIAEJSEACIxPoTAAzMhkbSEACEpCABCRQWwIGMLWdGjsmAQlIQAISkEA\/AgYw\/cjol4AEJCABCUigL4FFFxjALHoG3L8EJCABCUhAAiMTMIAZGZkNJCABCUhg8QTsQdcJGMB0\/Qhw\/BKQgAQkIIEGEjCAaeCk2WUJSGDxBOyBBCSwWAIGMIvl794lIAEJSEACEhiDgAHMGNBsIoHFE7AHEpCABLpNwACm2\/Pv6CUgAQlIQAKNJGAA08hpW3yn7YEEJCABCUhgkQQMYBZJ331LQAISkIAEJDAWgYYGMGON1UYSkIAEJCABCbSEgAHMmBPZ66XUT2nzv3LZpmv7\/0FlUSnqRH6YtF+bfv58m9TJ8222Rx3rbvV3Kx+WJdsJldvgH+SjPFdeF3+e15aABDpMoEVDN4AZczLvuSelEJsIm5Q8wg7FIkIavkjxUX8SsY2q7fXzT7Iv2+4QCL47nvGs2E7VHMYWqRN2nuKPdpHiy+toT0ZgfX09zUMXL15MaB77Yh+TUbG1BBZLwABmsfyLvbPoFMalf1h88CHsS+6hE9oNXXmzIvsYtc1mM\/+fEoEq\/swH\/nF3Qftoiz3JtmI7XU1Z6E+dOpVWVlZmruuuuy4dP348kc5jf0ePHi0CsznOrbuSwNQIGMBMDeVwG5pkMWERKivfa5TlvnFstkO7SMMmj8iHyIfCRxo+UvKhyJMi\/JFio8iTotyHjfCHyCPykYZNHpEPkQ+FjzR8pORD5KtEOf5IwyaPyKOwI8U3jDhW8nrkq7bRz5+31R6fAAHM2bNn052Puind8Zhnt0Z3P+wpiXGNT8aWElgsAQOYGfJnsQmxyMSusMNPGv7dUtqVlbeJslG2mbfPbbbB9vCFTR6RH8W\/b99eqm+L9mwHR9ik5EPk+9WJMsoR+XK73E85+VBVXcqoRxkp+RC+KlGOP9JyO\/KUI+yoR37aYtvsIzTt7bdmexMMZOOah6a2aQIcNpXAwgkYwMxwClhUQuXdhJ+URSfKwyZF+CPFnpfoV74v+hDK\/bldbpOX5XZeL7dHqRN9Ie3XLvf3s2kf6ldnGv5+4xy0bfpVLmc7VX7qURbqV4d6SgISkEAbCBjAzHkWh1lYYhGKNLpI27KibNZp9CXSWe9vt+1HPyLdrX6\/8mgfab96U\/JPZTP0leMgNpbb4TOVgAQk0HYCBjANmmEWrrKm0X22Ocoi2K9uP\/80+jhoG9Pa77S2M6ivVWVV\/OkL\/qr6o\/qmua1R9219CUhAArMi0JkA5vDhwwmVQeJDZf+s8ixKLCi58E26P7YR28SO7WFv++8J72hpvg22RZ4tkJIPka\/y33XX3binJvYT+yQlP2jjlFMvFHXLfvKUkUZdUnzDqNyO\/DDtqENd9hUij7+f8nLsaBcpvn5t9UtAAhJoA4FOBDAEKOfOnUsIOyYOGx\/CDv+oadViUeWL7VKWK\/yk+ElzVfny8rCphyIfKT4U+aqUchY\/yrBJc+ELTeqP9mxvEpv2qGob+Mpl5EOUo8iTkg+RzxX+ckqd3Ec+FH7yYQ9KqRcq18M\/yEd5rqjLnOKPvKkEJCCBthCYZwBTC2YEK7XoSA074UJXw0mZsEvO6YQAbS4BCdSWQGcCGK6woNrOhB2TgAQkIAEJVBLQWUWgMwEMV16QQUzVYaBPAhKQgAQk0CwCnQlgJp2W2267u\/jJbX6V8+LFexLa2NhICBthI2yEjbARNsJG2AgbYSNshI2wETbCRtgIG2EjbISNsBE2wkbYCBthI2yEjbARNsJG2AgbYSNshI3e\/OarEsJGlCFshI2wETbCRtgIG2EjbISNsBE2wkbYCBthI2yEjbARNsJG2AgbYSNshI2wETbCRtgIG8ECYSPKEDbCRtgIG2EjbISNsBE2wkbYCBthI2yEjbARNsJG2AgbYSNshI2wETbCRtgIG2EjbISNBrGgPK+LjfCH8jw2ijLSPI+N8IfyPDaKMtJ3veua7dPHPXfeJ6Ftx6aR57HRpnv7\/zyPjbYLN408j4023dv\/53lstF24aeR5bLTp3v4\/z2Oj7cJN401vuqc4jzFWxo6wQ+RzO+ex2fwyHmwb4Q\/leWwUZaR5HhvhD+V5bBRlpHkeG+EP5XlsFGWkef6d73zPlPNg3OXx5\/m6lrNOhcrzxZjbIgOYIWfyiU+8bfvvoDzuca9Px4\/flc6fP18IG5mv5nHDDW9Pz3rW\/QtWMIIVwkbYCBthI2yEjbARNsJG2AgbYSNshI2wETbCRtgIG2EjbISNsBE2wkbYCBthI2yEjbCRPO7a\/vxwkh10bMArZ4eN8IfyPDaKMtI8j43wh\/I8Nooy0pMn77d9lnjbbzwsoW3HppHnsdGme\/v\/PI+Ntgs3jTyPjTbd2\/\/neWy0Xbhp5HlstOne\/j\/PY6Ptwk2D8TFOxNgRdijPY1N\/s9n2\/\/n2sNF24aaR57HRpnv7\/zyPjbYLN408j4023dv\/53lstF24aeR5bLTp3v4\/z99++4sS44uxkzJmUoSNsEN5HhtFGWmex0b4Q3keG0UZaZ7HRvhDeR4bra6ubq9XrF3bg22ZYQAz5ISurj4wra2tFXrpSx+cbrllTzp06FAhbGS+mscLX9hLz3ve2wpWMIIVwkbYCBthI2yEjbARNsJG2AgbYSNshI2wETbCRtgIG2EjbISNsBE2wkbYCBthI2yEjbCRPPZsf34OHjw48NiA1y239P+szaP8Gc84t32W2Pex\/5LQtmPTyPPYaNO9\/X+ex0bbhZtGnsdGm+7t\/\/M8Ntou3DTyPDbadG\/\/n+ex0XbhpvHc5\/5v389mFd+cx2bzy3iwbYQ\/lOexUZSR5nlshD+U57FRlJHmeWyEP5TnsVGUkeb5BzzgTMp5VI0\/\/yzXtfzEiRPFWsWadfPNb2eYrVQnAph49oXnX7BjJrHxIezwV6WPfez+tLy8XOjRj75vuvbaq9PevXsLYSPz1Twe+cir08MfvlGwghGsEDbCRtgIG2EjbISNsBE2wkbYCBthI2yEjbARNsJG2AgbYSNshI2wETbCRtgIG2EjbISN5HH19udn3759A48NeOXssBH+UJ7HRlFGmuexEf5QnsdGUUZ67bU7p8mrr3lbQvk5Is9joyaVMz7Gia7dPK8h7FCex74248E48\/FiI\/yhPI+Noow0z2Mj\/KE8j42ijDTPYyP8oTyPjaKMNM\/f5z6v2zw2r9o+V8Hg2k0mpAgbYYfyPDaKMtI8j43wh\/I8Nooy0jyPjfCH8jw2WlpaKtYq1izWLsbZRu18Mts4umxMBCgocxUmPlRk\/EcCFQR0SUACEpBA\/QjUJoDhKkiV6qy3UQgAABAASURBVIfMHklAAhKQgAQksGgCCw9gImjhKkiVonzRoBa3f\/csAQlIQAISkECZwEIDGIKTCFrKHYt8lFM3fKYSkIAEJCABCXSbwK4BzCzxEJwMu\/1R6g67TetJQAISkIAEJNBMAgsLYLiiEgp05MM2lYAEJCABCTSYgF2fMYGFBTCMi6sqyMAFGkoCEpCABCQggWEJLDSAiU4axAQJUwlIQAJTIuBmJNByAgsLYMpBC\/mWs3Z4EpCABCQgAQlMicDCAhj6Xw5aynnqKAlIoJEE7LQEJCCBmRJYaACz28h4Nia0W13LJSABCUhAAhLoDoFaBjB50MJVGdSdKXGkUyHgRiQgAQlIoNUEahPARNBCSsCCWk3ewUlAAhKQgAQkMDaBWgQwedDSksBl7AmxoQQkIAEJSEACuxOoRQBD0EIQE9q929aQgAQkIAEJSKB9BIYfUS0CGLpLEBMykIGIkoAEJCABCUigH4HaBDB5ByOQwWcwAwUlAQlIQALzIOA+mkOglgFM4ItAhjR8phKQgAQkIAEJSGChAQxXV4adglHqDrtN60lAAhKoFwF7IwEJDEtgoQEMV1YITFC\/DlOGqNuvjn4JSEACEpCABLpFYKEBDKgJTBBBSpUoQ9RVEpDAbAm4dQlIQAJNIbDwACZAEaRUKcpNJSABCUhAAhKQQBCoTQATHZpFWr6yk+8jynKf9qIIuF8JSEACEpDAcAQ6EcCAIr+6Qx4RvIQfG5+SgAQkIAEJSKD+BDoTwAwzFdaRgAQkIAEJSKAZBDoTwHCFBTVjWuylBCQgAQlIoDEEFtLRWgcwBByhSel4q2hSgraXgAQkIAEJ1IdALQOYPGiJwGMSZGxjkva0XV9fT6GNjY2kZOAx0I1jgM9\/mzXqcVxLFlPs1Kg86lg\/1irSKaKp3aZqE8BE0EJKwIGmRYttTrqtY8eOpZWVlUKnT59O58+fV0My4EN08eJFeV3iJY+dz04TWHDsTnr+qHP7CxcujPTZlMfO8VvXdWB1dbVYq1izWLvqfPxN0rdaBDAEGAQsoUkGNKu2Z86cSWtra4VOnDiRDh06pIZkcPDgwXTgwAF5XeLVBB7vfOc70zzE53Ue+8n3Mepnd\/\/+\/XRzkBpdNupnUx71P\/ezRsV6dfLkyUYfn4M6X4sAhsCFICY0qMPjlOXbx45tYMc+scNflR45ciQtLy8XWlpaSnv37lVDMti3b1\/as2ePvC7xqjuP22+\/PT3\/+c9P119\/\/cz1pCc9Kd10002JdB77Yx833nhjYoyjfIarzglt8Y3CIeq2ZexV44gxNjlljYr1irWrapxt8NUigAEkAUQoggr801Jsu7y9fv5yPfMSqC2BKXeM2zpnz55Ndz7qpnTHY57dKt39sKckxjZlZG5OAhJYAIHaBDD52POgYhbBTL4vbQlIoJrAxjUPTW1U9Wj1SkACTSNQywAmIEYgQxo+09oRsEMSkIAEJCCBuROoTQBTdaWlyjd3Qu5QAhKQgAQkIIHaEahFAEOgwlUWFIRyH3b4r0h1SEACEpCABCTQOQK1CGDK1AlY8mCmXG5eAhKQgAQkIIHJCDS9dS0DmKZDtf\/NJMDbN\/MQPwSG5rEv9tHM2bDXEpCABAYTqF0A49WXwRNm6WwIsNCfOnVq+9cr+QXLWem6665Lx48fT6Sz2ke+3aNHjxZ\/BmM25NyqBMYlYDsJTEagdgHMZMOxtQTGI0AAw++DtO23T\/zdk\/GOB1tJQAL1J1CLAIbnXbjygrADG3mU+6LMVAKzIODvnsyCaj23aa8kIIFmE6hFAANCghSEHSKPIm8qAQlIQAISkIAEIFCbAIYrLSE6piTQbgKOTgISkIAEJiFQiwCGwIUrLSHykwzKthKQgAQkIAEJtJtALQKYdiOu5+jslQQkIAEJSKDJBAxgmjx79l0CEpCABCTQUQILCmA6StthS0ACEpCABCQwFQIGMFPB6EYkIAEJSEACcyDgLrYJ1CaA4cHdEL0LO1J8SgISkIAEJCABCUCgFgFMvH00KKWzSgISkIAEFkrAnUugNgRqEcBwlaU2ROyIBCQgAQlIQAK1J1CLAKb2lOygBCRQDwL2QgISkMAlAgYwl0CYSEACEpCABCTQHAK1CWC4jTRI00DK9svbwYfKfvMSqCCgSwISkIAEakKgNgHMoAd4KZuUV1WQgo9tI+xJ92F7CUhAAhKQgATmQ6A2Acx8htvwvdh9CUhAAhKQgAQKAgYwBQb\/kYAEJCABCUigSQRGCWBmNi5u4cxs45sb5vbQrPexuRv\/l4AEJCABCUhgTgRqEcDMaawT7WZ9fT2FNjY2kmoXg4kOjgY0HuV4bcBwJu6iPHYQjsKCujst22kxxulrvufLWKtI2zlLW6PqTADDVRiGHCn2KDp27FhaWVkpdPr06XT+\/Hk1JAM+RBcvXqw1L\/o3yvHQtLoXLlwYmn\/bWTB38oDClkZhwXmv7cfHqDxgUjetrq4WaxVrFmvX1ky3799OBDDcPkJMX6TYo+jMmTNpbW2t0IkTJ9KhQ4fUkAwOHjyYDhw4UGte+\/fvH+VwaFzdUfi3nQWT1zUejLmfRmHBea\/tx8eoPGBSN7FGxXp18uTJflPfeH8nAph+s0QwwxUZhN2vHv4jR46k5eXlQktLS2nv3r1qSAb79u1Le\/bsqT0v5rmtGvV4bSuHGJc8gkQa63O507p91qjHRh3rs0bFesXa1b5Z2hpRpwKYqiAFH9rC4b8SkMD0CbhFCUhAAtMn0KkAZvr43KIEJCABCUhAAosgYACzCOruc64E3JkEJCABCbSPgAFM++bUEUlAAhKQgARaT8AAZuZTXN8d8HrzPMRrl2ge+2If9SVuzyQgAQlIYFoEDGCmRbJh22GhP3Xq1PZvBfB7AbPSddddl44fP55IZ7WPfLtHjx4tfnSwYVNidyUgAQlIICewi20AswugthYTwJw9ezbd+aib0h2PeXZrdPfDnpIYV1vnzXFJQAISkMAWAQOYLQ6d\/Xfjmoemtqmzk+nAJSCBaRJwWzUnYABT8wmyexKQgAQkIAEJXEnAAOZKJnokIAEJLJ6APZCABAYSMIAZiMdCCUhAAhKQgATqSMAApo6zYp8ksHgC9kACEpBArQkYwNR6euycBCQgAQlIQAJVBAxgqqjoWzwBeyABCUhAAhIYQMAAZgAciyQgAQlIQAISqCcBA5jqedErAQlIQAISkECNCRjA1Hhy7JoEJCABCUigWQTm11sDmPmxdk8SkIAEJCABCUyJgAHMlEC6GQlIQAISWDwBe9AdAgYw3ZlrRyoBCUhAAhJoDQEDmNZMpQORgAQWT8AeSEAC8yJgADMv0u5HAhKQgAQkIIGpEehMAHP48OGEyuTwobLfvASaSMA+S0ACEugKgU4EMAQo586dSwg7JhcbH8IOv6kEJCABCUhAAvUm0IkApt5T0KbeORYJSEACEpDAfAh0IoDhCst8cLoXCUhAAhKQgATmQaBVAcwgYNwiQgYzgyhZJgEJSEACEmgGgc4EMAQuiCBmnKlZX19PoY2NjdR0jcOgSW1GnZ8mjW2cvo7CY5ztN62NPHZmbBQW1N1p2U6LMTZdsVaRDjlLjazWiQBm3KAln9Fjx46llZWVQqdPn07nz59vtC5evJgPr3X2hQsXRpofeewcz21nwcE+yvHRdh6jsOC8J4+dzwo86qjV1dVirWLNYu3imG+jOhHATGPizpw5k9bW1gqdOHEiHTp0qNHav3\/\/NLDUdhsHDhwYaX7ksXM8t50FB+0ox0fbeYzCgvPeTHgwKTXRqDxgUjexRsV6dfLkyZqQnX43OhHAxK0jrsRgB0ZsfAg7\/FXpkSNH0vLycqGlpaW0d+\/exqtqnG3xjTM\/bRl71ThG5VG1jTb55LEzm6OyoP5O6\/ZZjK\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\/exmvQeJteNs78NH3Mg\/o\/Ko9B22pDmTx2ZnFUFtTfad0+i\/E1XaxRsV6xdrVvlrZG1KkApipIwYe2cPivBCQgAQmMTMAGElgAgU4FMAvg6y4lIAEJSEACEpgBAQOYGUB1kxKQwFwJuDMJSKCDBAxgOjjpDlkCEpCABCTQdAIGME2fQfu\/eAL2QAISkIAE5k7AAGbuyN2hBCQgAQlIQAKTEjCAmZTg4tvbAwlIQAISkEDnCBjAdG7KHbAEJCABCUig+QQmD2Caz8ARSEACEpCABCTQMAIGMA2bMLsrAQlIQALtIOAoJiNgADMZP1tLQAISkIAEJLAAAgYwC4DuLiUgAQksnoA9kECzCRjANHv+7L0EJCABCUigkwQMYDo57Q5aAosnYA8kIAEJTELAAGYSeraVgAQkIAEJSGAhBAxgFoLdnS6egD2QgAQkIIEmEzCAafLs2XcJSEACEpBARwkYwCxo4t2tBCQgAQlIQALjEzCAGZ+dLSUgAQlIQAISmC+B7b0ZwGyj0JCABCQgAQlIoCkEDGCaMlP2UwISkIAEFk\/AHtSGgAFMbabCjkhAAhKQgAQkMCyBzgcwhw8fTmhYYNaTgAQksEAC7loCErhEoNMBDIHLuXPnEsK+xMRkygSuuvP2tPcffzmRTnnTjdwcHOSxNXWy2OIQ\/8ojSGyl8tji4L\/VBDodwFQj0TttAlfd+ZbNAObl095sY7fXaB5Tpi6Ly4HKQx6XEzA3iIABzCA6lklAAhKQgAQkUEsCBjBDTsv6+npqk2LYfOO7avMWzyw1xX0Vt6EG9TX2NepcRburNq8WXdVxHm1lwbzG2EY5PqLNVR4bxTlQHs1aC2K+2pgawOwyqw9+8IPTkSNH0rFjx9LKykprxHgY+v1+\/9vSu\/3618xU7GPe+2J8o8wX9efdR7jMiz3jG5YHddvIAtYwZ2yMses8xmEBM9jBkPYwnaXYx7z3xfgYZ1vEeFjDWMtg2SYZwOwym0z6mTNn0traWlpTcvAY8BjwGPAYaNgxwBq2y1LXyGIDmCGmjSBmeXk5KRl4DHgMeAx4DDTtGGANG2Kpm2mVWWy80wFMvD7NK9TYswDsNiUgAQlIQAISmD6BTgcw4CRwQdhKAhKQgATaSMAxtZFA5wOYNk6qY5KABCQgAQm0nYABTNtn2PFJQAILJ2AHJCCB6RMwgJk+U7coAQlIQAISkMCMCRjAzBiwm5fA4gnYAwk0h8A73vGO9K\/\/+q\/pnnvuaU6n7elCCBjALAS7O5WABLpM4J3vfGexSLNYd5lDjD3ncfvtt6dv+IZvSBcvXoxiUwlUEjCAqcSic1oE\/ud\/\/id93\/d9X3rBC15QnLCntd2mbkcel89cV3m8\/e1vT9\/zPd+TXve6110GRB6vSw960IPSQx7ykPRnf\/ZniTdEv\/VbvzXdeuut6a677rqMlRkJGMB4DIxM4K1vfWv6zu\/8zvQd3\/Edqd9l3n\/7t39L3\/RN35Re9KIXpY\/92I9NH\/zBH5xe\/OIXp42NjZH314YG8rh8FrvOY9++fcVn6EM+5EMKMPLY4dHr9dITn\/jE9KM\/+qPFOeRhD3tY+s3f\/M30zd\/8zZ09fxQHif9cQaADAcwVY9YxAYH\/+7\/\/Ky7vvud7vme68cYbt7fEN8eXvexl6Xu\/93vTf\/zHf6R3f\/d3T\/\/wD\/+QHvCAB6QP\/\/APT9ddd11685vfnP793\/99u02bja7xYAFmfvvNadd4BIdf\/MVfLD4TkY+Uqwn\/\/M\/\/XCzK\/\/u\/\/9v5zwtcOH4IUuDxoR\/6objSZ3\/2Z6enPvWpxTmHqzE8G1MU+I8ENgkYwGxC8P\/hCVx99dXpqquuSvx6McHJu971rsQJ5znPeU66973vnZaWltKXf\/mXp\/\/+7\/9On\/iJn7i94fd4j\/dInJRe\/epXb\/vaanSRx5\/+6Z8WV9iqrsh1kUcc2094whPSU57ylOJKJWwI9P7lX\/6l+OOwv\/u7v5v+8z\/\/M\/3FX\/xFut\/97tfZz8sP\/MAPpNe85jXFl53gwRegxz3uccWXHlhec801xa2lN77xjWTVvAjUfD9X1bx\/dq9mBO51r3ulj\/7oj07f8i3fkj790z89\/dM\/\/VP6q7\/6q7Rnz57iJPwLv\/AL6d3e7d3SHXfcUdR77Wtfm7jlxDA4mbPQcRWHfJsUJ2HG1EUeH\/ERH5He8IY3FAsOi9HXf\/3XJ64+8HBmF3lwHCCCfIJ+HkyFBbdeeabjpptuSohF+rd\/+7eLAIfPVRc+L3Dg9tBP\/dRPFV9+\/vEf\/7F45oVzS87jsY99bPqlX\/ql4tk5ji2Cl\/d5n\/cBq5JAQcAApsDgP4MI8M2Rb0a8MfE3f\/M36Y\/+6I\/S\/\/t\/\/y\/94A\/+YHr4wx9eBC88cEcdbiHxBsGtt96aDh48mLjVRBu2\/8hHPjLdcsstRX3yTVa\/kzBjIpjrGo9Dhw4V36AJ5LjKxu3FX\/7lX04syF3jweeFK5AcIxwPXGHhQXYCGa5KEsysrKxQlD7yIz+yWKB54+YhD3lIKz8v8OAc8O3f\/u3pV3\/1VxMPMHNriC8\/x44dS1zF5VwBkJzHIx7xiOLWGoHeV3zFV6Qv+7IvSx\/0QR9ENSWBgoABTIHBf\/oR4JI3V1qe\/OQnFw\/jrq+vp+\/6ru9Kj3jEI9Jf\/\/VfF80IYrilxIOJiEvjnKTuf\/\/7p6\/6qq9KH\/ZhH1bU4wTObaYi08B\/uHL0x3\/8x+n1r3990ft+J+Eu8eCKGscI3555VoEFiuOFxZgHMX\/nd36nCHK7cHxw1ZGA7ejRo+lJT3pS+qRP+qT0t3\/7t5cFKddee22xKPNMEAdR\/sYNDNv0eWF86FWvelXxMP9DH\/rQ9MpXvrJ4MJeg9uabb04cM5wv8BPw5Tw4l\/Bl6OUvf3n6lV\/5lcQV3F6vxyaVBAoCBjAFBv\/JCfAw3alTpxLfmr77u787fe7nfm76vd\/7vfRDP\/RD6SUveUkiiOGhXE5MvFXE\/XsevnvFK16RPuETPiGdP38+PetZz0q9Xi+97\/u+b\/HNPN9+k2wetuTKEos0C9PP\/dzPpa\/92q9Nz3\/+84srSVUn4TbzYO7gwQPbXGX5yZ\/8yXTDDTekH\/7hHy6CWt4Y4fkF6nELgCAXho08PhjECOKV6M\/7vM9Lx48fT3\/wB39QPAvGq9L79+8vbpFwVe7AgQOF\/ed\/\/ueJ\/3q9Xjp58mR6zGMeQ7bxnxeutnB++P3f\/\/3iNjJBP0EtY\/zUT\/3U9I3f+I2JB3E5LghY\/v7v\/754Gwte1OHqFGnwIBDmlnQBx38kUCJgAFMC0uUsl3S5VMttHhaf93u\/90v\/9V\/\/ld7\/\/d+\/wMIrn9yD5kTNA7kEOvFW0YMf\/OAiuPmt3\/qt9DVf8zXF8zBFowb+w0mYgCUetuTb30\/\/9E8X3xZ5dZz795yk\/\/AP\/zBVnYTh0iYejJGrTlx9YkEiaP2xH\/ux4hkoAtzV1dX067\/+6+nuu+8ujhVumTDt7\/Ve75Ue+MAHFr910iYejI2rLSzGLLSIK03c3uAzQtBOHX4+4M4779wO+Hk2CHY81HvhwoXtV4J5wJ1nZWhTR\/F5eNvb3rZr17jFTEDPl58f\/\/EfL774EOwyZjiwAcb63u\/93sXDy3xOeMD7kZu3lr\/t274t8WwQD+tSp848GIeqBwEDmHrMw0J6wQmHS7ff\/\/3fX7z6THDCiYpFikvgfPNZWloqfoOBkxj16SgnF04yXJEg3wYxNk6mjIUFO3\/YkisMb3nLW4qHkynn1tijH\/3o4jXxfidh6k2omTfnNh\/zOmhHcOGBXB7a5mrLZ3zGZySOj+Xl5cQtD9py3HDpn9eCOW4IZrjqQjntWMip12RxTBC0xBj4XRKe3eDK5Gte85r0+Mc\/PnFc8CAuZXDllim3SmjzqEc9KsGJhZwF+4u\/+Iu3+VFeZxGsf+mXfmnxgHb0k\/Hhjyst+HkYl6srXKXlau3P\/\/zPF28OXX\/99elHfuRHiqCFcp734XYSTPnCxPmk1+sVX3p6PW8RwVINR8AAZjhOrav1Ez\/xE+kZz3hG+pM\/+ZPi9eenPe1piSsOvAXAN2cWHwZ94sSJxJWGL\/iCLyjemuCh3HimhQcS49smdZsofrOGKywf93Eflz7+4z8+cUJl8WVsXM6Ohy1JeauGIIdFnd+k4FmXpp6EGQeLElfd8nlj7CzKCPu1r31tsfAQ5PKA9id\/8icnrrjAKucBB26dcQXimc98ZrrPfe5TbJa01+sVdhP\/YaHms8LngmOEgAwfVyd\/4zd+I+Hn2Qye++F5F+yf\/dmfTXxevuiLvihx5YkvAQQ33BrhS0HTODAGzgnc7qHvjJ9j4PTp0+ns2bPFLUSuWHIFjmfcCNx6vV667bbbitutHCsEtp\/zOZ+Tnvvc5xa3zAjm2C7HS6\/X3OMDHmpxBAxgFsd+anvmhMIJJP+GWLVxFiQWaO6\/cyLlmzQPDX7+539+IlDhFejHb36T5NmXt771rcUmOHFxQubEzVtHL3jBC4qApyhs6D9cZSIIoftra2uJh5JJ+TbJN2Ze3Sw\/bMlJ+KM+6qOKIIdFiisOH\/MxH1MsUE08CbOgMm5ue8CB44eA5IUvfGHxDBPPuPC8D8cUCxILU6\/XS4yZ24Yf8AEfkOBIYAcPFnSuLPDgJdukDdttuvgxRq6o8EYVARzHCFce+HFGHj7l6gspwQ1lS0tLiePksz7rs4rfxeGWCuyazKHX6xXPthHoczuIZ9x4eJtbxXwOuKoUY+eY4HYj4+ULET+hwGeKL0hcmfuZn\/mZgg\/lSgKTEjCAmZTgAttzKZZ7zHSBZxF4RgE7F98KuaRLkMPiwmuKfLvmdzv27t27\/fdFWLBZxHgAkwcNCWJiOyxG+Ah6wtfElIWXEymXtHnYmBMtz\/pwFYkHLVloeD6BK06MlQcICfYYK2X8QB\/fODlZP\/vZz258IMctEN7wgTr3kQAACR1JREFUILDlCgq3zQhMeLX1C7\/wC4sHUfmmzIIdxwOLEq9M89or7HhYm+OOxQxGsGqTODZ4PoPghec6eJuKq1KMkatS\/LkMXpHmM8UxxWJNsMtPDXCbtddr5tUFvtwwr9zy4dzBW4dckeTZHcq4GsOD2fDhCw7jRnxB+uqv\/urijUW48AUJP7yUBKZNoK4BzLTH2crt8Y2Gb8m9Xi9xaZ+3gghoeMCSEy63R7jlw7dEFiEgcI+exei+971v8XYQ96n5VsViziLOws1JmQcTqd8mweQzP\/Mzi2d6CNh4O4J78QRof\/d3f1cMlZNt3D4jmOGEDZ+isOH\/sBCx8HBFgdd4GSc2Pq608ZwGgSrDJJAhIOH3THgok0WJY4KrNAQ3vV4vcdWBt0e4SkObNorbYlw14HPEG0Vw4bjhCh63YLn6xPNQPB9EwAsDbivxfBi8yTdNfJHhuS8exuY1Zt4w4+FaxkdAz60fAhpuCxHEvulNb0qce3q9rSt0HFM81HzrrbemD\/zAD2za8O1vgwhc1aC+2tUSAU4y3GvHzVtBBCxf8iVfsv12A7eG+JbNJf341shbISw4XJl56lOfWrw5xEmYb5AsVL1eL3GlhkWd7TZVjJFAjFscvDlEEPKVX\/mViYWaKwy8CUHQwiJDHZ4HoZwTNsEggQy3RJr0sGW\/uWJB4pI\/iwosmOvnPe95xZ+EIKDFTzDDa64ExbDiGGBhpozbRrxdxpUnFmoYsi8WMbbHIk++rWKB5mFtrlDxq8IEv+RhxAIOJ4K9GD8PpfKZ6\/WacfWFsfAlhy8\/jIE37nhehWODwIXjhasvn\/Ipn5I4DvhTIpwreDaIB7QJbvmccFuS9r1eb\/sZKPJq3gS6s7+rujPU9o2UhYZfPiU44XI1D9dyeZ9vhvxqJffpX\/3qVyd+UIyFiW+NvCnACYgTFgsQdXj+g1tQ8e27yaR4s+Y5z3lO4s0ZrhBwi4QrDNz64CFDLvvzmjgn6De+8Y3Fb91wooYFQQyXw\/kBsiYziL6z8PA2CMcCgQa\/hMqrqiw4sHjDG96QWIC5IsezCizMLGJcdWIbBLgEydhVIshte\/DCuFmsuWXGQ9scPyzWEcRR3lQRvHN1hfMFV3J5bodbRjzHwmeE22DcAuLBW67QEpTFccOVFa6wcAWOzxjHTlM52O\/mEjCAae7cFa9hcjmXh045GXElhQWck0yv10tHjhxJf\/mXf5m4koCPxYpvTZyE+TE2Ahbu6fOjUg3GcFnXeeuFq1E870JAx7dh8jy7wps3iGdcWJQIcFiweQCVeizcTV+QufLE8yxA4dVvbvkQxHD7jKtvHAd8U+YZKK6usBBzHBDE8G2b16QJcGnP7UTaYHdZfDngyiZX5rjq0hYWPEPHFRWODZ5X4TYQt4n4kUrOK9wG4yFdHmDmWOK44Yf6dvuMtIWP46g\/AQOY+s\/RwB4SnHAlgUu8fEPimzT3oHkwk5MTizgnHL5p8VDei1\/84uLZF24ZsGGuVHBixm6LuCWUP6BMoMIfzOOkzG0iGPG2DQ+eMnaCnmc+85mN+Tsr3MZg0SFojTnjliDPJPAgKc\/5cFuAIIUFiDoEKbwtxTMM5Al2sTlOWJQo7\/V6idtI3F6jjmo3Aa7IcgzxWWGkBPd8PnjOh1tD\/JQAz\/P0er3i7Tvq8Ps\/Hh+QUHUgYABTh1mYoA8synxLZlHjGxInHV515gFUyrgsPMHmG9mU22hcUYEJA+CEDCO+cXJC5m0ivmlSFiJPncjXOeWKAD9Lz++Q8EwKl\/x5wPTrvu7rir8ZQ0BGsMr8M6bgQNASwS1X3rgKx8Pc3BrhFlqdxzx836w5LAGCVq66cXWSNjwrxVVInv\/iM4Kf554I9Nt05YmxqnYQMIBp+Dz2ejtvIPFMDA\/acW+aZ164qtDFEw9Xl7iywtsiMIEBr8Jyharh01386QJ+j4PbfjyjwDhZcPidHi7z85d7eZuIZ5y4lUQ5twbgQJDC3y+CDw+dErTxHEvTmdj\/8QjwueAcwa\/kcsWFH9ojcCFAHm+LtpLAfAkYwMyX90z2xlsQ\/B4HixEnH755z2RHDdooV1pe9KIXFc8JzbPbs9gXt4N4O+rTPu3Tir859PSnPz3xI3Rc8ueqGwEJtxH5IUJeoed3SHj2iR8c4xYibxFxu4AFi9tKBC+z6KfbbB6BeBiXW6zccuZYad4o7HFXCRjAtGDmWZi4L93rNeO1zXkgZ5HmVso89jXLffBQLrcEebCSX0J+6UtfmrjywoPJXHHhkj\/753dd+M0Wrs6cOXMm8TwMZdxK42fuOUaopyRQRYCreFV+fRKoMwEDmDrPzsh9s0HTCfAaK783wm1AHrDl78kQmPDMy4kTJxIP4vLMClfaeHWVqy4878LVlhtvvLH4Q4s8D8Prr36bbvrRYP8lIIFBBAxgBtGxTAJzJMADtvxGCz\/fzzNMv\/Zrv1a8Mcar3lxx4eoKP0548803J3608Pjx48VfCH7lK19Z\/Cruk5\/85EQ5D+7OsdvuSgISkMBCCEw1gFnICNypBBpIgCstPDzJswc8bMtDtlx14UfFeA2a3+rhTTKCkSc84QnFT7VzlYU\/\/cDP2nMFhrdI+Hs03GLiFmIDMdhlCUhAAmMTMIAZG50NJTAeAa6YcKWFP5y5urqaeFWVB7DLz+zwmjM\/NscfyHv84x+f+EE6XhHngV4e3B1v77aSgARqSMAujUHAAGYMaDaRwCQEeEOI4IRfweW3aXjdm+3xJx9e9rKXJW4Z8cc3uUrDQ7g8kMztIV6V5uf9fSAXWkoCEug6AQOYrh8Bjn\/uBPgzBvw8O3\/l+CUveUkiiCFguf766xM\/RMhbQ\/yRTv7qM7\/pMvcOusPuEXDEEmggAQOYBk6aXW42Af4wHq84c0WFPwHBH5vkthJ\/g+hpT3ta4rbRK17xisSzL72er8Y3e7btvQQkMCsCBjCzIut2JdCHwP79+xNXXPjBOV555i8B8+N0vV5ng5U+pHRLQAIS6E\/AAKY\/G0skMBMCPPvy8pe\/PPG3jLiNxE\/6+0NiM0HtRiUggRYTMIBp8eQ6tCEJLKAaD+byZwAWsGt3KQEJSKAVBAxgWjGNDkICEpCABCTQLQL\/HwAA\/\/8HZFYjAAAABklEQVQDAF\/XKRTzVhy5AAAAAElFTkSuQmCC","height":380,"width":560}}
+%---
+%[output:043d8403]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:09][INFO]  Bar chart shown.\n","truncated":false}}
+%---
+%[output:4b39d280]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:09][INFO]  --- S06 | Section 7: Summary  [Stories L2] ---\n","truncated":false}}
+%---
+%[output:4606f28b]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:09][INFO]  1. PubChem PUG REST needs no key or account and works with webread alone (no Python needed).\n","truncated":false}}
+%---
+%[output:93621823]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:09][INFO]  2. There are four identifiers (name \/ smiles \/ cid \/ inchikey). If a name is ambiguous, use CID or InChIKey.\n","truncated":false}}
+%---
+%[output:2b0b65a8]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:09][INFO]  3. The SMILES PubChem returns is its own canonical form, not necessarily the string you entered.\n","truncated":false}}
+%---
+%[output:58b5e8cd]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:09][INFO]  4. Use API properties (MW, formula) together with local RDKit descriptors (TPSA, LogP).\n","truncated":false}}
+%---
+%[output:300dce08]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:09][INFO]  5. An identifier that is not found stops with notFound, so wrap loops over lists in try\/catch.\n","truncated":false}}
+%---
+%[output:1697d1aa]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:09][INFO]  6. A 'good value' of a property depends on the purpose. Do not apply CNS criteria to a drug that only has to act peripherally.\n","truncated":false}}
+%---
+%[output:4f741d95]
+%   data: {"dataType":"text","outputData":{"text":"[12:48:09][INFO]  S06 complete -- PubChem search and property panel comparison finished.\n","truncated":false}}
 %---

@@ -175,20 +175,19 @@ classdef TestValidate < matlab.unittest.TestCase
         end
 
         function test_defaultList_returns7Rows(tc)
-        % The default list covers exactly 11 known libraries:
-        %   rdkit, pubchempy, mordred, biopython, scipy, meeko,
-        %   vina, pdbfixer, openbabel, mdanalysis, pymol
+        % The default list covers exactly 8 known libraries:
+        %   rdkit, pubchempy, mordred, biopython, scipy,
+        %   openbabel, mdanalysis, pymol
             T = tc.DefaultResult;
-            tc.verifyNumElements(T.Library, 11, ...
-                "Default validate() must return exactly 11 rows");
+            tc.verifyNumElements(T.Library, 8, ...
+                "Default validate() must return exactly 8 rows");
         end
 
         function test_defaultList_containsAllKnownLibraries(tc)
-        % Verify each of the 11 expected library names appears exactly once.
+        % Verify each of the 8 expected library names appears exactly once.
             T = tc.DefaultResult;
             expected = ["rdkit"; "pubchempy"; "mordred"; "biopython"; ...
-                        "scipy"; "meeko"; "vina"; "pdbfixer"; ...
-                        "openbabel"; "mdanalysis"; "pymol"];
+                        "scipy"; "openbabel"; "mdanalysis"; "pymol"];
             for i = 1:numel(expected)
                 tc.verifyTrue(any(T.Library == expected(i)), ...
                     "Default list must include library: " + expected(i));
@@ -268,8 +267,8 @@ classdef TestValidate < matlab.unittest.TestCase
         % libraries when Libraries is omitted or empty."
             T = emk.setup.validate(Libraries=string.empty);
             tc.verifyClass(T, "table", "Must still return a table");
-            tc.verifyNumElements(T.Library, 11, ...
-                "string.empty Libraries must trigger the default 11-library list");
+            tc.verifyNumElements(T.Library, 8, ...
+                "string.empty Libraries must trigger the default 8-library list");
         end
 
     end

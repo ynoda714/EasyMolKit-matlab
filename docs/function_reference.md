@@ -1,7 +1,10 @@
 # Function Reference — EasyMolKit
 
-> Complete list of function signatures and options. Primary reference during development.
-> Algorithm rationale → [algorithm_guide.md](algorithm_guide.md)
+> Complete list of function signatures and options.
+> Algorithm rationale (Japanese only) → [algorithm_guide.md](algorithm_guide.md)
+>
+> Terms used below: **Track 1** libraries are installed into the Embedded Python; **Track 2** libraries run in a separate external Python (a venv).
+> **RF02** is the version lock of a reproduction, **RF03** its numerical acceptance criteria.
 
 ```
 src/+emk/+setup/       src/+emk/+mol/        src/+emk/+descriptor/
@@ -16,36 +19,100 @@ src/+emk/+repro/       src/config/            src/util/
 
 ## emk.setup
 
-### `emk.setup.install(PythonVersion="3.10")`
-Automatically deploys Embedded Python + RDKit into `python_env/` for Desktop use.
-Runs path-length check → zip extraction → pip install → verify in one call.  
-Errors: `notDesktop` (Online environment), `pathTooLong` (>240 chars), `downloadFailed`, `installFailed`.
+### `emk.setup.decideEnsureAction(isOnline, state, Force=false)`
 
-### `emk.setup.installOnline(Config=struct())`
-For MATLAB Online. Runs `get-pip.py` → `pip install rdkit-pypi==<ver> --user` → `py.sys.path` insertion → verify.
-Skips if an already-matching version is detected.  
-When `Config` is passed, libraries with `cfg.optionalLibraries.<name>=true` are additionally installed via
-`pip install --user` (symmetric API to the Desktop `install(Config=cfg)`).  
-Errors: `notOnline` (Desktop environment), `bootstrapFailed`, `installFailed`.
+Selects `none`, `installOnline`, or `install`; invalid or inconsistent state raises `emk:setup:decideEnsureAction:invalidState`.
+
+### `emk.setup.ensure(Config=struct(), Force=false)`
+
+Verifies and installs as needed, returning the final verification struct with `action`. Raises `emk:setup:ensure:notReady` if installation does not make RDKit available.
+
+### `emk.setup.smoke(Quiet=false)`
+
+Checks Python, RDKit, molecular weight, Morgan fingerprint and self-similarity. Returns `passed`, `checks` and `summary`; Quiet suppresses the summary display.
+
+### `emk.setup.formatReadyMessage(info)`
+
+Formats setup details as a string row vector. Missing or invalid information raises `emk:setup:formatReadyMessage:invalidInfo`.
+
+### `emk.setup.formatSmokeSummary(checks)`
+
+Formats check results and totals as a string row vector. Invalid checks raise `emk:setup:formatSmokeSummary:invalidChecks`; empty checks raise `emk:setup:formatSmokeSummary:noChecks`.
+
+### `emk.setup.decideInstallPlan(matlabRelease, pythonVersion, platform, hasPip, writableDirs, Compat=struct(), PreferPersistent=false)`
+
+Returns a 13-field installation plan struct, including support status, reason and hint, Python and RDKit versions, installation method and directory, persistence, bootstrap and import settings, and warnings. Empty Python version uses the compatibility table default; `Compat` injects a table, otherwise `config/compat.json` is read. Online directory preference defaults to home, drive, then tmp; `PreferPersistent` prioritizes drive. No Python or RDKit installation is required.
+
+Invalid release, Python version, platform or directory structure raises `emk:setup:decideInstallPlan:invalidRelease`, `invalidPythonVersion`, `invalidPlatform` or `invalidWritableDirs`, respectively (all share the same prefix). Unsupported combinations return `supported=false`.
+
+### `emk.setup.install(Config=struct(), PythonVersion="", Offline="")`
+Desktop only. Deploys the embeddable Python and the official `rdkit` pinned in `config/compat.json` (Python 3.14.11, SHA-256 verified) into `python_env/`. pip is supplied by the pinned wheel (SHA-256 verified) and extracted into `Lib/site-packages`. Idempotent. An existing `python_env/` of another Python version is never deleted (`legacyPythonEnv`). If RDKit cannot be loaded after installation, a Smart App Control hint (use MATLAB Online, or turn SAC off) is logged as a warning.  
+Errors: `notDesktop`, `unsupported`, `pathTooLong` (>240 chars), `legacyPythonEnv`, `downloadFailed`, `sha256Mismatch`, `extractFailed`, `pipBootstrapFailed`, `rdkitInstallFailed`.
+
+`Offline` selects a bundle whose files are checked before installation; all wheels are installed without network access. Preflight failures raise `bundleNotFound` or `bundleIncomplete`. Online installation also uses hash-pinned requirements.
+
+### `emk.setup.buildDesktopCommands(plan, PythonExe, Proxy="", Packages=strings(1,0), RequirementsFile="", FindLinks="")`
+Returns a struct (`pipVersion`, `installRequirements`, `installPackages`) of pip commands for the embedded Python without executing them. Errors: `invalidPlan`, `unsupportedPlan`, `notEmbeddedMethod`, `missingPythonExe`.
+
+`RequirementsFile` enables the hash-pinned command; `FindLinks` selects an index-free install without a proxy.
+
+### `items = emk.setup.bundleItems(compat)`
+Returns a string-column table of pinned Python, pip and wheel files.
+
+### `text = emk.setup.formatRequirements(items)`
+Formats wheel versions and hashes as requirements; no wheels raises `emk:setup:formatRequirements:invalidItems`.
+
+### `report = emk.setup.checkBundle(folder, items)`
+Checks each file and returns `ok` and filename string columns `missing` and `mismatched`.
+
+### `emk.setup.downloadFile(url, path, Proxy="")`
+Downloads a file, optionally through a proxy. Failure raises `emk:setup:downloadFile:failed`.
+
+### `items = emk.setup.makeOfflineBundle(folder, Items=table(), Proxy="")`
+Downloads and verifies pinned files and writes a manifest CSV. A hash mismatch raises `emk:setup:makeOfflineBundle:sha256Mismatch`.
+
+### `[text, changed] = emk.setup.enableImportSiteText(raw)`
+Uncomments `import site` in the text of `python3NN._pth`, keeping line endings. Error: `noImportSite`.
+
+### `state = emk.setup.readDesktopState(embeddedDir)`
+Reads `pythonVersion`, `rdkitVersion` and `hasPip` of an existing `python_env/` from file names only (nothing is executed).
+
+### `action = emk.setup.decideDesktopAction(state, plan)`
+Returns `"install"`, `"installRdkit"`, `"skip"` or `"legacy"`. Error: `emk:setup:decideDesktopAction:unsupportedPlan`.
+
+### `lines = emk.setup.formatSacGuidance()`
+Returns user-facing lines explaining that Smart App Control may block RDKit DLLs and giving two choices: MATLAB Online (`emk.setup.installOnline`) or turning SAC off (the user decides).
+
+### `emk.setup.buildOnlineCommands(plan, PipWheelPath="", Proxy="", Packages=strings(1,0))`
+Returns a struct of pip check, directory creation, RDKit and optional package installation commands without executing them.
+
+### `emk.setup.verifySha256(file, expected)`
+Returns a logical scalar indicating whether the file SHA-256 matches the expected digest. Invalid hashes and missing files raise errors.
+
+### `emk.setup.installOnline(Config=struct(), PreferPersistent=false)`
+On MATLAB Online, installs RDKit and selected optional libraries into a compatible target directory and adds it to Python's search path. When needed, pip is supplied by a SHA-256 verified wheel. `PreferPersistent` prioritizes MATLAB Drive.
 
 ### `emk.setup.initPython()`
 Detects the platform → calls `pyenv(Version=..., ExecutionMode="OutOfProcess")`.
 Idempotent: skips silently if Python is already Loaded.  
 Errors: `notInstalled` (Desktop + `python_env/python.exe` missing), `pyenvFailed`.
 
-### `emk.setup.verify()`
+### `emk.setup.verify(Quiet=false)`
+
+`Quiet=true` suppresses INFO logs; warnings remain enabled.
+
+The result also contains `rdkitVersion` (string scalar, empty when unavailable).
+
 Returns: `struct` — `.python` (logical), `.rdkit` (logical), `.version` (string).
 Never throws (non-throwing design).
 
 ### `emk.setup.installExtra(name)`
-Installs a Track 1 optional library into the Embedded Python (`python_env/`) via pip.  
-`name`: `"pubchempy"` / `"mordred"` / `"biopython"` / `"meeko"` / `"vina"` / `"pdbfixer"` / `"torch"` / `"torch_geometric"` / `"transformers"`.
+Installs a Track 1 optional library into the Embedded Python (`python_env/`) via pip. On MATLAB Online it hands the request to `emk.setup.installOnline` (`pip --target`).  
+`name`: `"pubchempy"` / `"mordred"` / `"biopython"` / `"scipy"` / `"gemmi"` / `"pandas"` / `"scikit_learn"` / `"shap"` / `"onnx"` / `"onnxscript"` / `"torch"` / `"torch_geometric"` / `"transformers"` / `"datasets"`, or the group name `"repro"`.
+`"repro"` installs everything the reproductions (`repro/`) need, in this order: scipy, pandas, scikit_learn, shap, onnx, onnxscript, torch, torch_geometric, transformers, datasets (about 1.9 GB; torch is the largest). `cfg.useCase.repro = true` does the same during `emk.setup.install`.
 Versions are managed via `config/settings.json` under `extraLibraries.<name>`. Verifies via `import` after installation.  
-`"torch_geometric"` uses a special flow: auto-detects the installed torch version, dynamically constructs the
-PyG wheel URL (`https://data.pyg.org/whl/torch-<X.Y.Z>+cpu.html`), and also installs
-`torch_scatter` / `torch_sparse` / `torch_cluster`.  
-`"pdbfixer"` automatically fetches openmm >= 8.2 as a dependency (~70 MB).  
-Errors: `notDesktop` (Online environment), `unknownLibrary`, `installFailed`, `importVerifyFailed`.
+`"torch_geometric"` is installed with plain `pip` (it needs torch first).  
+Errors: `unknownLibrary`, `installFailed`, `importVerifyFailed`.
 
 ### `emk.setup.useExternal(pythonPath)`
 For Track 2. Switches `pyenv` to the external CPython executable at `pythonPath`.
@@ -63,18 +130,10 @@ Errors: `invalidInput` (non-string array).
 ### `emk.setup.recipe(name)`
 Displays the installation recipe (track classification, commands, license, notes) for the specified
 library in the MATLAB Command Window.  
-`name`: `"pubchempy"` / `"mordred"` / `"biopython"` / `"meeko"` / `"vina"` / `"pdbfixer"` /
-`"docking"` (meeko+vina+pdbfixer combined) / `"openbabel"` / `"mdanalysis"` / `"pymol"`.  
+`name`: `"pubchempy"` / `"mordred"` / `"biopython"` / `"torch"` / `"torch_geometric"` / `"transformers"` / `"datasets"` /
+`"openbabel"` / `"mdanalysis"` / `"pymol"`.
 Returns: nothing (display only).  
 Errors: `unknownLibrary`.
-
-### `emk.setup.installTrack2(name, BasePython="")`
-Creates a venv at `python_env_t2/<name>/` for Track 2 libraries, runs pip install, writes
-`settings.json` with `python.external_path`, and connects via `useExternal()` (ADR-007).  
-`name`: `"mdanalysis"` (GPLv2+) / `"pymol"` (PSF/BSD). Open Babel is excluded (requires MSI — see `recipe("openbabel")`).  
-`BasePython`: if omitted, auto-detects `py` / `python` from PATH.  
-On subsequent sessions, `initPython()` auto-detects `external_path` and calls `useExternal()`.  
-Errors: `notDesktop`, `unknownLibrary`, `basePythonNotFound`, `venvFailed`, `installFailed`, `importVerifyFailed`, `settingsWriteFailed`.
 
 ### `emk.setup.snapshot()`
 Returns: `struct` — `.matlab` `.python` `.rdkit` `.commit` `.toolboxes` `.timestamp`.
@@ -95,15 +154,19 @@ Errors: `invalidInput`.
 
 ---
 
+### `emk.setup.installTrack2(name, BasePython="")`
+Creates a venv at `python_env_t2/<name>/` for Track 2 libraries, runs pip install, writes
+`settings.json` with `python.external_path`, and connects via `useExternal()`.  
+`name`: `"mdanalysis"` (LGPLv3+) / `"pymol"` (PSF/BSD). Open Babel is excluded (requires MSI — see `recipe("openbabel")`).
+`BasePython`: if omitted, auto-detects `py` / `python` from PATH.  
+On subsequent sessions, `initPython()` auto-detects `external_path` and calls `useExternal()`.  
+Errors: `notDesktop`, `unknownLibrary`, `basePythonNotFound`, `venvFailed`, `installFailed`, `importVerifyFailed`, `settingsWriteFailed`.
+
 ## emk.mol
 
 ### `emk.mol.fromSmiles(smiles)`
-Returns: `py.rdkit.Chem.rdchem.Mol` — RDKit Mol object (Python reference, ADR-002). Input: `string|char`.  
+Returns: `py.rdkit.Chem.rdchem.Mol` — RDKit Mol object (Python reference). Input: `string|char`.  
 Errors: `invalidInput` (wrong type), `invalidSmiles` (empty or RDKit returns None).
-
-### `emk.mol.toSmiles(mol)`
-Returns: `string` — Canonical SMILES. Canonicalized via the Morgan algorithm; may differ from the input SMILES.  
-Errors: `invalidInput` (non-Mol object), `rdkitError`.
 
 ### `emk.mol.isValid(smiles)`
 Returns: `logical` — `true` if the SMILES is valid, `false` otherwise. Never throws (only rethrows `rdkitError`).  
@@ -114,32 +177,14 @@ Returns: `logical` or `logical(1,N)` — Substructure match result. `query` is a
 When `mol` is a cell array, returns a 1×N logical vector.  
 Errors: `invalidMol`, `invalidQuery` (invalid SMARTS), `rdkitError`.
 
-### `emk.mol.toStruct(mol, Format="molblock")`
-Returns: `struct` — `.smiles` `.formula` `.numAtoms` `.numBonds` `.molblock` (or `.pickle`).
-Use `Format="pickle"` for high-fidelity storage.  
-Errors: `invalidInput`, `rdkitError`.
-
-### `emk.mol.fromStruct(s)`
-Returns: `py.rdkit.Chem.Mol` — Inverse of `toStruct`. Auto-detects and restores from molblock/pickle fields.  
-Errors: `invalidInput` (not a struct or missing required fields), `rdkitError`.
-
 ### `emk.mol.toTable(mols, Properties=["SMILES","MolWt",...all10])`
 Returns: `table` (N×M) — SMILES (string) + descriptors (double).
 Invalid Mol rows have SMILES=`"<invalid>"` and descriptor=NaN.  
 Errors: `invalidInput`, `unknownProperty`, `emptyProperties`.
 
-### `emk.mol.scaffold(mol)`
-Returns: `py.rdkit.Chem.rdchem.Mol` — Bemis-Murcko scaffold. Acyclic molecules return a 0-atom Mol (no exception).  
-Errors: `invalidInput` (non-Mol), `rdkitError`.
-
 ---
 
 ## emk.descriptor
-
-### `emk.descriptor.molWeight(mol)`
-Returns: `double` — Average molecular weight [g/mol]. Uses `Descriptors.MolWt`
-(sum of IUPAC average atomic weights for all atoms including implicit H).  
-Errors: `invalidInput` (non-Mol).
 
 ### `emk.descriptor.calculate(mol, descriptorNames=<all10>)`
 Returns: `struct` — field names = descriptor names, values = double (`MolFormula` only is string).  
@@ -167,59 +212,51 @@ Column names = descriptor names, values = double. Invalid mol rows are NaN.
 Errors: `invalidInput` (non-cell), `unknownDescriptor`, `allMolsFailed`.
 
 ### `emk.descriptor.mordred(mol, descriptorNames=[])`
-Calculates Mordred 2D descriptors and returns a struct. Computes ~1800 descriptors when
-`descriptorNames` is omitted. Failed descriptors are NaN.  
+Calculates Mordred 2D descriptors and returns a struct. Computes all of them (1613 in the tested version) when
+`descriptorNames` is omitted. Failed descriptors are NaN. Field names are made valid MATLAB names (`AXp-0d` becomes `AXp_0d`).  
 Requires: `emk.setup.installExtra("mordred")` must be installed first.  
 Errors: `invalidInput` (non-Mol), `libraryNotFound`, `pythonError`.
 
 ### `emk.descriptor.mordredBatch(mols, descriptorNames=[])`
 Returns: `table` (N×M) — Batch Mordred descriptor calculation. Uses a `run_mordred.py` helper
-for a single IPC round trip (ADR-002 rev.3). Invalid mol rows are NaN.  
+for a single IPC round trip. Invalid mol rows are NaN.  
 Requires: `emk.setup.installExtra("mordred")` must be installed.  
 Errors: `invalidInput` (non-cell), `libraryNotFound`, `allMolsFailed`, `pythonError`.
 
 ### `emk.descriptor.mordredNames()`
-Returns: `string(1×N)` — Sorted list of available 2D Mordred descriptor names (~1800 entries).
+Returns: `string(1×N)` — Sorted list of available 2D Mordred descriptor names (1613 entries in the tested version).
 Use as the `descriptorNames` argument to `mordred()` / `mordredBatch()`.  
 Requires: `emk.setup.installExtra("mordred")` must be installed.  
 Errors: `libraryNotFound`, `pythonError`.
 
-### `emk.descriptor.qed(mol)`
-Returns: `double` ∈ [0,1] — QED (Quantitative Estimate of Drug-likeness) score. Combines 8
-molecular properties via desirability functions. Score ≥ 0.67 is a common drug-likeness threshold.
-Uses `rdkit.Chem.QED.qed`.  
-Errors: `invalidInput` (non-Mol), `rdkitError`.
+---
 
-### `emk.descriptor.saScore(mol)`
-Returns: `double` ∈ [1,10] — SA (Synthetic Accessibility) Score. Lower is easier to synthesise
-(1-3: easy, 3-6: moderate, 6-10: difficult/impossible). Combines fragment contributions with
-ring/stereo complexity penalties.  
-Requires: `rdkit.Contrib.SA_Score.sascorer` on the Python path (included in standard RDKit).  
-Errors: `invalidInput`, `rdkitError` (including module-not-found).
+## emk.fingerprint
 
-### `emk.descriptor.bcut(mol)`
-Returns: `double(1,8)` — BCUT2D descriptors. Eigenvalues of the Burden matrix weighted by MW,
-partial charge, LogP, and molar refractivity. Order: `BCUT2D_MWHI`, `BCUT2D_MWLOW`, `BCUT2D_CHGHI`, `BCUT2D_CHGLO`,
-`BCUT2D_LOGPHI`, `BCUT2D_LOGPLOW`, `BCUT2D_MRHI`, `BCUT2D_MRLOW`. Uses `rdMolDescriptors.BCUT2D`.  
+### `emk.fingerprint.morgan(mol, Radius=2, NBits=2048)`
+Returns: `py.rdkit.DataStructs.ExplicitBitVect` — Morgan (ECFP) fingerprint. Radius=2 ≈ ECFP4.  
 Errors: `invalidInput`, `rdkitError`.
 
-### `emk.descriptor.fragmentCount(mol)`
-Returns: `struct` — Ring system and functional group fragment counts. Fields: `NumRings`,
-`NumAromaticRings`, `NumAliphaticRings`, `NumHeteroRings`, `NumCarbonyl`, `NumAmine`,
-`NumHydroxyl`, `NumHalogen`, `NumNitrile`, `NumSulfonamide`, `NumAmide`.
-Uses `rdMolDescriptors` + `Fragments` (fr_* SMARTS).  
-Errors: `invalidInput`, `rdkitError`.
+### `emk.fingerprint.toArray(fp)`
+Returns: `logical(1,N)` — Converts a fingerprint to a MATLAB logical array. N = `fp.GetNumBits()`.  
+Errors: `invalidInput` (not a Python object or does not have `ToBitString()`).
+
+---
+
+## emk.similarity
+
+### `emk.similarity.rankBy(queryFp, dbFps, N=Inf, Metric="tanimoto")`
+Returns: `struct` — `.Indices(1×K)` `.Scores(1×K)` `.Metric(string)`. Sorted in descending score order.
+Uses `BulkTanimotoSimilarity` (single IPC round trip).  
+Errors: `invalidQueryFp`, `invalidDbFps`, `invalidN` (0/negative/non-integer), `invalidMetric`, `rdkitError`.
+
+### `emk.similarity.matrix(fps, Metric="tanimoto")`
+Returns: `double(N×N)` — Symmetric similarity matrix. Diagonal = 1.0. Floating-point errors removed via `(S+S')/2`.  
+Errors: `invalidInput` (non-empty cell), `invalidMetric`, `rdkitError`.
 
 ---
 
 ## emk.scaffold
-
-### `emk.scaffold.genericMurcko(mol)`
-Returns: `py.rdkit.Chem.rdchem.Mol` — Generic Murcko scaffold (all atoms set to C, all bonds to
-single). Two-step: `GetScaffoldForMol` then `MakeScaffoldGeneric`. Acyclic molecules return a
-0-atom Mol without error.  
-Note: differs from `emk.mol.scaffold` which preserves atom/bond types.  
-Errors: `invalidInput`, `rdkitError`.
 
 ### `emk.scaffold.brics(mol)`
 Returns: `string(1,N)` — BRICS fragment SMILES array (non-deterministic order; frozenset origin).
@@ -248,9 +285,19 @@ Returns: `table` — FreeSolv hydration free energy dataset (~643 compounds). Co
 `Name` (string), `DeltaG_exp`, `DeltaG_calc`, `DeltaG_exp_sem` (double).  
 Errors: `invalidInput`, `downloadFailed`, `parseFailed`.
 
+### `emk.dataset.lipophilicity(CacheDir="", ForceDownload=false)`
+Returns: `table` — Lipophilicity (LogD at pH 7.4) dataset from MoleculeNet / ChEMBL (~4200 compounds). Columns: `SMILES`, `ChemblID` (string), `LogD` (double). Cached under `data/benchmark/`.  
+Errors: `invalidInput`, `downloadFailed`, `parseFailed`.
+
 ### `emk.dataset.bbbp(CacheDir="", ForceDownload=false)`
 Returns: `table` — BBBP blood-brain barrier permeability dataset (~2050 compounds). Columns:
 `SMILES`, `Name` (string), `BBB` (logical, true = permeable).  
+Errors: `invalidInput`, `downloadFailed`, `parseFailed`.
+
+### `emk.dataset.bace(CacheDir="", ForceDownload=false)`
+Returns: `table` — BACE β-secretase inhibitor classification dataset (1513 compounds). Columns:
+`SMILES` (string), `Class` (logical, true = active BACE1 inhibitor), `Model` (string, MoleculeNet scaffold split tag).  
+Downloads `bace.csv` from DeepChem S3 → cached at `data/benchmark/bace.csv`. `Model` column reflects MoleculeNet's fixed scaffold split (not used in RP08 nested CV).  
 Errors: `invalidInput`, `downloadFailed`, `parseFailed`.
 
 ### `emk.dataset.tox21(CacheDir="", ForceDownload=false)`
@@ -259,6 +306,22 @@ Returns: `table` — Tox21 multi-target toxicity dataset (~7831 compounds). Colu
 with `gunzip`.  
 Endpoints: `NR_AR`, `NR_AR_LBD`, `NR_AhR`, `NR_Aromatase`, `NR_ER`, `NR_ER_LBD`,
 `NR_PPAR_gamma`, `SR_ARE`, `SR_ATAD5`, `SR_HSE`, `SR_MMP`, `SR_p53`.  
+Errors: `invalidInput`, `downloadFailed`, `parseFailed`.
+
+### `emk.dataset.clintox(CacheDir="", ForceDownload=false)`
+Returns: `table` — ClinTox two-task clinical-toxicity dataset. Columns: `SMILES` (string),
+`FDA_APPROVED` (logical), `CT_TOX` (logical). The currently downloadable CSV is about 1484 rows.  
+Downloads `.csv.gz`, decompresses with `gunzip`, then parses the CSV. RP11 fits models only on
+rows whose SMILES RDKit can parse successfully.  
+Errors: `invalidInput`, `downloadFailed`, `parseFailed`.
+
+### `emk.dataset.chemblOralDrugs(CacheDir="", ForceDownload=false)`
+Returns: `table` — ChEMBL FDA-approved oral small molecule drugs (max_phase=4, oral=true).
+Columns: `SMILES` (string), `ChemblID` (string), `PrefName` (string).  
+Modern ChEMBL yields ~2000-4000 entries (paper Bickerton 2012 used ~670 from ChEMBL 12).
+Downloads via ChEMBL REST API with pagination → cached at `data/benchmark/chembl_oral_drugs.csv`.
+Molecules with empty SMILES are excluded.  
+The repository bundles a snapshot at the default location (CC BY-SA 3.0), so a default call does not use the network; `ForceDownload=true` on the default location overwrites that file.  
 Errors: `invalidInput`, `downloadFailed`, `parseFailed`.
 
 ---
@@ -303,7 +366,7 @@ Errors: `invalidInput`, `missingColumns`.
 Returns: `cell(1,C)` — C clusters. Each element is a `double(1,K)` array of 1-based indices
 into `fps`. `clusters{1}` is the largest cluster; the first index in each cluster is the centroid.  
 Butina sphere-exclusion clustering. `Threshold` is a Tanimoto **distance** threshold
-(80% similarity cutoff at default 0.2).  
+(the similarity cutoff is 1 - `Threshold`).  
 `Metric`: `"tanimoto"` only.  
 Errors: `invalidInput`, `invalidThreshold` (outside (0,1]), `invalidMetric`, `rdkitError`.
 
@@ -350,80 +413,11 @@ Errors: `invalidInput` (non-Mol or no conformer), `invalidMethod`, `rdkitError`.
 
 ---
 
-## emk.fingerprint
-
-### `emk.fingerprint.morgan(mol, Radius=2, NBits=2048)`
-Returns: `py.rdkit.DataStructs.ExplicitBitVect` — Morgan (ECFP) fingerprint. Radius=2 ≈ ECFP4.  
-Errors: `invalidInput`, `rdkitError`.
-
-### `emk.fingerprint.maccs(mol)`
-Returns: `py.rdkit.DataStructs.ExplicitBitVect` — 167-bit MACCS keys fingerprint (bit 0 is unused).  
-Errors: `invalidInput`, `rdkitError`.
-
-### `emk.fingerprint.toArray(fp)`
-Returns: `logical(1,N)` — Converts a fingerprint to a MATLAB logical array. N = `fp.GetNumBits()`.  
-Errors: `invalidInput` (not a Python object or does not have `ToBitString()`).
-
----
-
-## emk.similarity
-
-### `emk.similarity.tanimoto(fp1, fp2)`
-Returns: `double` ∈ [0,1] — Tanimoto coefficient. Returns 1.0 for identical fingerprints.
-Mismatched bit lengths raise `rdkitError`.  
-Errors: `invalidInput` (non-Python object), `rdkitError`.
-
-### `emk.similarity.dice(fp1, fp2)`
-Returns: `double` ∈ [0,1] — Dice coefficient. For binary vectors, Dice ≥ Tanimoto always holds.  
-Errors: `invalidInput`, `rdkitError`.
-
-### `emk.similarity.rankBy(queryFp, dbFps, N=Inf, Metric="tanimoto")`
-Returns: `struct` — `.Indices(1×K)` `.Scores(1×K)` `.Metric(string)`. Sorted in descending score order.
-Uses `BulkTanimotoSimilarity` (single IPC round trip).  
-Errors: `invalidQueryFp`, `invalidDbFps`, `invalidN` (0/negative/non-integer), `invalidMetric`, `rdkitError`.
-
-### `emk.similarity.matrix(fps, Metric="tanimoto")`
-Returns: `double(N×N)` — Symmetric similarity matrix. Diagonal = 1.0. Floating-point errors removed via `(S+S')/2`.  
-Errors: `invalidInput` (non-empty cell), `invalidMetric`, `rdkitError`.
-
----
-
-## emk.filter
-
-### `emk.filter.lipinski(tbl, MaxViolations=0)`
-Returns: `table` — Input table with `Violations_Ro5`(double) and `Pass_Ro5`(logical) columns appended.
-Required columns: `MolWt`, `LogP`, `NumHDonors`, `NumHAcceptors`.
-
-Ro5 thresholds: one violation each for MW>500, LogP>5, HBD>5, HBA>10.
-Valid range for `MaxViolations` is [0,4].  
-> NaN descriptors evaluate as `NaN > 500 = false`, so they count as "no violation" (false negative risk).
-> Using `rmmissing(tbl)` as pre-processing is recommended.  
-Errors: `invalidInput` (non-table), `invalidMaxViol` (outside [0,4] / NaN / Inf), `missingColumns`.
-
-### `emk.filter.veber(tbl)`
-Returns: `table` — Appends `Violations_Veber`(double, 0-2) and `Pass_Veber`(logical). Pure MATLAB.
-Required: `NumRotatableBonds`, `TPSA`. Violations: `>10` or `>140 Å²`.  
-Errors: `invalidInput`, `missingColumns`.
-
-### `emk.filter.pains(tbl)`
-Returns: `table` — Appends `NumPainsAlerts`, `PainsAlerts` (string), `HasPains` (logical).
-Required: `SMILES`. Uses RDKit FilterCatalog(PAINS).  
-Errors: `invalidInput`, `missingColumns`, `rdkitError`.
-
-### `emk.filter.reos(tbl)`
-Returns: `table` — Appends `Violations_REOS`(double, 0-6) and `Pass_REOS`(logical). Pure MATLAB.
-Required: `MolWt`, `LogP`, `NumHDonors`, `NumHAcceptors`, `NumRotatableBonds`, `HeavyAtomCount`.
-REOS ranges (6/7; FormalCharge excluded): MW[200,500], LogP[-5,5], HBD[0,5], HBA[0,10],
-RotBonds[0,8], HeavyAtoms[15,50].  
-Errors: `invalidInput`, `missingColumns`.
-
----
-
 ## emk.io
 
 ### `emk.io.readSdf(filePath)`
 Returns: `1×N cell` — Mol cell array loaded from an SDF file.
-Uses `SDMolSupplier(removeHs=True, sanitize=True)`. Failed molecules are skipped with `logWarn`.  
+Parses each record with `MolFromMolBlock`. Failed molecules are skipped with `logWarn`.  
 Errors: `invalidInput`, `fileNotFound`, `rdkitError`.
 
 ### `emk.io.writeSdf(mols, filePath)`
@@ -465,7 +459,7 @@ Requires: `emk.setup.installExtra("pubchempy")` must be installed first.
 Errors: `invalidInput`, `invalidNamespace`, `libraryNotFound`, `notFound`, `pythonError`.
 
 ### `emk.db.searchChembl(query, Type="name")`
-Returns: `table` (8 columns: `ChEMBLID` `Name` `MolecularFormula` `SMILES` `InChIKey` string,
+Returns: `table` (8 columns: `ChEMBLID` `Name` `SMILES` `InChIKey` string,
 `MolecularWeight` `ALogP` `HBondDonors` `HBondAcceptors` double).  
 `Type`: `"name"` / `"chemblid"` / `"smiles"` / `"inchikey"`. Uses `webread` only.  
 Errors: `invalidInput`, `invalidType`, `notFound`, `networkError`.
@@ -517,7 +511,6 @@ Priority: `EMK_<SECTION>_<KEY>` environment variables > `config/settings.json` >
 
 ### `logInfo(msg, ...)` / `logWarn(msg, ...)` / `logError(msg, ...)` / `logDebug(msg, ...)`
 Outputs in `[HH:MM:SS][LEVEL]  message` format. `logDebug` only outputs when `EMK_LOG_VERBOSE=1`.
-Direct use of `fprintf` is prohibited.
 
 ### `logProgress(i, n, label)`
 Displays a loop progress bar as a percentage of `i/n`.
@@ -530,4 +523,7 @@ Arguments: `scriptId` = "F01"/"S01"/"R01"/"A01", `label` = section header text,
 
 ### `makeRunDir(Prefix="", BaseDir="result/runs")`
 Returns: `char` — Creates and returns the path `result/runs/yyyyMMdd_HHmmss[_Prefix]`.
-Direct use of `mkdir` is prohibited.
+
+### `resolveProjectRoot()`
+Returns: `projectRoot` (string, absolute path) — 3-stage fallback to locate the project root and `cd()` to it. Call it after the bootstrap addpath in Section 0.  
+Stage 1: return at once if `pwd` contains both `src/` and `data/`. Stage 2: climb with `fileparts` ×3 from `which("logInfo")`. Stage 3: dir-scan `/MATLAB Drive` for a folder holding `src/` and `data/`. Fallback: return `pwd` unchanged.

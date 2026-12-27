@@ -1,4 +1,4 @@
-﻿function mols = readSdf(filePath)
+function mols = readSdf(filePath)
 % readSdf  Read an SDF file and return a cell array of RDKit Mol objects.
 %
 %   mols = emk.io.readSdf(filePath)
@@ -23,7 +23,7 @@
 %
 %   Example:
 %     mols = emk.io.readSdf("data/sample.sdf");
-%     mw   = emk.descriptor.molWeight(mols{1});
+%     mw   = emk.descriptor.calculate(mols{1}, "MolWt").MolWt;
 %
 %   See also: emk.io.writeSdf, emk.mol.fromSmiles, emk.descriptor.calculate
 

@@ -1,10 +1,10 @@
-﻿function initPython()
+function initPython()
 % initPython  Configure pyenv for EasyMolKit (OutOfProcess mode).
 %
 %   emk.setup.initPython()
 %
 %   Platform-aware Python environment initialization:
-%     Desktop : uses repo-local python_env/python.exe (Embedded Python 3.10)
+%     Desktop : uses repo-local python_env/python.exe (Embedded Python 3.14)
 %     Online  : uses system Python (pre-installed in MATLAB Online)
 %
 %   pyenv(Version, ExecutionMode) can only be changed before Python is first

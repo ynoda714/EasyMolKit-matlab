@@ -97,6 +97,28 @@ classdef TestPubchemFetch < matlab.unittest.TestCase
                 "Whitespace-only string must throw invalidInput");
         end
 
+        function test_invalidNamespace_throwsInvalidNamespace(tc)
+            tc.verifyError( ...
+                @() emk.db.pubchemFetch("ethanol", NameSpace="badns"), ...
+                "emk:db:pubchemFetch:invalidNamespace", ...
+                "Unknown NameSpace must throw invalidNamespace");
+        end
+    end   % Input validation
+
+    % ======================================================================
+    % Accepted-input tests (reach the network, so tagged Network)
+    %
+    % These assert only that a VALID input is not rejected by argument
+    % validation.  Validation passing means the call continues into
+    % pubchemFetch's Python path, so with pubchempy installed they issue real
+    % PubChem requests.  TestNetworkTags requires the Network tag for exactly
+    % this shape (see its representativeClassification test for the matching
+    % TestDb case): "valid input reaches the network even though failures are
+    % tolerated".  They were untagged while pubchempy was absent, because the
+    % call then failed at the library check and never left the machine.
+    % ======================================================================
+    methods (Test, TestTags = {'Network'})
+
         function test_charInput_acceptedBeforePython(tc)
         % char input must be coerced to string; any subsequent error must NOT
         % be invalidInput (it may be libraryNotFound or networkError).
@@ -114,13 +136,6 @@ classdef TestPubchemFetch < matlab.unittest.TestCase
                 tc.verifyNotEqual(err.identifier, "emk:db:pubchemFetch:invalidInput", ...
                     "Numeric scalar CID must not trigger invalidInput");
             end
-        end
-
-        function test_invalidNamespace_throwsInvalidNamespace(tc)
-            tc.verifyError( ...
-                @() emk.db.pubchemFetch("ethanol", NameSpace="badns"), ...
-                "emk:db:pubchemFetch:invalidNamespace", ...
-                "Unknown NameSpace must throw invalidNamespace");
         end
 
         function test_namespaceUppercase_acceptedBeforePython(tc)
@@ -141,8 +156,7 @@ classdef TestPubchemFetch < matlab.unittest.TestCase
                     sprintf("Valid NameSpace must not throw invalidNamespace for: %s", validNamespace));
             end
         end
-
-    end   % Input validation
+    end   % Accepted-input (Network)
 
     % ======================================================================
     % TC11: libraryNotFound (runs only when pubchempy is absent)
@@ -159,13 +173,12 @@ classdef TestPubchemFetch < matlab.unittest.TestCase
                 "emk:db:pubchemFetch:libraryNotFound", ...
                 "Absent pubchempy must throw libraryNotFound");
         end
-
     end   % TC11
 
     % ======================================================================
     % Integration tests (require pubchempy + network)
     % ======================================================================
-    methods (Test)
+    methods (Test, TestTags = {'Network'})
 
         function test_ethanolByName_returnsStruct(tc)
             tc.assumeTrue(tc.pubchemPyAvailable(), "Skipped: pubchempy not installed");
@@ -439,7 +452,6 @@ classdef TestPubchemFetch < matlab.unittest.TestCase
             tc.verifyEqual(sFetch.CID, tSearch.CID(1), ...
                 "pubchemFetch CID must match searchPubchem CID for ethanol");
         end
-
     end   % Integration tests
 
     % ======================================================================

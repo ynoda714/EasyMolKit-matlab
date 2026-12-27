@@ -9,7 +9,7 @@ The main goal is to show how often modern oral small molecules remain within the
 
 ## Key Takeaway
 
-- On the ChEMBL oral small-molecule proxy used here, `91.4%` of molecules pass the relaxed Ro5 rule (`<= 1` violation).
+- On the ChEMBL oral small-molecule proxy used here, `91.9%` of molecules pass the relaxed Ro5 rule (`<= 1` violation).
 - The strict all-four-criteria pass rate is `77.5%`.
 - This is a practical public-dataset reproduction of the Ro5 idea, not a like-for-like reconstruction of the original WDI-based paper environment.
 
@@ -23,6 +23,22 @@ outTbl = emk.filter.lipinski(descTbl, MaxViolations=1);
 
 ---
 
+## Run It
+
+After [setup](../../docs/quickstart.md), open MATLAB with the project root as the current folder.
+
+```matlab
+run("repro/rp10_lipinski/rp10_lipinski.m")
+```
+
+| Item | Details |
+|---|---|
+| Extra libraries | None beyond the base setup |
+| Run time on MATLAB Online (CPU only, 2026-12-26) | 14 s |
+| Main difference from the paper | A ChEMBL proxy instead of WDI, and RDKit `MolLogP` instead of cLogP |
+
+---
+
 ## Overview
 
 | Field | Value |
@@ -32,7 +48,7 @@ outTbl = emk.filter.lipinski(descTbl, MaxViolations=1);
 | Task | Count Ro5 violations and measure pass rates for oral small molecules |
 | Method | Lipinski Rule of Five: MW<=500, LogP<=5, HBD<=5, HBA<=10 |
 | Data | ChEMBL oral small molecules (`oral=true`, `max_phase=4`; `n=1893` in the verified run) |
-| Main takeaway | Most molecules pass the relaxed criterion (`91.4%`), while the strict pass rate is materially lower (`77.5%`) |
+| Main takeaway | Most molecules pass the relaxed criterion (`91.9%`), while the strict pass rate is materially lower (`77.5%`) |
 
 ---
 
@@ -60,9 +76,9 @@ Paths under `result/runs/...` mentioned in this README are local runtime artifac
 
 | Item | Requirement |
 |---|---|
-| MATLAB | R2025a or later |
-| Python | 3.10 |
-| RDKit | 2024.03.6 or later recommended |
+| MATLAB | R2026b (re-run on R2026b, Desktop and MATLAB Online, 2026-12; see [docs/repro.md](../../docs/repro.md)) |
+| Python | 3.14 |
+| RDKit | 2026.09.3 (the version set up by EasyMolKit and used for the measurements) |
 | Toolbox | None required for the filter itself |
 
 ### Descriptor Definitions
@@ -80,7 +96,7 @@ Paths under `result/runs/...` mentioned in this README are local runtime artifac
 
 - **Source**: ChEMBL REST API
 - **Filters**: `molecule_type=Small molecule`, `oral=true`, `max_phase=4`
-- **Cache path**: `data/benchmark/chembl_oral_drugs.csv`
+- **Data file**: `data/benchmark/chembl_oral_drugs.csv`, bundled with the repository (CC BY-SA 3.0; see `THIRD_PARTY_NOTICES.md`). The default run does not call ChEMBL
 - **Verified count**: `1893` molecules with SMILES in the verified run
 - **Paper-side population**: the original paper discussed WDI oral drugs rather than this ChEMBL subset
 
@@ -122,12 +138,12 @@ High-level flow:
 
 ## Result
 
-Representative verified run (`2026-07-10`):
+Representative verified run (`2026-12-25`):
 
 | Metric | Value | Note |
 |---|---|---|
 | `n_valid` | `1893` | All molecules in the verified run produced descriptors |
-| Relaxed pass rate (`<= 1` violation) | `0.9144` (`91.4%`) | Main result |
+| Relaxed pass rate (`<= 1` violation) | `0.9186` (`91.9%`) | Main result |
 | Strict pass rate (`0` violations) | `0.7750` (`77.5%`) | Descriptive comparison |
 | Aspirin violations | `0` | Sanity check |
 
@@ -136,15 +152,16 @@ Violation distribution:
 | Violations | Count | Fraction |
 |---|---|---|
 | `0` | `1467` | `77.5%` |
-| `1` | `264` | `13.9%` |
-| `2` | `142` | `7.5%` |
-| `3` | `16` | `0.8%` |
+| `1` | `272` | `14.4%` |
+| `2` | `136` | `7.2%` |
+| `3` | `14` | `0.7%` |
 | `4` | `4` | `0.2%` |
 
 Interpretation:
 
 - The relaxed result supports the familiar Ro5 summary that most oral drugs fall within `<= 1` violation.
 - The strict rate is much lower, which is one reason this reproduction emphasizes the relaxed criterion instead of claiming an exact paper-side benchmark match.
+- On R2026b (RDKit 2026.09.3) the relaxed rate is `91.9%`; the earlier run on RDKit 2024.03.6 gave `91.4%`, and the strict rate was `77.5%` both times. The cause is not confirmed (the RDKit version is the only known change).
 
 ---
 
@@ -173,10 +190,10 @@ The verified run passes all three checks.
 | Salt handling | This RP uses a largest-fragment heuristic before descriptor calculation |
 | HBA/HBD definition | This RP uses RDKit's traditional Lipinski donor/acceptor counts |
 
-### Zone classification
+### Effort and paper comparison
 
-- **RP10 workflow zone: A**
-- RDKit supplies the raw descriptor inputs (MW, LogP, HBA, HBD), the same role it plays for every RP regardless of zone. The workflow-defining step -- applying the Ro5 thresholds and summarizing pass rates -- runs entirely in MATLAB via `emk.filter.lipinski()`, with no Python-side model or algorithm the MATLAB result must match. This mirrors RP01 and RP09, which are Zone A under the same reasoning (RDKit-computed descriptors/QED feeding MATLAB-native statistics).
+- **Effort: E1 (light).** Only RDKit is needed, and the main script runs in 14 s (Desktop and MATLAB Online). RDKit supplies the raw descriptor inputs (MW, LogP, HBA, HBD); applying the Ro5 thresholds and summarizing the pass rates runs entirely in MATLAB via `emk.filter.lipinski()`.
+- **Paper comparison: C3 (no paper number).** The paper defines a rule rather than a model, so there is no number to set beside the result; the differences in dataset and definitions are listed above.
 
 ### Why this is still useful
 
@@ -194,8 +211,8 @@ Largest-fragment selection is a practical salt-handling heuristic, not a full re
 
 | File | Content |
 |---|---|
-| `README.md` | English canonical README |
-| `README.jp.md` | Japanese companion README |
+| `README.md` | This README (English) |
+| `README.jp.md` | Japanese README |
 | `rp10_lipinski.m` | Reproduction script |
 | `rp10_lipinski_core.py` | Batch descriptor helper |
 | `lock_template.json` | Runtime metadata template |

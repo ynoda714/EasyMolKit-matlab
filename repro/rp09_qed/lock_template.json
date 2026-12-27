@@ -21,8 +21,8 @@
   "dataset": {
     "name": "Frozen modern ChEMBL oral small molecule drugs (max_phase=4, oral=true)",
     "frozen_csv_path": "data/benchmark/chembl_oral_drugs.csv",
-    "frozen_csv_sha256": "D7E942CF7B49B37BE09E4B33BC65E9D58FB5F939B9223219DF9A745A93468B67",
-    "refresh_policy": "Default execution reads the frozen CSV only. Live API refresh is opt-in via RP09_REFRESH_DATASET=true in Section 0.",
+    "frozen_csv_sha256": "7BD5DC21BA3F73F5C5758CBF4123E9E34AAA5B37B4957B15C07AFADDE46FA648",
+    "refresh_policy": "Default execution reads the frozen CSV only. Live API refresh is opt-in via RP09_REFRESH_DATASET=true and writes to data/benchmark/refresh/ without changing the bundled CSV.",
     "refresh_api_url": "https://www.ebi.ac.uk/chembl/api/data/molecule/?molecule_type=Small+molecule&oral=true&max_phase=4&format=json",
     "paper_count": 771,
     "paper_source": "Figure 1 caption on the Nature article page (Methods/supplement audit still pending)",

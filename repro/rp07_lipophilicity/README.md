@@ -13,14 +13,21 @@ It defines one canonical MATLAB acceptance path for RP07 and keeps the cross-lan
 - A representative validated run gives `RMSE CV = 0.8464`, which passes the current acceptance threshold of `<= 0.90`.
 - Cross-language comparison and primary-source audit are useful interpretation tools, but RP07 does not treat them as proof of the exact historical code path behind Wu et al.'s reported Lipophilicity benchmark values.
 
-### Minimal Code Example
+---
+
+## Run It
+
+After [setup](../../docs/quickstart.md), open MATLAB with the project root as the current folder.
 
 ```matlab
-mdl = TreeBagger(100, XTrain, yTrain, ...
-    "Method", "regression", ...
-    "NumPredictorsToSample", round(size(XTrain, 2) / 3), ...
-    "MinLeafSize", 5);
+run("repro/rp07_lipophilicity/rp07_lipophilicity.m")
 ```
+
+| Item | Details |
+|---|---|
+| Extra libraries | None beyond the base setup |
+| Run time on MATLAB Online (CPU only, 2026-12-26) | 229 s |
+| Main difference from the paper | Random Forest with 5-fold CV; the paper's best values come from XGBoost and graph models |
 
 ---
 
@@ -61,13 +68,13 @@ Because of that separation, RP07 should be read as a validated MATLAB reproducti
 ## Environment
 
 After execution, the scripts write a local environment snapshot to `result/runs/<timestamp>/lock_snapshot.json`.
-Paths under `result/runs/...` in this README are local runtime artifact paths from this workspace, not assumed public repository links.
+Paths under `result/runs/...` are local outputs created when you run the script; they are not part of the repository.
 
 | Item | Requirement |
 |---|---|
-| MATLAB | R2025a or later; latest verified run used R2026a |
-| Python | 3.10 (EasyMolKit Embedded Python) |
-| RDKit | 2022.03 or later; latest verified run used 2024.03.6 |
+| MATLAB | R2026b (main script re-run, diagnostics not re-run on R2026b, Desktop and MATLAB Online, 2026-12; see [docs/repro.md](../../docs/repro.md)) |
+| Python | 3.14 (EasyMolKit Embedded Python) |
+| RDKit | 2026.09.3 (the version set up by EasyMolKit and used for the measurements) |
 | Toolbox | Statistics and Machine Learning Toolbox |
 
 ### Feature Definition
@@ -141,16 +148,14 @@ Supplementary scripts:
 - treats `A -> B -> C -> D -> E` as the multiple-comparison family, while `A vs E` is reported only as an endpoint summary
 - uses a separate seed panel `142:151`, distinct from the earlier `42:51` RP07 checks
 
-After the 2026-07-04 staging refactor, a fresh rerun of `rp07_primary_source_check` is required before treating saved A-E summaries as current.
-
 ---
 
 ## Result
 
 Representative validated canonical run (`2026-07-03`):
 
-- `result/runs/20260703_142150_rp07_lipophilicity/metrics.json`
-- `result/runs/20260703_142150_rp07_lipophilicity/lock_snapshot.json`
+- `result/runs/<timestamp>_rp07_lipophilicity/metrics.json`
+- `result/runs/<timestamp>_rp07_lipophilicity/lock_snapshot.json`
 
 | Metric | Value | Note |
 |---|---|---|
@@ -166,10 +171,9 @@ Representative validated canonical run (`2026-07-03`):
 Interpretation:
 
 - The canonical MATLAB path passes the current RMSE-based acceptance gate with margin.
-- This validated run predates the removal of the historical `R^2` gate, but the pooled OOF RMSE used for current acceptance is unchanged.
 - `R^2` remains useful as context for model behavior, but it is no longer part of PASS/FAIL classification.
 
-Verified runtime for that run:
+The R2026b re-run of 2026-12 gave pooled OOF RMSE `0.846` ([docs/repro.md](../../docs/repro.md)). The runtime details below belong to the run of 2026-07-03:
 
 | Field | Value |
 |---|---|
@@ -177,7 +181,6 @@ Verified runtime for that run:
 | MATLAB | `R2026a` |
 | Python | `3.10` |
 | RDKit | `2024.03.6` |
-| Commit | `5ad5573` |
 
 ---
 
@@ -201,8 +204,7 @@ Latest validated status:
 Notes:
 
 - `R^2` is retained as a secondary diagnostic and is not part of PASS/FAIL.
-- The earlier post-hoc `R^2 >= 0.45` gate was removed from canonical acceptance.
-- Dataset hashing in the canonical script is fail-closed.
+- The script records the dataset SHA-256 and stops if it cannot be computed; it does not compare it with a reference value.
 
 ---
 
@@ -242,8 +244,8 @@ Notes:
 
 | File | Content |
 |---|---|
-| `README.md` | English canonical README |
-| `README.jp.md` | Japanese companion README |
+| `README.md` | This README (English) |
+| `README.jp.md` | Japanese README |
 | `rp07_lipophilicity.m` | Main reproduction script |
 | `r3_sklearn_rf.m` / `r3_sklearn_rf.py` | Cross-language comparison diagnostic |
 | `rp07_multiseed_check.m` | Multiseed robustness check |

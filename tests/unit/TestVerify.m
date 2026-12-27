@@ -1,4 +1,4 @@
-﻿classdef TestVerify < matlab.unittest.TestCase
+classdef TestVerify < matlab.unittest.TestCase
 % TestVerify  Unit tests for src/+emk/+setup/verify.m
 %
 % verify() is a non-throwing diagnostic function.  Tests are grouped by
@@ -192,6 +192,59 @@
                 "result.version must be a MATLAB string when Python is loaded");
             tc.verifyGreaterThan(strlength(result.version), 0, ...
                 "result.version must be non-empty when Python is loaded");
+        end
+
+        % ------------------------------------------------------------------
+        % TC6: rdkitVersion field (ADR-010)
+        % ------------------------------------------------------------------
+
+        function test_rdkitVersionField_isStringScalar(tc)
+        % result.rdkitVersion always exists and is a scalar string.
+            result = emk.setup.verify();
+            tc.verifyTrue(isfield(result, "rdkitVersion"));
+            tc.verifyClass(result.rdkitVersion, "string");
+            tc.verifySize(result.rdkitVersion, [1, 1]);
+        end
+
+        function test_rdkitVersionField_matchesRdkitFlag(tc)
+        % Empty exactly when RDKit cannot be imported; non-empty otherwise.
+            result = emk.setup.verify();
+            tc.verifyEqual(strlength(result.rdkitVersion) > 0, result.rdkit);
+        end
+
+        function test_rdkitVersionField_looksLikeVersion(tc)
+        % When RDKit imports, the version has the form YYYY.MM.patch.
+            result = emk.setup.verify();
+            tc.assumeTrue(result.rdkit, "Skipped: RDKit not available");
+            tc.verifyTrue(~isempty(regexp(result.rdkitVersion, ...
+                "^\d{4}\.\d{1,2}(\.\d+)?", "once")));
+        end
+
+        % ------------------------------------------------------------------
+        % TC7: Quiet option (ADR-010 rev.2)
+        % ------------------------------------------------------------------
+
+        function test_quiet_printsNoInfoLines(tc)
+        % Quiet=true suppresses INFO lines (warnings may still appear).
+            out = evalc("emk.setup.verify(Quiet=true);");
+            tc.verifyFalse(contains(out, "[INFO]"));
+        end
+
+        function test_quiet_returnsSameFieldsAsDefault(tc)
+            a = emk.setup.verify();
+            b = emk.setup.verify(Quiet=true);
+            tc.verifyEqual(fieldnames(b), fieldnames(a));
+            tc.verifyEqual(b.rdkit, a.rdkit);
+            tc.verifyEqual(b.python, a.python);
+            tc.verifyEqual(b.version, a.version);
+            tc.verifyEqual(b.rdkitVersion, a.rdkitVersion);
+        end
+
+        function test_default_stillLogsOnSuccess(tc)
+            result = emk.setup.verify();
+            tc.assumeTrue(result.python, "Skipped: Python not available");
+            out = evalc("emk.setup.verify();");
+            tc.verifySubstring(out, "verify: Python");
         end
 
     end

@@ -1,32 +1,7 @@
 # Algorithm Guide — emk.scaffold
 
 > アルゴリズム根拠インデックス → [algorithm_guide.md](../algorithm_guide.md)  
-> API シグネチャ → [function_reference.md](../function_reference.md)
-
----
-
-## `genericMurcko`
-
-**設計意図**: Bemis-Murcko スキャフォールドの「Generic」形式（原子タイプ・結合次数を消去した最小骨格）を生成する。骨格多様性の定量比較や、原子/結合タイプに依存しない clustering に使用。
-
-**アルゴリズム概要**:
-1. `MurckoScaffold.GetScaffoldForMol(mol)` — 環系と連結リンカー部分のみ抽出（側鎖除去）
-2. `MurckoScaffold.MakeScaffoldGeneric(scaffold)` — 全原子を炭素、全結合を単結合に変換
-
-**`emk.mol.scaffold` との違い**:
-
-| 関数 | 返り値の特性 |
-|---|---|
-| `emk.mol.scaffold` | Bemis-Murcko スキャフォールド（原子タイプ・結合次数保持） |
-| `emk.scaffold.genericMurcko` | Generic スキャフォールド（全原子 C、全結合単結合） |
-
-Generic スキャフォールドは骨格トポロジーのみを比較したい場合に使用する。
-
-**設計上の決定（PLAN.md）**: `emk.scaffold.murcko()` は作成しない（`emk.mol.scaffold` と重複するため）。
-
-**引用文献**:
-- Bemis, G.W. & Murcko, M.A. (1996). The Properties of Known Drugs. 1. Molecular Frameworks. *J. Med. Chem.* 39(15):2887-2893. DOI: 10.1021/jm9602928
-- RDKit: `rdkit.Chem.Scaffolds.MurckoScaffold`
+> API シグネチャ → [function_reference.md](../ja/function_reference.ja.md)
 
 ---
 
@@ -71,12 +46,3 @@ Generic スキャフォールドは骨格トポロジーのみを比較したい
 **引用文献**:
 - Sauer, W.H.B. & Schwarz, M.K. (2003). Molecular Shape Diversity of Combinatorial Libraries. *J. Chem. Inf. Comput. Sci.* 43(3):987-1003. DOI: 10.1021/ci025599w
 - RDKit: `rdkit.Chem.rdRGroupDecomposition.RGroupDecompose`
-
-**テスト戦略** (`tests/unit/TestScaffold.m`):
-
-| カテゴリ | 内容 |
-|---|---|
-| TC-1〜3: バリデーション | 非Mol入力・無効コア・全アンマッチ (RDKit 不要) |
-| TC-4: genericMurcko 統合 | アスピリン・キノリン・非環状分子 |
-| TC-5: brics 統合 | アスピリン・イマチニブ・非環状分子 |
-| TC-6: rgroup 統合 | ベンゼンコア・無効コア |

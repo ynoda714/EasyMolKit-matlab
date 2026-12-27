@@ -1,4 +1,4 @@
-﻿function useExternal(pythonPath)
+function useExternal(pythonPath)
 % useExternal  Connect EasyMolKit to an external Python environment (Track 2).
 %
 %   emk.setup.useExternal(pythonPath)

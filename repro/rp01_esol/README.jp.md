@@ -8,7 +8,7 @@
 
 ## Key Takeaway
 
-この再現では、元の 4 記述子 ESOL モデルが EasyMolKit 上で再現可能であり、9 記述子 `L05` 拡張が MoleculeNet ESOL に対する 5-fold CV を小さいながら一貫して改善することを示しました (`RMSE 1.0166 -> 0.9798`, `R^2 0.7638 -> 0.7804`)。この改善の大部分は `FractionCSP3` と `QED` に由来します。Delaney 自身の記述子スクリーニングは `TPSA`, `HBD`, `HBA` を非有意と結論しており、本 RP でも `HBD` の係数は同様に非有意です（詳細は Discussion を参照）。
+この再現では、元の 4 記述子 ESOL モデルが EasyMolKit 上で再現可能であり、9 記述子 `L05` 拡張が MoleculeNet ESOL に対する 5-fold CV を小さいながら一貫して改善することを示しました (`RMSE 1.0166 -> 0.9781`, `R^2 0.7638 -> 0.7813`)。この改善の大部分は `FractionCSP3` と `QED` に由来します。Delaney 自身の記述子スクリーニングは `TPSA`, `HBD`, `HBA` を非有意と結論しており、本 RP でも `HBD` の係数は同様に非有意です（詳細は Discussion を参照）。
 
 再実行で重要な実装点は、`cvpartition` の直前で RNG を再 seed していることです。これにより、前段 section が後から RNG を消費しても fold split が安定します。
 
@@ -16,6 +16,22 @@
 rng(42, "twister");
 cv = cvpartition(nValid, "KFold", 5);
 ```
+
+---
+
+## Run It
+
+[セットアップ](../../docs/ja/quickstart.ja.md)の後、プロジェクトルートをカレントフォルダーにして MATLAB を開きます。
+
+```matlab
+run("repro/rp01_esol/rp01_esol.m")
+```
+
+| 項目 | 内容 |
+|---|---|
+| 追加ライブラリ | 基本セットアップ以外は不要 |
+| MATLAB Online（CPU のみ、2026-12-26）の実行時間 | 18 s |
+| 論文との主な違い | RP00 と同じ差に加えて、記述子を 5 個追加 |
 
 ---
 
@@ -39,9 +55,9 @@ cv = cvpartition(nValid, "KFold", 5);
 
 | 項目 | 要件 |
 |---|---|
-| MATLAB | R2025a 以降（R2026a で検証） |
-| Python | 3.10 (EasyMolKit Embedded Python) |
-| RDKit | 2022.03 以降（2024.03.6 で検証） |
+| MATLAB | R2026b（R2026b の Desktop と MATLAB Online で再実行、2026-12。[docs/ja/repro.ja.md](../../docs/ja/repro.ja.md) 参照） |
+| Python | 3.14 (EasyMolKit Embedded Python) |
+| RDKit | 2026.09.3（EasyMolKit がセットアップする版。実測に使用） |
 | Toolbox | Statistics and Machine Learning Toolbox |
 
 ### Reproducibility Controls
@@ -72,7 +88,7 @@ cv = cvpartition(nValid, "KFold", 5);
 
 - **Source**: Delaney (2004) ESOL dataset, hosted by DeepChem / MoleculeNet
 - **URL**: `https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/delaney-processed.csv`
-- **License**: 明示ライセンス表記はないが、公開ベンチマークとして広く利用されている
+- **License**: 論文の補足データの ACS Figshare レコードでは CC-BY-NC 4.0（非営利）。DeepChem は CSV に MIT と表示。[THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) を参照
 - **Cache path**: `data/benchmark/esol.csv`
 - **Count**: 公開 MoleculeNet 表は 1,128 分子。Delaney の学習系全体は 2,874 分子で、よく引用される 1,144 は Supporting Information の "small" subset の件数です
 - **Data hash**: ローカル成果物 `result/runs/<ts>/lock_snapshot.json` の `dataset_sha256`
@@ -84,8 +100,6 @@ cv = cvpartition(nValid, "KFold", 5);
 ```text
 repro/rp01_esol/rp01_esol.m
 ```
-
-**実行方法**: プロジェクトルートをカレントディレクトリにして MATLAB を開き、section ごとに実行します。
 
 | Section | 内容 |
 |---|---|
@@ -107,56 +121,55 @@ Section 3 には `TPSA` sign verification (`B2`) 診断があります。`corr(T
 
 ## Result
 
-初回実行日は 2026-06-19 です。以下の数値は 2026-06-30 の代表的なローカル run を基準にしています。provenance 用のローカル成果物パスは `result/runs/20260630_031306_rp01_esol/` です。
+以下の数値は 2026-12-25 の run のものです。出力は `result/runs/<timestamp>_rp01_esol/` に作られます。
 
 ### Representative local run の期待結果
 
 | 指標 | 値 | 状態 |
 |---|---|---|
 | Model A RMSE（全データ fit） | 1.0094 | Delaney の学習 fit との参照用 |
-| Model B RMSE（全データ fit） | 0.9655 | 参照用 |
+| Model B RMSE（全データ fit） | 0.9641 | 参照用 |
 | Model A RMSE CV | 1.0166 +/- 0.024 | PASS (`<= 1.20`) |
 | Model A R^2 CV | 0.7638 +/- 0.022 | PASS (`>= 0.75`) |
-| Model B RMSE CV | 0.9798 +/- 0.027 | PASS (`<= 1.20`) |
-| Model B R^2 CV | 0.7804 +/- 0.023 | PASS (`>= 0.75`) |
-| L05 delta RMSE | -0.0368 | 参照用 |
-| L05 delta R^2 | +0.0166 | 参照用 |
+| Model B RMSE CV | 0.9781 +/- 0.024 | PASS (`<= 1.20`) |
+| Model B R^2 CV | 0.7813 +/- 0.021 | PASS (`>= 0.75`) |
+| L05 delta RMSE | -0.0385 | 参照用 |
+| L05 delta R^2 | +0.0175 | 参照用 |
 
 ### 論文との直接比較
 
 | 指標 | 論文 | この RP | 注記 |
 |---|---|---|---|
-| 学習 fit 参照値 | `R^2 = 0.72`, `SE = 0.97`（大きい training table） | Model A: `R^2 = 0.7664`, `RMSE = 1.0094` | スケールは近いが、データスコープと記述子定義が異なるため厳密比較ではない |
-| 学習 fit 参照値 | L05 については論文報告なし | Model B: `RMSE = 0.9655` | 拡張モデルはこの RP 独自 |
+| 学習 fit 参照値 | `R^2 = 0.72`, `SE = 0.97`（大きい training table） | Model A: `R^2 = 0.7680`, `RMSE = 1.0094` | スケールは近いが、データスコープと記述子定義が異なるため厳密比較ではない |
+| 学習 fit 参照値 | L05 については論文報告なし | Model B: `RMSE = 0.9641` | 拡張モデルはこの RP 独自 |
 
 ### Representative local run の環境
 
 | 項目 | 値 |
 |---|---|
-| MATLAB | R2026a |
-| Python | 3.10 |
-| RDKit | 2024.03.6 |
-| Commit | `a4e3305` |
+| MATLAB | R2026b |
+| Python | 3.14 |
+| RDKit | 2026.09.3 |
 
 ---
 
 ## Acceptance Criteria
 
-主要な受入判定は、両モデルが下記 CV 基準内に収まるかです。Model A vs Model B の比較は `L05` 拡張の解釈用の参考情報であり、単独のリリースゲートではありません。
+主要な受入判定は、両モデルが下記 CV 基準内に収まるかです。Model A vs Model B の比較は `L05` 拡張の解釈用の参考情報であり、それ単独では合否判定に使いません。
 
 ### Primary thresholds
 
 | 指標 | 基準 | 根拠 |
 |---|---|---|
-| RMSE CV | `<= 1.20` | 公開 MoleculeNet/RDKit 条件に対する EasyMolKit の運用基準。代表的な RP00 run より少し緩く置いている |
-| R^2 CV | `>= 0.75` | RP00 の公開データ基準から引き継いだ EasyMolKit の運用下限であり、論文の直接閾値ではない |
+| RMSE CV | `<= 1.20` | 公開 MoleculeNet/RDKit 条件に対する EasyMolKit が定めた基準。代表的な RP00 run より少し緩く置いている |
+| R^2 CV | `>= 0.75` | RP00 の公開データ基準から引き継いだ EasyMolKit が定めた下限であり、論文の直接閾値ではない |
 
 ### Reference comparison
 
 | 指標 | Model A | Model B | 差分 | t(4) | p(one-sided) |
 |---|---|---|---|---|---|
-| CV RMSE | 1.0166 | 0.9798 | -0.0368 | 6.591 | 0.001 |
-| CV R^2 | 0.7638 | 0.7804 | +0.0166 | -7.031 | 0.001 |
+| CV RMSE | 1.0166 | 0.9781 | -0.0385 | 9.263 | 0.0004 |
+| CV R^2 | 0.7638 | 0.7813 | +0.0175 | -9.634 | 0.0003 |
 
 **解釈**: `L05` 拡張は CV RMSE を下げ、CV R^2 を上げます。どちらの差も fold ごとの paired t-test では有意です。
 
@@ -187,13 +200,13 @@ Section 3 には `TPSA` sign verification (`B2`) 診断があります。`corr(T
 
 Delaney の METHOD 節は 9 個の候補パラメータをスクリーニングし、次のように 4 個だけを残しています: "It was found that only the first four parameters (clogP, MWT, RB, and AP) made significant contributions to the model (absolute t-statistic > 2), and the other five parameters were discarded."　除外されたパラメータには `H-bond donor count`, `H-bond acceptor count`, `Polar surface area`（Ertl の手法で計算、事実上 `TPSA` と同一）が含まれており、これは本 RP の `L05` 拡張 5 記述子のうち 3 つに相当します。論文の DISCUSSION 節はさらに踏み込み、次のように述べています: "Another interesting point is the complete lack of explicit H-bonding variables in the final model. They did not contribute in a significant way to the regression equation and other attempts to introduce them, such as multiplying donor and acceptor counts, failed to improve matters."
 
-本 RP の Model B でも、`HBD` は実際に統計的に非有意です（`p = 0.239`）。これは Delaney の結論と一致します。`TPSA`（`p = 1.3e-8`）と `HBA`（`p = 6.9e-7`）は本 RP では有意ですが、`TPSA` の偏回帰係数は周辺相関に対して符号反転しており、Section 3 の診断ではこれをすでに多重共線性によるものと説明しています（単独の化学的効果ではない）。H-bond/PSA 系記述子 3 つのうち 2 つが純粋な新規シグナルとして振る舞っていない以上、上記の CV 改善は主に、Delaney の論文が検討していない `FractionCSP3` と `QED` に起因すると解釈すべきであり、Delaney 自身の H-bond/PSA 系記述子に関する否定的な結論に反する証拠として読むべきではありません。
+本 RP の Model B でも、`HBD` は実際に統計的に非有意です（`p = 0.153`）。これは Delaney の結論と一致します。`TPSA`（`p = 3.7e-9`）と `HBA`（`p = 1.2e-7`）は本 RP では有意ですが、`TPSA` の偏回帰係数は周辺相関に対して符号反転しており、Section 3 の診断ではこれをすでに多重共線性によるものと説明しています（単独の化学的効果ではない）。H-bond/PSA 系記述子 3 つのうち 2 つが純粋な新規シグナルとして振る舞っていない以上、上記の CV 改善は主に、Delaney の論文が検討していない `FractionCSP3` と `QED` に起因すると解釈すべきであり、Delaney 自身の H-bond/PSA 系記述子に関する否定的な結論に反する証拠として読むべきではありません。
 
 ### `QED` は Model B の他 8 記述子のうち 6 つと構造的に重複する
 
 `QED`（Bickerton et al., *Nat. Chem.* 2012, "Quantifying the chemical beauty of drugs"）自体が、`MW, ALOGP, HBA, HBD, PSA, ROTB`、芳香環数、structural alerts から算出される合成デシラビリティスコアです。これら 8 指標のうち 6 つ（`MolWt, LogP, HBA, HBD, TPSA, RotBonds`）は、すでに Model B の独立した列として存在しています。そのため `QED` を追加することは、Model B がまだ生の形でアクセスできていなかった化学情報を新たに導入するというより、既存記述子の固定的な非線形変換をもう一層加えることに相当します。
 
-この構造的な重複にもかかわらず、代表 run における `QED` 自身の VIF は `1.14` であり、この README の他所で用いている中程度多重共線性のしきい値 `5` を大きく下回ります（比較: `TPSA` は `12.12`、`HBA` は `9.30`）。また `QED` の係数は `L05` 拡張 5 記述子の中で最も有意です（`p = 8.9e-11`）。これは `QED` が重複した情報としてではなく、主に Model A の記述子に対する非線形・交互作用項として働いていることを示唆します。ただし Model B の改善のうち `QED` に帰属する部分は、この合成・交互作用効果として解釈すべきであり、`L05` の中で唯一、他 8 記述子と統計的に独立かつ論文のスクリーニング対象にも含まれていなかった `FractionCSP3` とは区別する必要があります。
+この構造的な重複にもかかわらず、代表 run における `QED` 自身の VIF は `1.14` であり、この README の他所で用いている中程度多重共線性のしきい値 `5` を大きく下回ります（比較: `TPSA` は `12.12`、`HBA` は `8.72`）。また `QED` の係数は `L05` 拡張 5 記述子の中で最も有意です（`p = 3.0e-11`）。これは `QED` が重複した情報としてではなく、主に Model A の記述子に対する非線形・交互作用項として働いていることを示唆します。ただし Model B の改善のうち `QED` に帰属する部分は、この合成・交互作用効果として解釈すべきであり、`L05` の中で唯一、他 8 記述子と統計的に独立かつ論文のスクリーニング対象にも含まれていなかった `FractionCSP3` とは区別する必要があります。
 
 ### Main takeaways
 
@@ -207,8 +220,8 @@ Delaney の METHOD 節は 9 個の候補パラメータをスクリーニング�
 
 | ファイル | 内容 |
 |---|---|
-| `README.md` | canonical English README |
-| `README.jp.md` | Japanese companion README |
+| `README.md` | 英語版 README |
+| `README.jp.md` | この README（日本語） |
 | `rp01_esol.m` | main reproduction script |
 | `lock_template.json` | runtime metadata と acceptance thresholds のスキーマ |
 | `repro/rp00_esol/` | 先行する baseline RP |

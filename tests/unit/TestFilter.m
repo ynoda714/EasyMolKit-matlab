@@ -1,5 +1,5 @@
 classdef TestFilter < matlab.unittest.TestCase
-% TestFilter  Unit tests for emk.filter.lipinski.
+% TestFilter  Unit tests for emk.filter.lipinski, veber, reos, and pains.
 %
 %   All tests that do NOT require RDKit are listed first so that
 %   validation-order errors surface early.
@@ -13,6 +13,12 @@ classdef TestFilter < matlab.unittest.TestCase
         failTbl
         % A mixed table: row 1 passes, row 2 fails
         mixedTbl
+        % Veber tables (NumRotatableBonds, TPSA)
+        veberPassTbl
+        veberFailTbl
+        % REOS tables (6-column subset)
+        reosPassTbl
+        reosFailTbl
     end
 
     methods (TestMethodSetup)
@@ -42,6 +48,28 @@ classdef TestFilter < matlab.unittest.TestCase
                 [1; 6], ...
                 [2; 11], ...
                 'VariableNames', {'MolWt', 'LogP', 'NumHDonors', 'NumHAcceptors'});
+
+            % Veber pass: RotBonds <= 10 AND TPSA <= 140
+            tc.veberPassTbl = table( ...
+                [5; 8], [80; 120], ...
+                'VariableNames', {'NumRotatableBonds', 'TPSA'});
+
+            % Veber fail: both criteria violated
+            tc.veberFailTbl = table( ...
+                [12; 15], [150; 200], ...
+                'VariableNames', {'NumRotatableBonds', 'TPSA'});
+
+            % REOS pass: all 6 criteria within range
+            tc.reosPassTbl = table( ...
+                [250; 400], [1.5; 2.0], [1; 2], [3; 5], [3; 5], [18; 30], ...
+                'VariableNames', {'MolWt','LogP','NumHDonors','NumHAcceptors', ...
+                                  'NumRotatableBonds','HeavyAtomCount'});
+
+            % REOS fail: all 6 criteria violated (MW<200, LogP>5, etc.)
+            tc.reosFailTbl = table( ...
+                [100; 600], [6; -6], [6; -1], [11; -1], [9; -1], [10; 55], ...
+                'VariableNames', {'MolWt','LogP','NumHDonors','NumHAcceptors', ...
+                                  'NumRotatableBonds','HeavyAtomCount'});
         end
     end
 
@@ -651,6 +679,253 @@ classdef TestFilter < matlab.unittest.TestCase
             result = emk.filter.lipinski(tbl);
             tc.verifyClass(result, "table");
             tc.verifyTrue(ismember("Pass_Ro5", result.Properties.VariableNames));
+        end
+    end
+
+    % ======================================================================
+    % TC-10: emk.filter.veber — validation (RDKit NOT required)
+    % ======================================================================
+    methods (Test)
+        function test_veber_nonTable_throwsInvalidInput(tc)
+            tc.verifyError(@() emk.filter.veber(42), ...
+                "emk:filter:veber:invalidInput");
+        end
+
+        function test_veber_missingNumRotatableBonds_throwsMissingColumns(tc)
+            t = tc.veberPassTbl;
+            t = removevars(t, "NumRotatableBonds");
+            tc.verifyError(@() emk.filter.veber(t), ...
+                "emk:filter:veber:missingColumns");
+        end
+
+        function test_veber_missingTPSA_throwsMissingColumns(tc)
+            t = tc.veberPassTbl;
+            t = removevars(t, "TPSA");
+            tc.verifyError(@() emk.filter.veber(t), ...
+                "emk:filter:veber:missingColumns");
+        end
+
+        function test_veber_returnsTable(tc)
+            result = emk.filter.veber(tc.veberPassTbl);
+            tc.verifyClass(result, "table");
+        end
+
+        function test_veber_appendsPassVeber(tc)
+            result = emk.filter.veber(tc.veberPassTbl);
+            tc.verifyTrue(ismember("Pass_Veber", result.Properties.VariableNames));
+        end
+
+        function test_veber_appendsViolationsVeber(tc)
+            result = emk.filter.veber(tc.veberPassTbl);
+            tc.verifyTrue(ismember("Violations_Veber", result.Properties.VariableNames));
+        end
+
+        function test_veber_allPass_passVeber_allTrue(tc)
+            result = emk.filter.veber(tc.veberPassTbl);
+            tc.verifyTrue(all(result.Pass_Veber));
+        end
+
+        function test_veber_allPass_violations_allZero(tc)
+            result = emk.filter.veber(tc.veberPassTbl);
+            tc.verifyEqual(result.Violations_Veber, zeros(height(tc.veberPassTbl), 1));
+        end
+
+        function test_veber_allFail_passVeber_allFalse(tc)
+            result = emk.filter.veber(tc.veberFailTbl);
+            tc.verifyTrue(~any(result.Pass_Veber));
+        end
+
+        function test_veber_allFail_violations_two(tc)
+            result = emk.filter.veber(tc.veberFailTbl);
+            tc.verifyEqual(result.Violations_Veber, 2 * ones(height(tc.veberFailTbl), 1));
+        end
+
+        function test_veber_boundary_rotBonds10_passes(tc)
+            t = table(10, 100, 'VariableNames', {'NumRotatableBonds','TPSA'});
+            result = emk.filter.veber(t);
+            tc.verifyTrue(result.Pass_Veber);
+        end
+
+        function test_veber_boundary_rotBonds11_fails(tc)
+            t = table(11, 100, 'VariableNames', {'NumRotatableBonds','TPSA'});
+            result = emk.filter.veber(t);
+            tc.verifyFalse(result.Pass_Veber);
+            tc.verifyEqual(result.Violations_Veber, 1);
+        end
+
+        function test_veber_boundary_tpsa140_passes(tc)
+            t = table(5, 140, 'VariableNames', {'NumRotatableBonds','TPSA'});
+            result = emk.filter.veber(t);
+            tc.verifyTrue(result.Pass_Veber);
+        end
+
+        function test_veber_boundary_tpsa141_fails(tc)
+            t = table(5, 141, 'VariableNames', {'NumRotatableBonds','TPSA'});
+            result = emk.filter.veber(t);
+            tc.verifyFalse(result.Pass_Veber);
+            tc.verifyEqual(result.Violations_Veber, 1);
+        end
+
+        function test_veber_rdkit_aspirin_passes(tc)
+            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
+            mol = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
+            tbl = emk.mol.toTable(mol);
+            result = emk.filter.veber(tbl);
+            tc.verifyTrue(result.Pass_Veber);
+        end
+    end
+
+    % ======================================================================
+    % TC-11: emk.filter.reos — validation (RDKit NOT required)
+    % ======================================================================
+    methods (Test)
+        function test_reos_nonTable_throwsInvalidInput(tc)
+            tc.verifyError(@() emk.filter.reos(42), ...
+                "emk:filter:reos:invalidInput");
+        end
+
+        function test_reos_missingMolWt_throwsMissingColumns(tc)
+            t = removevars(tc.reosPassTbl, "MolWt");
+            tc.verifyError(@() emk.filter.reos(t), ...
+                "emk:filter:reos:missingColumns");
+        end
+
+        function test_reos_missingHeavyAtomCount_throwsMissingColumns(tc)
+            t = removevars(tc.reosPassTbl, "HeavyAtomCount");
+            tc.verifyError(@() emk.filter.reos(t), ...
+                "emk:filter:reos:missingColumns");
+        end
+
+        function test_reos_returnsTable(tc)
+            result = emk.filter.reos(tc.reosPassTbl);
+            tc.verifyClass(result, "table");
+        end
+
+        function test_reos_appendsPassREOS(tc)
+            result = emk.filter.reos(tc.reosPassTbl);
+            tc.verifyTrue(ismember("Pass_REOS", result.Properties.VariableNames));
+        end
+
+        function test_reos_appendsViolationsREOS(tc)
+            result = emk.filter.reos(tc.reosPassTbl);
+            tc.verifyTrue(ismember("Violations_REOS", result.Properties.VariableNames));
+        end
+
+        function test_reos_allPass_passREOS_allTrue(tc)
+            result = emk.filter.reos(tc.reosPassTbl);
+            tc.verifyTrue(all(result.Pass_REOS));
+        end
+
+        function test_reos_allPass_violations_allZero(tc)
+            result = emk.filter.reos(tc.reosPassTbl);
+            tc.verifyEqual(result.Violations_REOS, zeros(height(tc.reosPassTbl), 1));
+        end
+
+        function test_reos_allFail_passREOS_allFalse(tc)
+            result = emk.filter.reos(tc.reosFailTbl);
+            tc.verifyTrue(~any(result.Pass_REOS));
+        end
+
+        function test_reos_boundary_mw200_passes(tc)
+            t = table(200, 1.0, 1, 3, 3, 18, ...
+                'VariableNames', {'MolWt','LogP','NumHDonors','NumHAcceptors', ...
+                                  'NumRotatableBonds','HeavyAtomCount'});
+            result = emk.filter.reos(t);
+            tc.verifyEqual(result.Violations_REOS(1), 0);
+        end
+
+        function test_reos_boundary_mw199_fails(tc)
+            t = table(199, 1.0, 1, 3, 3, 18, ...
+                'VariableNames', {'MolWt','LogP','NumHDonors','NumHAcceptors', ...
+                                  'NumRotatableBonds','HeavyAtomCount'});
+            result = emk.filter.reos(t);
+            tc.verifyEqual(result.Violations_REOS(1), 1);
+        end
+
+        function test_reos_rdkit_aspirin_fails(tc)
+            % Aspirin (MolWt=180, HA=13) violates REOS MolWt[200-500] and HA[15-50]
+            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
+            mol = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
+            tbl = emk.mol.toTable(mol);
+            result = emk.filter.reos(tbl);
+            tc.verifyFalse(result.Pass_REOS);
+        end
+
+        function test_reos_rdkit_ibuprofen_passes(tc)
+            % Ibuprofen: MolWt=206, HA=15, LogP~4, HBD=1, HBA=2, RB=4 -> all REOS pass
+            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
+            mol = emk.mol.fromSmiles("CC(C)Cc1ccc(cc1)C(C)C(=O)O");
+            tbl = emk.mol.toTable(mol);
+            result = emk.filter.reos(tbl);
+            tc.verifyTrue(result.Pass_REOS);
+        end
+    end
+
+    % ======================================================================
+    % TC-12: emk.filter.pains — validation and RDKit integration
+    % ======================================================================
+    methods (Test)
+        function test_pains_nonTable_throwsInvalidInput(tc)
+            tc.verifyError(@() emk.filter.pains(42), ...
+                "emk:filter:pains:invalidInput");
+        end
+
+        function test_pains_missingSMILES_throwsMissingColumns(tc)
+            t = table(300, 'VariableNames', {'MolWt'});
+            tc.verifyError(@() emk.filter.pains(t), ...
+                "emk:filter:pains:missingColumns");
+        end
+
+        function test_pains_rdkit_returnsTable(tc)
+            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
+            mol = emk.mol.fromSmiles("CCO");
+            tbl = emk.mol.toTable(mol);
+            result = emk.filter.pains(tbl);
+            tc.verifyClass(result, "table");
+        end
+
+        function test_pains_rdkit_appendsHasPains(tc)
+            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
+            mol = emk.mol.fromSmiles("CCO");
+            tbl = emk.mol.toTable(mol);
+            result = emk.filter.pains(tbl);
+            tc.verifyTrue(ismember("HasPains", result.Properties.VariableNames));
+        end
+
+        function test_pains_rdkit_appendsNumPainsAlerts(tc)
+            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
+            mol = emk.mol.fromSmiles("CCO");
+            tbl = emk.mol.toTable(mol);
+            result = emk.filter.pains(tbl);
+            tc.verifyTrue(ismember("NumPainsAlerts", result.Properties.VariableNames));
+        end
+
+        function test_pains_rdkit_ethanol_noAlerts(tc)
+            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
+            mol = emk.mol.fromSmiles("CCO");
+            tbl = emk.mol.toTable(mol);
+            result = emk.filter.pains(tbl);
+            tc.verifyFalse(result.HasPains);
+            tc.verifyEqual(result.NumPainsAlerts, 0);
+        end
+
+        function test_pains_rdkit_aspirin_noAlerts(tc)
+            % Aspirin is not a PAINS compound
+            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
+            mol = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
+            tbl = emk.mol.toTable(mol);
+            result = emk.filter.pains(tbl);
+            tc.verifyFalse(result.HasPains);
+        end
+
+        function test_pains_rdkit_knownPains_hasAlert(tc)
+            % Catechol (1,2-dihydroxybenzene) triggers catechol_A(92) PAINS alert
+            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
+            mol = emk.mol.fromSmiles("Oc1ccccc1O");  % catechol
+            tbl = emk.mol.toTable(mol);
+            result = emk.filter.pains(tbl);
+            tc.verifyTrue(result.HasPains);
+            tc.verifyGreaterThan(result.NumPainsAlerts, 0);
         end
     end
 end

@@ -1,4 +1,4 @@
-﻿classdef TestInitPython < matlab.unittest.TestCase
+classdef TestInitPython < matlab.unittest.TestCase
 % TestInitPython  Unit tests for src/+emk/+setup/initPython.m
 %
 % Run with:
@@ -10,8 +10,9 @@
 %   - Double-call guard fires BEFORE file check (TC4)
 %   - Python already loaded => silent return, no re-configuration (TC5-TC6)
 %   - Online mode => file check bypassed, notInstalled never thrown (TC7)
-%   - Track 2: external_path set (non-empty) => useExternal() called,
-%              not notInstalled (EXT1)
+%   - Track 2: external_path set (non-empty) but file absent => warning and
+%              fall back to Track 1; notInstalled when python_env absent
+%              (EXT1, ADR-007 rev.2)
 %   - Track 2: external_path empty => falls through to embedded python
 %              (Track 1), notInstalled when python_env absent (EXT2)
 %   - Track 2: external_path whitespace-only => treated as empty => Track 1,
@@ -195,14 +196,11 @@
         % EXT1-EXT3: Track 2 external_path detection (ADR-007)
         % ------------------------------------------------------------------
 
-        function test_externalPathSet_nonEmpty_desktop_callsUseExternal(tc)
-        % EXT1: When external_path is set to a non-empty string (via env var)
-        % on Desktop with Python NotLoaded, useExternal() must be called
-        % instead of the embedded Python path check.
-        %
-        % The path does not exist, so useExternal throws fileNotFound.
-        % This verifies that we reach useExternal (Track 2) and NOT the
-        % embedded python_env check (Track 1, which would throw notInstalled).
+        function test_externalPathSet_nonexistent_fallsBackToEmbedded(tc)
+        % EXT1 (ADR-007 rev.2): When external_path is a non-empty string (via
+        % env var) but the file does NOT exist, initPython must warn and fall
+        % back to Track 1 (embedded python_env check); useExternal() is NOT
+        % called.  With python_env also absent, notInstalled is thrown.
             tc.assumeTrue(strcmp(string(pyenv().Status), "NotLoaded"), ...
                 "Skipped: Python already loaded; guard fires before external_path check");
             setenv("MATLAB_ONLINE", "");
@@ -214,14 +212,13 @@
 
             ME = tc.captureError(@() emk.setup.initPython());
 
-            tc.assertNotEmpty(ME, "Expected an error since the path does not exist");
-            % Must NOT be notInstalled (that belongs to Track 1)
-            tc.verifyNotEqual(string(ME.identifier), ...
+            tc.assertNotEmpty(ME, "Expected notInstalled: both Track 2 and Track 1 paths are absent");
+            tc.verifyEqual(string(ME.identifier), ...
                 "emk:setup:initPython:notInstalled", ...
-                "Non-empty external_path must route to useExternal, not Track 1 notInstalled");
-            % Must be a useExternal error (Track 2 path was taken)
-            tc.verifySubstring(ME.identifier, "useExternal", ...
-                "Non-empty external_path: error must originate from useExternal()");
+                "Nonexistent external_path must fall back to Track 1 (not useExternal)");
+            tc.verifyThat(string(ME.identifier), ...
+                ~matlab.unittest.constraints.ContainsSubstring("useExternal"), ...
+                "useExternal must not be reached for a nonexistent external_path");
         end
 
         function test_externalPathEmpty_desktop_fallsBackToEmbedded(tc)

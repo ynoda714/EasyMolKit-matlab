@@ -1,20 +1,38 @@
 # Function Catalog — EasyMolKit
 
-> Compact reference for all 76 public functions across all modules.
+> Compact reference for the 74 public `emk.*` functions (plus 9 helpers in `src/config` and `src/util`).
 > Full signatures and error IDs → [function_reference.md](function_reference.md)
-> Japanese version → [function_catalog.ja.md](function_catalog.ja.md)
+> Japanese version → [function_catalog.ja.md](ja/function_catalog.ja.md)
 
 ---
 
-## emk.setup (12 functions)
+## emk.setup (30 functions)
 
 | Function | Summary |
 |---|---|
-| `install(PythonVersion="3.10")` | Deploy Embedded Python + RDKit to `python_env/` (Desktop only) |
-| `installOnline(Config=struct())` | Bootstrap pip and install RDKit on MATLAB Online |
+| `install(Config=struct(), PythonVersion="", Offline="")` | Deploy Embedded Python 3.14 + RDKit to `python_env/` (Desktop only) |
+| `bundleItems(compat)` | Build the pinned bundle inventory |
+| `formatRequirements(items)` | Format hash-pinned requirements |
+| `checkBundle(folder, items)` | Verify bundle files |
+| `downloadFile(url, path, Proxy="")` | Download a file |
+| `makeOfflineBundle(folder, ...)` | Create an offline bundle |
+| `buildDesktopCommands(plan, PythonExe, ...)` | Build Desktop pip commands |
+| `enableImportSiteText(raw)` | Enable `import site` in a `_pth` text |
+| `readDesktopState(embeddedDir)` | Read the state of an existing `python_env/` |
+| `decideDesktopAction(state, plan)` | Select the Desktop install action |
+| `formatSacGuidance()` | Format the Smart App Control hint |
+| `decideEnsureAction(isOnline, state, Force=false)` | Select setup action |
+| `ensure(Config=struct(), Force=false)` | Prepare RDKit for this session |
+| `smoke(Quiet=false)` | Check basic RDKit operations |
+| `formatReadyMessage(info)` | Format setup completion messages |
+| `formatSmokeSummary(checks)` | Format smoke check results |
+| `decideInstallPlan(matlabRelease, pythonVersion, platform, hasPip, writableDirs, ...)` | Decide an RDKit installation plan |
+| `buildOnlineCommands(plan, ...)` | Build Online installation commands |
+| `verifySha256(file, expected)` | Verify a file SHA-256 digest |
+| `installOnline(Config=struct(), PreferPersistent=false)` | Install RDKit and optional libraries into an Online target directory |
 | `initPython()` | Detect platform and configure `pyenv` (idempotent) |
-| `verify()` | Returns struct with `.python`, `.rdkit`, `.version`; never throws |
-| `installExtra(name)` | pip-install a Track 1 add-on into Embedded Python |
+| `verify(Quiet=false)` | Returns environment status; `Quiet=true` suppresses INFO logs, but retains warnings |
+| `installExtra(name)` | pip-install a Track 1 add-on (or the `"repro"` group) into Embedded Python; on Online, via `installOnline` |
 | `useExternal(pythonPath)` | Switch `pyenv` to an external CPython (Track 2; must be called before Python loads) |
 | `validate(Libraries=string.empty)` | Returns install-status table for all or specified libraries; never throws |
 | `recipe(name)` | Print installation recipe and license info to Command Window |
@@ -26,78 +44,69 @@
 
 ---
 
-## emk.mol (8 functions)
+## emk.mol (4 functions)
 
 | Function | Summary |
 |---|---|
 | `fromSmiles(smiles)` | Parse SMILES string → `py.rdkit.Chem.Mol` |
-| `toSmiles(mol)` | Canonical SMILES string from a Mol object |
 | `isValid(smiles)` | Returns `logical`; never throws (except `rdkitError`) |
 | `hasSubstruct(mol, query)` | SMARTS/Mol substructure match; cell input → `logical(1,N)` |
-| `toStruct(mol, Format="molblock")` | Mol → MATLAB struct (molblock or pickle format) |
-| `fromStruct(s)` | Reverse of `toStruct`; auto-detects molblock or pickle |
 | `toTable(mols, Properties=…)` | Cell of Mols → table (SMILES + selected descriptors) |
-| `scaffold(mol)` | Returns Bemis-Murcko scaffold as Mol |
 
 ---
 
-## emk.scaffold (3 functions)
+## emk.scaffold (2 functions)
 
 | Function | Summary |
 |---|---|
-| `genericMurcko(mol)` | Generic Murcko scaffold (all atoms C, all bonds single) → Mol |
 | `brics(mol)` | BRICS fragment decomposition → `string(1,N)` SMILES array (non-deterministic order) |
 | `rgroup(mols, coreSmiles)` | R-group decomposition → `[table, unmatchedIdx]` (Core, R1, R2… columns) |
 
 ---
 
-## emk.dataset (4 functions)
+## emk.dataset (8 functions)
 
 | Function | Summary |
 |---|---|
 | `esol(CacheDir="", ForceDownload=false)` | ESOL aqueous solubility dataset → table (~1128 compounds, `logS` column) |
 | `freesolv(CacheDir="", ForceDownload=false)` | FreeSolv solvation free energy → table (~643 compounds) |
+| `lipophilicity(CacheDir="", ForceDownload=false)` | Lipophilicity (LogD at pH 7.4) dataset → table (~4200 compounds, `LogD` column) |
 | `bbbp(CacheDir="", ForceDownload=false)` | BBBP blood-brain barrier permeability → table (~2050 compounds, `BBB` logical) |
+| `bace(CacheDir="", ForceDownload=false)` | BACE β-secretase inhibitor classification → table (1513 compounds, `Class` logical, `Model` scaffold split tag) |
 | `tox21(CacheDir="", ForceDownload=false)` | Tox21 toxicity → table (~7831 compounds, 12 double endpoint columns) |
+| `clintox(CacheDir="", ForceDownload=false)` | ClinTox two-task toxicity → table (~1484 compounds, `FDA_APPROVED` / `CT_TOX` logical columns) |
+| `chemblOralDrugs(CacheDir="", ForceDownload=false)` | ChEMBL approved oral drugs → table (~2000-4000 compounds, `SMILES`/`ChemblID`/`PrefName` columns); ChEMBL REST API |
 
 ---
 
-## emk.descriptor (10 functions)
+## emk.descriptor (5 functions)
 
 | Function | Summary |
 |---|---|
-| `molWeight(mol)` | Average molecular weight [g/mol] |
 | `calculate(mol, descriptorNames=<all10>)` | Compute up to 11 standard descriptors → struct |
 | `batchCalculate(mols, descriptorNames=<all10>)` | Multiple Mols → table (NaN for invalid rows) |
-| `mordred(mol, descriptorNames=[])` | ~1800 Mordred 2D descriptors → struct; requires `installExtra("mordred")` |
+| `mordred(mol, descriptorNames=[])` | All Mordred 2D descriptors (1613 in the tested version) → struct; requires `installExtra("mordred")` |
 | `mordredBatch(mols, descriptorNames=[])` | Batch Mordred computation → table; requires `installExtra("mordred")` |
-| `mordredNames()` | Returns sorted `string(1×N)` list of ~1800 available Mordred descriptor names |
-| `qed(mol)` | QED score ∈ [0,1] — drug-likeness composite (8-property desirability function) |
-| `saScore(mol)` | SA Score ∈ [1,10] — synthetic accessibility (lower = easier to synthesise) |
-| `bcut(mol)` | BCUT2D descriptors → `double(1,8)` (MWHI/MWLOW/CHGHI/CHGLO/LOGPHI/LOGPLOW/MRHI/MRLOW) |
-| `fragmentCount(mol)` | Ring and functional group fragment counts → struct (11 fields) |
+| `mordredNames()` | Returns sorted `string(1×N)` list of the available Mordred descriptor names (1613 in the tested version) |
 
 **Standard descriptors** (`all10`): `MolWt`, `ExactMolWt`, `LogP`, `TPSA`, `NumHAcceptors`, `NumHDonors`,
 `NumRotatableBonds`, `RingCount`, `FractionCSP3`, `HeavyAtomCount`. `MolFormula` available on explicit request.
 
 ---
 
-## emk.fingerprint (3 functions)
+## emk.fingerprint (2 functions)
 
 | Function | Summary |
 |---|---|
 | `morgan(mol, Radius=2, NBits=2048)` | Morgan (ECFP4) fingerprint → `py.rdkit.DataStructs.ExplicitBitVect` |
-| `maccs(mol)` | 167-bit MACCS keys fingerprint |
 | `toArray(fp)` | Convert fingerprint → `logical(1,N)` MATLAB array |
 
 ---
 
-## emk.similarity (4 functions)
+## emk.similarity (2 functions)
 
 | Function | Summary |
 |---|---|
-| `tanimoto(fp1, fp2)` | Tanimoto coefficient ∈ [0, 1] |
-| `dice(fp1, fp2)` | Dice coefficient ∈ [0, 1] |
 | `rankBy(queryFp, dbFps, N=Inf, Metric="tanimoto")` | Rank database FPs by similarity; returns `.Indices`, `.Scores`, `.Metric` |
 | `matrix(fps, Metric="tanimoto")` | N×N symmetric pairwise similarity matrix |
 
@@ -221,3 +230,16 @@ REOS requires: `MolWt`, `LogP`, `NumHDonors`, `NumHAcceptors`, `NumRotatableBond
 | `logSection(scriptId, label, layer)` | Section banner for tutorial scripts |
 | `makeRunDir(Prefix="", BaseDir="result/runs")` | Create timestamped run directory; never use `mkdir` directly |
 | `resolveProjectRoot()` | 3-stage fallback to locate and `cd` to project root |
+
+Setup validation covers eight standard libraries; optional packages include standalone scipy and gemmi.
+
+---
+
+## Internal functions (not public API)
+
+Not part of the public API; no compatibility guarantee. You do not need to call them directly.
+
+| Function | Summary |
+|---|---|
+| `emk.util.rdkitModule()` | Returns a struct of RDKit submodule references, imported once per session and cached |
+| `emk.setup.expandUseCases(cfg)` | Expands `cfg.useCase.*` group flags into `cfg.optionalLibraries.*` (called automatically by `install` / `installOnline`) |

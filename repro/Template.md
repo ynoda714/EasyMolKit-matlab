@@ -1,28 +1,20 @@
 # RP<XX>: <Title> — Standard Reproduction Template (RF01)
 
 > **Purpose**: RF01 standard reproduction template. Every reproduction study must follow this structure.
-> Established in M-REPRO-FOUND (2026-06-19) based on lessons from RP00. RF03/RF04 were formally defined in M-REPRO-AUDIT C1/C2 (2026-06-22).
-> Header wording last synchronized with the RP00–RP07 public release set (`v1.4.2`, 2026-07-04).
 > Use `README.md` as the English canonical README and `README.jp.md` as the Japanese companion, with mutual links between them.
 > The two README files should, in principle, remain symmetric in section order, table granularity, and covered content.
-
-> **How to find candidate papers**: AnyResearch (with OpenAlex integration) can be used
-> to systematically search for papers suitable for chemoinformatics reproduction work.
-> See AnyResearch `docs/workflows/repro_discovery.md` for the workflow.
-
----
 
 ## Reproduction Framework Summary (RF00–RF04)
 
 | # | Name | Definition | Main artifact |
 |---|---|---|---|
-| RF00 | Paper selection criteria | Scoring policy for choosing target papers | `docs/algorithms/repro_selection.md` |
+| RF00 | Paper selection criteria | Scoring policy for choosing target papers | — |
 | RF01 | Reproduction template | This document (README structure and descriptor definition table) | `repro/Template.md` / `repro/Template.jp.md` |
 | RF02 | Version lock | Record runtime environment in `lock_snapshot.json` | `emk.setup.snapshot()` / `emk.setup.lockfile()` |
 | RF03 | Verification criteria | Three-category validation of evaluation metrics (see below) | `emk.repro.verify()` |
 | RF04 | External reproduction protocol | Procedure for external contributors to submit a reproduction (see below) | `CONTRIBUTING.md` |
 
-### RF03 Verification Categories (M-REPRO-AUDIT C1)
+### RF03 Verification Categories
 
 | Category | Name | Content | Impact on RP PASS |
 |---|---|---|---|
@@ -31,10 +23,8 @@
 | **Cat C** | Implementation sanity | Mathematical correctness sanity checks (e.g., SHAP Spearman ρ) | **Required when applicable** |
 
 > **RP PASS rule**: All Cat A checks must pass, and all Cat C checks must pass when applicable. Cat B is recorded as contextual information for comparative studies.
->
-> **Cat B policy for `_rev` scripts (design fixed)**: Before/after comparisons reported by revised scripts (`_rev`) via `logInfo` are treated as Cat B reference information. They do not become PASS/FAIL gates. The purpose of a revision is to restore fairness (remove bias, fix leakage), not necessarily to improve headline accuracy, so PASS is retained even if revised AUC is lower than the original.
 
-### RF04 External Reproduction Protocol (M-REPRO-AUDIT C2)
+### RF04 External Reproduction Protocol
 
 **Definition of RF04 compliance**: An RP is recognized as externally reproducible only when all three requirements below are met.
 
@@ -48,75 +38,25 @@
 
 ---
 
-## Script Authoring Checklist (developer-only; do not include in per-RP README)
+## Key Takeaway
 
-> **Basis**: A cross-review of fixes across RP00–RP07 showed that the following 10 categories of issues recurred independently in multiple RP scripts (extracted on 2026-06-25).
-> Check this list immediately after scaffolding a new RP script, and satisfy it from the initial implementation.
+- (conclusion: the main result and what it does and does not show)
 
-### A — Reproducibility and RNG management
+---
 
-- [ ] Place `rng(seed)` immediately before `cvpartition` (declaring it only in Section 0 is insufficient)
-- [ ] At the start of each Python fold loop: `torch.manual_seed(seed+fold_idx)` and `np.random.seed(seed+fold_idx)`
-- [ ] For DataLoader: specify `generator=torch.Generator().manual_seed(seed+fold_idx)`
-- [ ] Immediately before model loading (`from_pretrained`, etc.): place `random.seed(seed)`
+## Run It
 
-### B — NaN and data-quality guards
+After setup (`docs/quickstart.md`), open MATLAB with the project root as the current folder.
 
-- [ ] Exclude rows with any missing descriptor in one pass: `any(ismissing(descTbl), 2)`
-- [ ] On the Python side: check `notna()` before `MolFromSmiles`
-- [ ] For per-molecule conversion failures: initialize with NaN + `try/except` + `logWarn` fallback
+```matlab
+run("repro/rp<XX>_<name>/rp<XX>_<name>.m")
+```
 
-### C — File handles and figure management
-
-- [ ] Wrap `fopen/fprintf/fclose` in `try/finally` (or replace with `writelines`)
-- [ ] Immediately after `fopen`, guard with `if fid == -1; error(...); end`
-- [ ] After `saveas`, call `close(fig)` to avoid accumulating windows during repeated section runs
-- [ ] Guarantee figure close with `try/finally`
-
-### D — Metric definition precision
-
-- [ ] For CV R², baseline = `mean(y_all)` (global). Per-fold local mean is not allowed
-- [ ] Training RMSE = `sqrt(RSS/n)` (biased). `sqrt(mdl.MSE)` is not allowed because it uses RSS/(n−p−1)
-- [ ] RF03 pass condition is the logical AND across relevant models: `resA.pass && resB.pass`
-- [ ] Compute OOF RMSE after concatenating predictions from all folds (not as a mean of fold metrics)
-
-### E — Path and `runDir` consistency
-
-- [ ] Use the return value of `makeRunDir` as `runDir`; do not introduce `absRunDir`
-- [ ] At the start of any section that references `runDir`, guard with `if ~exist('runDir','var'); error(...); end`
-- [ ] Call `makeRunDir` at the start of the result-saving section (not in a visualization section)
-
-### F — `batchMorganFP_` / IPC validation
-
-- [ ] Pass IPC input as a list object directly (concatenated-string IPC is forbidden)
-- [ ] On the Python side: `assert len(bits) == n_molecules * n_bits` before reshape
-- [ ] On the MATLAB side: add a per-molecule length check before reshape
-
-### G — Data leakage prevention (XAI / CV workflows)
-
-- [ ] For SHAP `LinearExplainer`, use `X_tr` only as background (never mix in test data)
-- [ ] Pass an unfitted estimator to `cross_val_score`
-- [ ] Explicitly separate CV scope and evaluation scope (for example, 80/20 split -> CV on train side only)
-
-### H — Hyperparameter explicitness
-
-- [ ] For `fitrlinear`, explicitly set `Lambda=1.0` (avoid MATLAB-version-dependent defaults)
-- [ ] For `TreeBagger`, explicitly set `'OOBPrediction','off'` on all models
-- [ ] Pass all model hyperparameters explicitly; do not rely on defaults
-
-### I — Python core robustness
-
-- [ ] Catch exceptions with `try/except` and always return JSON like `{"success": false, "error": "..."}`
-- [ ] For PyTorch, standardize on `.detach().numpy()` (PyTorch >= 2.0 compatible)
-- [ ] If `max_len` is variable, auto-scale with `batch_size = max(1, 32*128//max_len)`
-
-### J — README synchronization
-
-- [ ] Create the English README (`README.md`) and the Japanese README (`README.jp.md`) at the same time
-- [ ] Keep heading order, table columns, and covered content symmetric between languages
-- [ ] Reflect post-run Result values and record the revision date
-- [ ] Keep the section table aligned with the actual code structure (section numbers and descriptions must match)
-- [ ] Declare all RF03/RF04 metric fields in `lock_template.json` (single source of truth)
+| Item | Details |
+|---|---|
+| Extra libraries | (none, or the setup call to run once) |
+| Run time | (measured time and where it was measured) |
+| Main difference from the paper | (one sentence) |
 
 ---
 
@@ -139,9 +79,9 @@ Actual versions are recorded in `result/runs/<timestamp>/lock_snapshot.json` aft
 
 | Item | Requirement |
 |---|---|
-| MATLAB | R2025a or later |
-| Python | 3.10 (EasyMolKit Embedded Python) |
-| RDKit | Specify version (e.g., 2022.03 or later) |
+| MATLAB | R2026b |
+| Python | 3.14 (EasyMolKit Embedded Python) |
+| RDKit | Specify version (e.g., 2026.09.3) |
 | Toolbox | List required toolboxes |
 
 ### Descriptor Definitions (RF01 Required)
@@ -176,8 +116,6 @@ For each descriptor used in the reproduction, specify the following three items.
 ```
 repro/rp<XX>_<name>/rp<XX>_<name>.m
 ```
-
-**How to run**: Open MATLAB with the project root as CWD and run with Ctrl+Enter (section by section).
 
 | Section | Content |
 |---|---|
@@ -242,7 +180,7 @@ repro/rp<XX>_<name>/rp<XX>_<name>.m
 |---|---|
 | (type of difference) | (details and impact) |
 
-### Lessons Learned (handoff to subsequent RP / M-REPRO-FOUND)
+### Lessons Learned (handoff to subsequent RP)
 
 - [ ] (lesson / open issue)
 

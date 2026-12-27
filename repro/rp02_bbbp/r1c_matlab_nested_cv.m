@@ -4,7 +4,7 @@
 % when given freedom to select its own optimal Lambda.
 %
 % Section 3a: Fixed-Lambda sweep (lbfgs, same outer folds as sklearn)
-%   Scans Lambda grid [100 → 1/n] to find MATLAB's best Lambda for lbfgs.
+%   Scans Lambda grid [100 -> 1/n] to find MATLAB's best Lambda for lbfgs.
 %
 % Section 3b: MATLAB nested CV (apples-to-apples with sklearn)
 %   Outer: same 5-fold splits as sklearn (res.outer_fold_indices).
@@ -79,7 +79,7 @@ logSection("R1C", "Section 3a: Fixed-Lambda lbfgs sweep", "MATLAB Nested CV");
 % Lambda grid covers sklearn C grid (Lambda=1/C) plus very weak regularization.
 % C grid used in sklearn: [0.01, 0.05, 0.1, 0.5, 1.0, 2.0, 5.0]
 % Equivalent Lambda:      [100,  20,   10,  2,   1,   0.5, 0.2]
-% Plus Lambda=1/n (≈ 0.0005) = sklearn C≈2039, historical default.
+% Plus Lambda=1/n (~ 0.0005) = sklearn C~2039, historical default.
 n = size(X, 1);
 LAMBDA_GRID = [100, 20, 10, 2, 1, 0.5, 0.2, 1/n];
 
@@ -106,7 +106,7 @@ for li = 1:numel(LAMBDA_GRID)
     marker = "";
     if abs(lam - 10) < 1e-9;  marker = "  <- R1-B result";  end
     if abs(lam - 1/n) < 1e-9; marker = "  <- historical default (Lambda=1/n)"; end
-    logInfo("  Lambda=%-8.4g (C≈%-6.3g): AUC=%.4f +/-%.4f  gap=%+.4f%s", ...
+    logInfo("  Lambda=%-8.4g (C~%-6.3g): AUC=%.4f +/-%.4f  gap=%+.4f%s", ...
         lam, cEq, mu, sig, sklearnAUC - mu, marker);
 end
 
@@ -176,7 +176,7 @@ for k = 1:nFolds
     aucsNested(k)     = aucK;
     bestLamNested(k)  = bestLam;
     innerAUCNested(k) = bestInnerAUC;
-    logInfo("  fold %d: AUC=%.4f  best_Lambda=%.4g (C≈%.3g)  inner_AUC=%.4f  sklearn=%.4f", ...
+    logInfo("  fold %d: AUC=%.4f  best_Lambda=%.4g (C~%.3g)  inner_AUC=%.4f  sklearn=%.4f", ...
         k, aucK, bestLam, 1/bestLam, bestInnerAUC, res.fold_results(k).test_auc);
 end
 

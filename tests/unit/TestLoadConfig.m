@@ -1,4 +1,4 @@
-﻿classdef TestLoadConfig < matlab.unittest.TestCase
+classdef TestLoadConfig < matlab.unittest.TestCase
 % TestLoadConfig  Unit tests for src/config/emkLoadConfig.m
 %
 % Run with:
@@ -25,32 +25,32 @@
         end
 
         % ------------------------------------------------------------------
-        function test_defaults_pythonVersion(tc)
-        % Default Python version is 3.10
-            setenv("EMK_PYTHON_VERSION", "");
+        function test_defaults_noVersionFields(tc)
+        % Python and RDKit versions are pinned in config/compat.json
+        % (ADR-009, ADR-012); cfg must not carry version fields.
             cfg = emkLoadConfig();
-            tc.verifyEqual(cfg.python.version, "3.10");
+            tc.verifyFalse(isfield(cfg.python, "version"), ...
+                "cfg.python.version was removed (compat.json is the source)");
+            tc.verifyFalse(isfield(cfg.rdkit, "version"), ...
+                "cfg.rdkit.version was removed (compat.json is the source)");
         end
 
         % ------------------------------------------------------------------
-        function test_defaults_rdkitVersion(tc)
-        % Default RDKit version is set and non-empty string.
-        % verifyClass confirms the conversion codepath returns a MATLAB string
-        % (not a char or numeric), mirroring the string-priority policy.
+        function test_defaults_executionMode(tc)
+        % Default execution mode is a non-empty MATLAB string.
+            setenv("EMK_PYTHON_EXECUTION_MODE", "");
             cfg = emkLoadConfig();
-            tc.verifyClass(cfg.rdkit.version, "string", ...
-                "rdkit.version must be a MATLAB string");
-            tc.verifyNotEmpty(cfg.rdkit.version, ...
-                "rdkit.version must be non-empty");
+            tc.verifyClass(cfg.python.execution_mode, "string");
+            tc.verifyEqual(cfg.python.execution_mode, "OutOfProcess");
         end
 
         % ------------------------------------------------------------------
-        function test_envVar_overridesPythonVersion(tc)
-        % EMK_PYTHON_VERSION env var overrides python.version
-            setenv("EMK_PYTHON_VERSION", "3.11");
-            tc.addTeardown(@() setenv("EMK_PYTHON_VERSION", ""));
+        function test_envVar_overridesExecutionMode(tc)
+        % EMK_PYTHON_EXECUTION_MODE env var overrides python.execution_mode
+            setenv("EMK_PYTHON_EXECUTION_MODE", "InProcess");
+            tc.addTeardown(@() setenv("EMK_PYTHON_EXECUTION_MODE", ""));
             cfg = emkLoadConfig();
-            tc.verifyEqual(cfg.python.version, "3.11");
+            tc.verifyEqual(cfg.python.execution_mode, "InProcess");
         end
 
         % ------------------------------------------------------------------
@@ -112,7 +112,7 @@
             mkdir(cfgDir);
             tc.addTeardown(@() rmdir(tmpDir, "s"));
 
-            json = '{"python":{"version":"3.9"},"rdkit":{"version":"2023.03.1","auto_init":true},"runtime":{"eval_mode":"prod","text_only_mode":true},"output":{"root_dir":"result/intermediate"},"run":{"root_dir":"result/runs","publish_latest":true}}';
+            json = '{"python":{"version":"3.9"},"rdkit":{"version":"2023.03.1","auto_init":true},"runtime":{"eval_mode":"ref","text_only_mode":true},"output":{"root_dir":"result/intermediate"},"run":{"root_dir":"result/runs","publish_latest":true}}';
             fid = fopen(fullfile(cfgDir, "settings.json"), "w");
             fprintf(fid, "%s", json);
             fclose(fid);
@@ -123,8 +123,10 @@
             addpath(genpath(fullfile(prevDir, "src")));
 
             cfg = emkLoadConfig();
-            tc.verifyEqual(cfg.python.version, "3.9");
-            tc.verifyEqual(cfg.rdkit.version, "2023.03.1");
+            tc.verifyEqual(cfg.runtime.eval_mode, "ref");
+            % Obsolete version keys are ignored (compat.json is the source).
+            tc.verifyFalse(isfield(cfg.python, "version"));
+            tc.verifyFalse(isfield(cfg.rdkit, "version"));
         end
 
         % ------------------------------------------------------------------
@@ -149,7 +151,7 @@
 
             cfg = emkLoadConfig();
             tc.verifyFalse(isfield(cfg, "_comment"), "_comment key must not appear in cfg");
-            tc.verifyEqual(cfg.python.version, "3.10");
+            tc.verifyFalse(isfield(cfg.python, "version"));
         end
 
         % ------------------------------------------------------------------
@@ -207,6 +209,32 @@
                 "biopython version must be a MATLAB string");
             tc.verifyGreaterThan(strlength(cfg.extraLibraries.biopython), 0, ...
                 "biopython version must be non-empty");
+        end
+
+        % ------------------------------------------------------------------
+        function test_defaults_noDockingFlags(tc)
+        % ADR-014: docking use case and its libraries were removed.
+            cfg = emkLoadConfig();
+            tc.verifyFalse(isfield(cfg.useCase, "docking"), ...
+                "cfg.useCase.docking was removed (ADR-014)");
+            for nm = ["meeko", "vina", "pdbfixer"]
+                tc.verifyFalse(isfield(cfg.optionalLibraries, nm), ...
+                    "cfg.optionalLibraries." + nm + " was removed (ADR-014)");
+            end
+        end
+
+        % ------------------------------------------------------------------
+        function test_expandUseCases_staleDockingFlag_isIgnored(tc)
+        % A stale cfg.useCase.docking = true (old settings.json) must not
+        % turn on any docking library and must not raise an error.
+            cfg = emkLoadConfig();
+            cfg.useCase.docking = true;
+            cfg = emk.setup.expandUseCases(cfg);
+            for nm = ["meeko", "vina", "pdbfixer"]
+                tc.verifyFalse(isfield(cfg.optionalLibraries, nm) && ...
+                    cfg.optionalLibraries.(nm), ...
+                    nm + " must stay off for a stale docking flag");
+            end
         end
 
     end

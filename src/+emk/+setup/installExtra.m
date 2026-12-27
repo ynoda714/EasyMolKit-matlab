@@ -1,12 +1,12 @@
-﻿function installExtra(name, options)
+function installExtra(name, options)
 % installExtra  Install a Track 1 optional library into Embedded Python.
 %
 %   emk.setup.installExtra(name)
 %   emk.setup.installExtra(name, Config=cfg)
 %
-%   Installs a Pure Python library into the repo-local Embedded Python
-%   environment (python_env/) using pip.  Desktop only; MATLAB Online is
-%   not supported because Embedded Python is not available there.
+%   Installs a Python library into the repo-local Embedded Python
+%   environment (python_env/) using pip.  On MATLAB Online the request is
+%   passed to emk.setup.installOnline (pip --target; ADR-020).
 %
 %   The pinned version is read from cfg.extraLibraries.<name> (when Config
 %   is supplied) or from config/settings.json > extraLibraries.<name>.
@@ -16,13 +16,19 @@
 %     "pubchempy"       - PubChem REST API client (MIT, ~1 MB)
 %     "mordred"         - 1800+ molecular descriptors (mordredcommunity, BSD-3, ~5 MB)
 %     "biopython"       - PDB / sequence analysis (Biopython License, ~50 MB)
-%     "meeko"           - Ligand PDBQT preparation for AutoDock Vina (LGPL-2.1, ~1 MB)
-%     "vina"            - AutoDock Vina docking engine Python API (Apache-2.0, ~30 MB)
-%     "pdbfixer"        - PDB structure preparation; auto-installs openmm (MIT, ~70 MB)
-%     "torch"           - PyTorch CPU-only (BSD-3, ~800 MB)  -- required for R08, R09
+%     "torch"           - PyTorch CPU-only (BSD-3, ~800 MB)  -- used for machine learning
 %     "torch_geometric" - PyG graph neural networks (MIT)    -- requires torch
-%     "transformers"    - HuggingFace Transformers (Apache-2.0) -- for R09
+%     "transformers"    - HuggingFace Transformers (Apache-2.0) -- for individual use
 %     "datasets"        - HuggingFace Datasets (Apache-2.0, ~50 MB) -- pairs with transformers
+%     "scipy"           - SciPy (BSD-3)
+%     "pandas"          - pandas (BSD-3)
+%     "scikit_learn"    - scikit-learn (BSD-3; "scikit-learn" is accepted too)
+%     "shap"            - SHAP (MIT)
+%     "onnx"            - ONNX (Apache-2.0)
+%     "onnxscript"      - ONNX Script (MIT) -- needed by torch.onnx.export (RP04 f1a)
+%     "repro"           - everything the reproductions (repro/) need: scipy,
+%                         pandas, scikit_learn, shap, onnx, onnxscript, torch,
+%                         torch_geometric, transformers, datasets (~1.5 GB)
 %
 %   Arguments:
 %     name    (1,1) string - library name (see above)
@@ -30,7 +36,6 @@
 %                            When omitted, emkLoadConfig() is called internally.
 %
 %   Error IDs:
-%     emk:setup:installExtra:notDesktop         - called on MATLAB Online
 %     emk:setup:installExtra:unknownLibrary     - unsupported name
 %     emk:setup:installExtra:installFailed      - pip install failed
 %     emk:setup:installExtra:importVerifyFailed - import check failed
@@ -44,22 +49,43 @@
 
     % STEP 1: Validate library name (platform-independent; unknownLibrary before
     % any platform check so the caller gets the most precise error first).
-    info = resolveLibInfo_(name);
-
-    % STEP 2: Desktop-only guard (valid library names only reach here)
-    if emk.util.isOnline()
-        error("emk:setup:installExtra:notDesktop", ...
-            "installExtra() requires Embedded Python (Desktop only).\n" + ...
-            "On MATLAB Online, install packages manually:\n" + ...
-            "  !~/.local/bin/pip install --user <package>");
+    name = strrep(name, "-", "_");     % "scikit-learn" -> "scikit_learn"
+    isGroup = (name == "repro");
+    if isGroup
+        groupCfg = emk.setup.expandUseCases(struct("useCase", struct("repro", true)));
+        libs = string(fieldnames(groupCfg.optionalLibraries))';
+    else
+        info = resolveLibInfo_(name);
+        libs = name;
     end
 
-    % STEP 3: Locate Embedded Python executable
     if isempty(fieldnames(options.Config))
         cfg = emkLoadConfig();   % no Config supplied -- load from file/defaults
     else
         cfg = options.Config; % use caller-supplied config (avoids re-load)
     end
+
+    % STEP 2: MATLAB Online -- hand over to installOnline (pip --target; ADR-020)
+    if emk.util.isOnline()
+        cfg.useCase = struct();
+        cfg.optionalLibraries = struct();
+        for lib = libs
+            cfg.optionalLibraries.(lib) = true;
+        end
+        emk.setup.installOnline(Config=cfg);
+        return;
+    end
+
+    % A group is installed library by library, in order.
+    if isGroup
+        logInfo("installExtra: Installing group 'repro' (%d libraries; torch is large).", numel(libs));
+        for lib = libs
+            emk.setup.installExtra(lib, Config=cfg);
+        end
+        return;
+    end
+
+    % STEP 3: Locate Embedded Python executable
     projectRoot = fileparts(fileparts(fileparts(fileparts(mfilename("fullpath")))));
     pyExe       = fullfile(projectRoot, cfg.python.embedded_dir, "python.exe");
 
@@ -77,36 +103,8 @@
         pipSpec = info.pipName;
     end
 
-    % vina has no Windows wheels on PyPI -- redirect immediately rather than
-    % attempting a futile source build that requires Boost C++.
-    % Return normally (no error) so callers can continue installing other libraries.
-    if name == "vina" && ispc()
-        logWarn("installExtra: vina has no pre-built Windows wheels on PyPI.");
-        logWarn("installExtra: Use MATLAB Online for docking workflows.");
-        emk.setup.recipe("docking");
-        return;
-    end
-
-    % pdbfixer requires openmm, whose _openmm.pyd is blocked by Windows Smart App
-    % Control (SAC).  This is a Windows security policy that cannot be bypassed in
-    % code.  Return normally so callers can continue with other libraries.
-    if name == "pdbfixer" && ispc()
-        logWarn("installExtra: pdbfixer requires openmm, which is blocked by Windows Smart App Control.");
-        logWarn("installExtra: Use MATLAB Online for docking workflows.");
-        emk.setup.recipe("docking");
-        return;
-    end
-
     if name == "torch"
         logWarn("installExtra: torch CPU-only is a large download (~800 MB). This may take several minutes.");
-    elseif name == "pdbfixer"
-        logWarn("installExtra: pdbfixer automatically installs openmm (~70 MB). This may take a few minutes.");
-    elseif name == "meeko"
-        % LGPL-2.1: dynamic import from EasyMolKit (MIT) is safe.
-        % See docs/compliance.md CL-7 for full usage rationale.
-        logWarn("installExtra: meeko is licensed under LGPL-2.1. " + ...
-            "Dynamic import from EasyMolKit (MIT) is safe. " + ...
-            "See docs/compliance.md CL-7 for details.");
     end
     logInfo("installExtra: Installing %s (%s) ...", name, pipSpec);
 
@@ -122,21 +120,6 @@
         return;
     end
 
-    % meeko requires gemmi (Mozilla Public License 2.0) which is not declared
-    % as a pip dependency in some meeko versions.  Pre-install it explicitly.
-    if name == "meeko"
-        logInfo("installExtra: Pre-installing gemmi (required by meeko) ...");
-        cmdGemmi = ['"', char(pyExe), '" -m pip install gemmi' ...
-            ' --no-warn-script-location', char(proxyArg)];
-        [gStatus, gOut] = system(cmdGemmi);
-        if gStatus ~= 0
-            error("emk:setup:installExtra:installFailed", ...
-                "pip install gemmi (meeko pre-dep) failed (exit code %d):\n%s", ...
-                gStatus, gOut);
-        end
-        logInfo("installExtra: gemmi installed successfully.");
-    end
-
     pipSuffixStr = "";
     if strlength(info.pipSuffix) > 0
         pipSuffixStr = " " + info.pipSuffix;
@@ -146,19 +129,8 @@
     [status, output] = system(cmd);
 
     if status ~= 0
-        vinaHint = "";
-        if name == "vina" && ispc()
-            vinaHint = newline() + newline() + ...
-                "HINT: AutoDock Vina Python bindings (vina) have no pre-built Windows " + newline() + ...
-                "wheels on PyPI (Linux/macOS only). Options:" + newline() + ...
-                "  1. Use the standalone Windows binary from GitHub Releases:" + newline() + ...
-                "       https://github.com/ccsb-scripps/AutoDock-Vina/releases" + newline() + ...
-                "  2. Install via conda-forge (requires Anaconda/Miniconda):" + newline() + ...
-                "       conda install -c conda-forge vina" + newline() + ...
-                "  3. Run docking on Linux/macOS or WSL2 where the wheel is available.";
-        end
         error("emk:setup:installExtra:installFailed", ...
-            "pip install %s failed (exit code %d):\n%s%s", pipSpec, status, output, vinaHint);
+            "pip install %s failed (exit code %d):\n%s", pipSpec, status, output);
     end
 
     logInfo("installExtra: %s installed successfully.", name);
@@ -167,8 +139,8 @@
     % pip-downloaded .pyd and .dll files may carry a Zone.Identifier alternate
     % data stream (set by browsers / some download managers).  Unblock-File
     % removes the zone marker without altering the file content.
-    % Note: Smart App Control (SAC) reputation-based blocking is a separate
-    % mechanism and requires disabling SAC in Windows Settings.
+    % Note: Smart App Control (SAC) blocking is a separate mechanism that
+    % this step cannot clear (see emk.setup.formatSacGuidance).
     unblockPydFiles_(pyExe);
 
     % Write/refresh sitecustomize.py so every Python session (including the
@@ -185,16 +157,11 @@
         hint = "";
         if ispc() && contains(vout, char([12450 12503 12522 12465 12540 12471 12519 12531 21046 24481 12509 12522 12471 12540]))
             % char([...]) = Japanese: 'Application Control Policy' (Windows JA-JP SAC error)
-            hint = newline() + newline() + ...
-                "HINT: Smart App Control (SAC) is blocking an unsigned .pyd file." + newline() + ...
-                "To fix: Settings > Windows Security > App & Browser Control" + newline() + ...
-                "  > Smart App Control > Off  (permanent; cannot revert to Evaluation)." + newline() + ...
-                "After turning SAC off, re-run emk.setup.installExtra(""" + name + """) " + ...
-                "-- no reinstallation needed.";
-        elseif ispc() && (contains(vout, "DLL load failed") || contains(vout, "_openmm"))
+            hint = newline() + newline() + join(emk.setup.formatSacGuidance(), newline());
+        elseif ispc() && contains(vout, "DLL load failed")
             hint = newline() + newline() + ...
                 "HINT: A native DLL dependency could not be loaded." + newline() + ...
-                "If the library uses OpenMM (e.g. pdbfixer), try:" + newline() + ...
+                "Try the following:" + newline() + ...
                 "  1. Install Microsoft Visual C++ Redistributable (2019 or later):" + newline() + ...
                 "       https://aka.ms/vs/17/release/vc_redist.x64.exe" + newline() + ...
                 "  2. Restart MATLAB and re-run emk.setup.installExtra(""" + name + """).";
@@ -232,32 +199,28 @@ function info = resolveLibInfo_(name)
             info = struct(pipName="transformers",       importName="transformers",    pipSuffix="");
         case "datasets"
             info = struct(pipName="datasets",            importName="datasets",        pipSuffix="");
-        case "meeko"
-            % LGPL-2.1: Python dynamic import does not trigger copyleft.
-            % See docs/compliance.md CL-7 for usage rationale.
-            info = struct(pipName="meeko",              importName="meeko",           pipSuffix="");
         case "gemmi"
-            % gemmi is a pre-requisite of meeko (not declared as a pip dependency
-            % in some versions of meeko).  Can also be installed standalone.
             info = struct(pipName="gemmi",              importName="gemmi",           pipSuffix="");
-        case "vina"
-            % vina has no Windows wheels on PyPI (Linux/macOS only).
-            % On Windows, installExtra redirects to recipe("vina") before reaching here.
-            % --only-binary :all: prevents a futile source build on Linux if wheel is absent.
-            info = struct(pipName="vina",               importName="vina",            pipSuffix="--only-binary :all:");
-        case "pdbfixer"
-            % pdbfixer automatically installs openmm >= 8.2 as a dependency.
-            % openmm: MIT + LGPL; dynamic import is safe for MIT projects.
-            info = struct(pipName="pdbfixer",           importName="pdbfixer",        pipSuffix="");
         case "scipy"
             info = struct(pipName="scipy",               importName="scipy",           pipSuffix="");
+        case "pandas"
+            info = struct(pipName="pandas",              importName="pandas",          pipSuffix="");
+        case "scikit_learn"
+            info = struct(pipName="scikit-learn",        importName="sklearn",         pipSuffix="");
+        case "shap"
+            info = struct(pipName="shap",                importName="shap",            pipSuffix="");
+        case "onnx"
+            info = struct(pipName="onnx",                importName="onnx",            pipSuffix="");
+        case "onnxscript"
+            info = struct(pipName="onnxscript",          importName="onnxscript",      pipSuffix="");
         otherwise
             error("emk:setup:installExtra:unknownLibrary", ...
                 "Unknown library: '%s'.\n" + ...
                 "Supported names: pubchempy, mordred, biopython, " + ...
-                "scipy, meeko, gemmi, vina, pdbfixer, " + ...
-                "torch, torch_geometric, transformers, datasets.\n" + ...
-                "For Track 2 / manual libraries (vina on Windows, openbabel, mdanalysis, pymol),\n" + ...
+                "scipy, gemmi, pandas, scikit_learn, shap, onnx, onnxscript, " + ...
+                "torch, torch_geometric, transformers, datasets,\n" + ...
+                "or the group name repro.\n" + ...
+                "For Track 2 / manual libraries (openbabel, mdanalysis, pymol),\n" + ...
                 "see emk.setup.recipe(name) for installation instructions.", name);
     end
 end
@@ -271,7 +234,7 @@ function unblockPydFiles_(pyExe)
 % (set when files are downloaded via browser or some download managers).
 % It does NOT help with Smart App Control (SAC) reputation-based blocking,
 % which evaluates Authenticode signatures and Microsoft cloud intelligence.
-% If SAC is the cause, the user must disable it in Windows Settings.
+% See emk.setup.formatSacGuidance for the choices offered to the user.
 %
 % Implementation note:
 %   Inline -Command "..." strings are passed through cmd.exe before PowerShell,
@@ -433,14 +396,10 @@ end
 
 % -------------------------------------------------------------------------
 function installTorchGeometric_(pyExe, proxyArg)
-% Detect the installed torch version, build the PyG find-links URL, and
-% install torch_geometric + companion packages (torch_scatter, torch_sparse,
-% torch_cluster) in a single pip call.
-%
-% Requires torch to be installed first (emk.setup.installExtra("torch")).
-% The PyG find-links URL pattern is:
-%   https://data.pyg.org/whl/torch-<X.Y.Z>+cpu.html
-% Reference: https://data.pyg.org/whl/
+% Install torch_geometric (pure Python wheel) with plain pip (ADR-020).
+% The companion packages torch_scatter / torch_sparse / torch_cluster are no
+% longer installed: GCNConv and global_mean_pool (used by repro/rp03_gnn) do
+% not need them.  Requires torch to be installed first.
 
     % Detect torch version
     torchVerCmd = ['"', char(pyExe), '" -c "import torch; print(torch.__version__)" 2>&1'];
@@ -452,24 +411,16 @@ function installTorchGeometric_(pyExe, proxyArg)
             "  emk.setup.installExtra(""torch"")");
     end
 
-    % Strip build suffix, e.g. "2.5.0+cpu" -> "2.5.0"
-    torchVer = strtrim(torchVerRaw);
-    torchVer = regexprep(torchVer, '\+.*$', '');
-    pygUrl   = "https://data.pyg.org/whl/torch-" + torchVer + "+cpu.html";
-    logInfo("installExtra: Detected torch %s, PyG wheel URL: %s", torchVer, pygUrl);
-    logWarn("installExtra: torch_geometric + extras may take several minutes (~300 MB).");
-
-    % Install torch_geometric, torch_scatter, torch_sparse, torch_cluster
-    pkgs = "torch_geometric torch_scatter torch_sparse torch_cluster";
-    cmd  = ['"', char(pyExe), '" -m pip install ', char(pkgs), ...
-        ' --no-warn-script-location', char(proxyArg), ' -f ', char(pygUrl)];
-    logInfo("installExtra: Installing torch_geometric + scatter/sparse/cluster ...");
+    logWarn("installExtra: torch_geometric may take a minute.");
+    cmd  = ['"', char(pyExe), '" -m pip install torch_geometric', ...
+        ' --no-warn-script-location', char(proxyArg)];
+    logInfo("installExtra: Installing torch_geometric ...");
     [status, output] = system(cmd);
     if status ~= 0
         error("emk:setup:installExtra:installFailed", ...
             "pip install torch_geometric failed (exit code %d):\n%s", status, output);
     end
-    logInfo("installExtra: torch_geometric + scatter/sparse/cluster installed successfully.");
+    logInfo("installExtra: torch_geometric installed successfully.");
 
     % Unblock downloaded DLLs before import
     unblockPydFiles_(pyExe);
@@ -484,12 +435,7 @@ function installTorchGeometric_(pyExe, proxyArg)
         hint = "";
         if ispc() && contains(vout, char([12450 12503 12522 12465 12540 12471 12519 12531 21046 24481 12509 12522 12471 12540]))
             % char([...]) = Japanese: 'Application Control Policy' (Windows JA-JP SAC error)
-            hint = newline() + newline() + ...
-                "HINT: Smart App Control (SAC) is blocking an unsigned .pyd file." + newline() + ...
-                "To fix: Settings > Windows Security > App & Browser Control" + newline() + ...
-                "  > Smart App Control > Off  (permanent; cannot revert to Evaluation)." + newline() + ...
-                "After turning SAC off, re-run emk.setup.installExtra(""torch_geometric"") " + ...
-                "-- no reinstallation needed.";
+            hint = newline() + newline() + join(emk.setup.formatSacGuidance(), newline());
         end
         error("emk:setup:installExtra:importVerifyFailed", ...
             "Import verification failed for torch_geometric:\n%s%s", vout, hint);

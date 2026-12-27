@@ -1,5 +1,5 @@
-﻿classdef TestSimilarity < matlab.unittest.TestCase
-% TestSimilarity  Unit tests for emk.similarity.tanimoto and dice.
+classdef TestSimilarity < matlab.unittest.TestCase
+% TestSimilarity  Unit tests for emk.similarity.rankBy and emk.similarity.matrix.
 %
 % Run with:
 %   addpath(genpath("src"));
@@ -8,751 +8,18 @@
 %   results = runner.run(suite);
 %
 % ======================================================================
-% Coverage (tanimoto):
-%
-%   TC1:  Non-Python fp1 => invalidInput (no RDKit required)
-%          double, string, char, logical, empty -- all rejected
-%          error message contains offending class name
-%   TC2:  Non-Python fp2 => invalidInput (requires RDKit for valid fp1)
-%          same types as TC1; all with assumeTrue(rdkitAvailable)
-%   TC3:  Return type: double scalar, finite, isreal (requires RDKit)
-%   TC4:  Identical fingerprints => score == 1.0 (requires RDKit)
-%          Same molecule morgan, same molecule maccs
-%   TC5:  (reserved -- all-zero pair not reliably constructible with RDKit)
-%   TC6:  Score symmetry: tanimoto(fp1,fp2) == tanimoto(fp2,fp1) (requires RDKit)
-%   TC7:  Different molecules => score < 1.0 (requires RDKit)
-%   TC8:  Score in [0, 1] range for various molecule pairs (requires RDKit)
-%   TC9:  Manual cross-validation: score == c/(a+b-c) via toArray (requires RDKit)
-%          Primary correctness test: MATLAB computation vs RDKit API
-%  TC10:  MACCS fingerprints also accepted (requires RDKit)
-%  TC11:  Mol object passed as fp => rdkitError (requires RDKit)
-%  TC12:  Bit-length mismatch (Morgan 2048 vs MACCS 167) => rdkitError (requires RDKit)
+% The pairwise wrappers for Tanimoto and Dice were removed (ADR-017).  Their RDKit
+% contracts (self similarity 1, symmetry, equality with bit arithmetic, Dice >= Tanimoto,
+% length mismatch) are kept in TestRawRdkitContracts.  The bulk functions below use
+% the raw RDKit similarity calls as an independent oracle (AGENTS.md, Testing).
 %
 % Tests requiring RDKit use assumeTrue(tc.rdkitAvailable()) to skip
 % gracefully when Python/RDKit is not configured.
-%
-% ======================================================================
-% Coverage (dice):
-%
-%   TC1d: Non-Python fp1 => invalidInput (no RDKit required)
-%         + numeric, string, char, logical, empty [] rejected
-%   TC2d: Non-Python fp2 => invalidInput (requires RDKit for valid fp1)
-%   TC3d: Return type: double scalar, finite, isreal (requires RDKit)
-%   TC4d: Identical fingerprints => score == 1.0 (requires RDKit)
-%   TC5d: Score in [0, 1] range — ethanol/aspirin and ethanol/benzene (requires RDKit)
-%   TC6d: Symmetry: dice(fp1,fp2) == dice(fp2,fp1) (requires RDKit)
-%   TC7d: Different molecules => score < 1.0 (requires RDKit)
-%   TC8d: Cross-validation: D = 2c/(a+b) via toArray — Morgan AND MACCS, two pairs (requires RDKit)
-%   TC9d: Dice >= Tanimoto — two molecule pairs (requires RDKit)
-%  TC10d: Mol object passed as fp => rdkitError (requires RDKit)
-%  TC11d: Bit-length mismatch => rdkitError (requires RDKit)
-%
-% ======================================================================
-% Design note on cross-validation (TC9):
-%   Manual Tanimoto from toArray(): T = sum(a&b) / sum(a|b)
-%   This verifies that the RDKit API and the MATLAB logical-array
-%   calculation agree to within floating-point tolerance (AbsTol=1e-10).
-%   Any bit-encoding mismatch or RDKit API change will be caught here.
 
     methods (TestMethodSetup)
         function setupPath(tc) %#ok<MANU>
             addpath(genpath("src"));
         end
-    end
-
-    % ======================================================================
-    methods (Test)
-
-        % ------------------------------------------------------------------
-        % TC1: fp1 input validation -- no RDKit required
-        % ------------------------------------------------------------------
-
-        function test_tanimoto_fp1_numericInput_throwsInvalidInput(tc)
-        % Numeric fp1 must throw invalidInput before any RDKit call.
-        % Both arguments are non-Python; fp1 check fires first.
-            tc.verifyError(@() emk.similarity.tanimoto(42, 42), ...
-                "emk:similarity:tanimoto:invalidInput", ...
-                "Numeric fp1 must throw invalidInput");
-        end
-
-        function test_tanimoto_fp1_numericInput_errorMessage_containsClass(tc)
-        % Error message must name the offending type for fp1.
-            ME = tc.captureError(@() emk.similarity.tanimoto(42, 42));
-            tc.assertNotEmpty(ME, "Expected an error to be thrown");
-            tc.verifySubstring(ME.message, "double", ...
-                "Error message must contain 'double' for numeric fp1");
-        end
-
-        function test_tanimoto_fp1_stringInput_throwsInvalidInput(tc)
-        % String fp1 must throw invalidInput.
-            tc.verifyError(@() emk.similarity.tanimoto("CCO", "CCO"), ...
-                "emk:similarity:tanimoto:invalidInput", ...
-                "String fp1 must throw invalidInput");
-        end
-
-        function test_tanimoto_fp1_charInput_throwsInvalidInput(tc)
-        % char fp1 must throw invalidInput.
-            tc.verifyError(@() emk.similarity.tanimoto('CCO', 'CCO'), ...
-                "emk:similarity:tanimoto:invalidInput", ...
-                "char fp1 must throw invalidInput");
-        end
-
-        function test_tanimoto_fp1_logicalInput_throwsInvalidInput(tc)
-        % logical fp1 must throw invalidInput.
-            tc.verifyError(@() emk.similarity.tanimoto(true, true), ...
-                "emk:similarity:tanimoto:invalidInput", ...
-                "logical fp1 must throw invalidInput");
-        end
-
-        function test_tanimoto_fp1_emptyInput_throwsInvalidInput(tc)
-        % Empty matrix fp1 must throw invalidInput.
-            tc.verifyError(@() emk.similarity.tanimoto([], []), ...
-                "emk:similarity:tanimoto:invalidInput", ...
-                "Empty matrix fp1 must throw invalidInput");
-        end
-
-        % ------------------------------------------------------------------
-        % TC2: fp2 input validation -- no RDKit required
-        % (fp1 must be a Python object so fp2 is the failing argument)
-        % ------------------------------------------------------------------
-
-        function test_tanimoto_fp2_numericInput_throwsInvalidInput(tc)
-        % When fp1 is valid Python but fp2 is numeric, must throw invalidInput.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol = emk.mol.fromSmiles("CCO");
-            fp1 = emk.fingerprint.morgan(mol);
-            tc.verifyError(@() emk.similarity.tanimoto(fp1, 42), ...
-                "emk:similarity:tanimoto:invalidInput", ...
-                "Numeric fp2 with valid fp1 must throw invalidInput");
-        end
-
-        function test_tanimoto_fp2_numericInput_errorMessage_containsClass(tc)
-        % Error message must name the offending type for fp2.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol = emk.mol.fromSmiles("CCO");
-            fp1 = emk.fingerprint.morgan(mol);
-            ME  = tc.captureError(@() emk.similarity.tanimoto(fp1, 42));
-            tc.assertNotEmpty(ME, "Expected an error to be thrown");
-            tc.verifySubstring(ME.message, "double", ...
-                "Error message must contain 'double' for numeric fp2");
-        end
-
-        function test_tanimoto_fp2_stringInput_throwsInvalidInput(tc)
-        % String fp2 with valid fp1 must throw invalidInput.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol = emk.mol.fromSmiles("CCO");
-            fp1 = emk.fingerprint.morgan(mol);
-            tc.verifyError(@() emk.similarity.tanimoto(fp1, "CCO"), ...
-                "emk:similarity:tanimoto:invalidInput", ...
-                "String fp2 must throw invalidInput");
-        end
-
-        % ------------------------------------------------------------------
-        % TC3: Return type is double scalar (requires RDKit)
-        % ------------------------------------------------------------------
-
-        function test_tanimoto_returnsDoubleScalar(tc)
-        % tanimoto() must return a double scalar.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol   = emk.mol.fromSmiles("CCO");
-            fp    = emk.fingerprint.morgan(mol);
-            score = emk.similarity.tanimoto(fp, fp);
-            tc.verifyClass(score, "double", ...
-                "tanimoto must return a double");
-            tc.verifySize(score, [1, 1], ...
-                "tanimoto must return a scalar");
-        end
-
-        function test_tanimoto_returnIsFinite(tc)
-        % Return value must be finite (not NaN or Inf).
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol   = emk.mol.fromSmiles("CCO");
-            fp    = emk.fingerprint.morgan(mol);
-            score = emk.similarity.tanimoto(fp, fp);
-            tc.verifyTrue(isfinite(score), ...
-                "tanimoto must return a finite value");
-        end
-
-        function test_tanimoto_returnIsReal(tc)
-        % Return value must be real-valued (not complex).
-        % Complex output would indicate a conversion error in double().
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol   = emk.mol.fromSmiles("CCO");
-            fp    = emk.fingerprint.morgan(mol);
-            score = emk.similarity.tanimoto(fp, fp);
-            tc.verifyTrue(isreal(score), ...
-                "tanimoto must return a real-valued (non-complex) double");
-        end
-
-        % ------------------------------------------------------------------
-        % TC4: Identical fingerprints => score == 1.0 (requires RDKit)
-        % ------------------------------------------------------------------
-
-        function test_tanimoto_sameFP_morgan_equals1(tc)
-        % Tanimoto of a fingerprint with itself must be exactly 1.0.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol   = emk.mol.fromSmiles("CCO");
-            fp    = emk.fingerprint.morgan(mol);
-            score = emk.similarity.tanimoto(fp, fp);
-            tc.verifyEqual(score, 1.0, ...
-                "Self-similarity (Morgan) must be exactly 1.0");
-        end
-
-        function test_tanimoto_sameMol_twoCalls_morgan_equals1(tc)
-        % Two separate morgan() calls on same mol must give score = 1.0.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol   = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-            fp1   = emk.fingerprint.morgan(mol);
-            fp2   = emk.fingerprint.morgan(mol);
-            score = emk.similarity.tanimoto(fp1, fp2);
-            tc.verifyEqual(score, 1.0, ...
-                "Identical morgan FPs from same mol must give score=1.0");
-        end
-
-        function test_tanimoto_sameFP_maccs_equals1(tc)
-        % Tanimoto of a MACCS fingerprint with itself must be exactly 1.0.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol   = emk.mol.fromSmiles("c1ccccc1");
-            fp    = emk.fingerprint.maccs(mol);
-            score = emk.similarity.tanimoto(fp, fp);
-            tc.verifyEqual(score, 1.0, ...
-                "Self-similarity (MACCS) must be exactly 1.0");
-        end
-
-        % ------------------------------------------------------------------
-        % TC5: Score in [0, 1] for various pairs (requires RDKit)
-        % ------------------------------------------------------------------
-
-        function test_tanimoto_ethanolVsAspirin_inRange(tc)
-        % Tanimoto score must be in [0, 1] for ethanol vs aspirin.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol1  = emk.mol.fromSmiles("CCO");
-            mol2  = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-            fp1   = emk.fingerprint.morgan(mol1);
-            fp2   = emk.fingerprint.morgan(mol2);
-            score = emk.similarity.tanimoto(fp1, fp2);
-            tc.verifyGreaterThanOrEqual(score, 0.0, ...
-                "Tanimoto score must be >= 0");
-            tc.verifyLessThanOrEqual(score, 1.0, ...
-                "Tanimoto score must be <= 1");
-        end
-
-        function test_tanimoto_ethanolVsBenzene_inRange(tc)
-        % Tanimoto score must be in [0, 1] for ethanol vs benzene.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol1  = emk.mol.fromSmiles("CCO");
-            mol2  = emk.mol.fromSmiles("c1ccccc1");
-            fp1   = emk.fingerprint.morgan(mol1);
-            fp2   = emk.fingerprint.morgan(mol2);
-            score = emk.similarity.tanimoto(fp1, fp2);
-            tc.verifyGreaterThanOrEqual(score, 0.0, ...
-                "Tanimoto score must be >= 0");
-            tc.verifyLessThanOrEqual(score, 1.0, ...
-                "Tanimoto score must be <= 1");
-        end
-
-        % ------------------------------------------------------------------
-        % TC6: Symmetry: tanimoto(fp1, fp2) == tanimoto(fp2, fp1) (requires RDKit)
-        % ------------------------------------------------------------------
-
-        function test_tanimoto_symmetry_ethanolVsAspirin(tc)
-        % tanimoto(fp1, fp2) must equal tanimoto(fp2, fp1).
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol1   = emk.mol.fromSmiles("CCO");
-            mol2   = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-            fp1    = emk.fingerprint.morgan(mol1);
-            fp2    = emk.fingerprint.morgan(mol2);
-            score1 = emk.similarity.tanimoto(fp1, fp2);
-            score2 = emk.similarity.tanimoto(fp2, fp1);
-            tc.verifyEqual(score1, score2, ...
-                "Tanimoto must be symmetric: T(A,B) == T(B,A)");
-        end
-
-        function test_tanimoto_symmetry_maccs(tc)
-        % Symmetry also holds for MACCS fingerprints.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol1   = emk.mol.fromSmiles("CCO");
-            mol2   = emk.mol.fromSmiles("c1ccccc1");
-            fp1    = emk.fingerprint.maccs(mol1);
-            fp2    = emk.fingerprint.maccs(mol2);
-            score1 = emk.similarity.tanimoto(fp1, fp2);
-            score2 = emk.similarity.tanimoto(fp2, fp1);
-            tc.verifyEqual(score1, score2, ...
-                "Tanimoto symmetry must hold for MACCS fingerprints");
-        end
-
-        % ------------------------------------------------------------------
-        % TC7: Different molecules => score < 1.0 (requires RDKit)
-        % ------------------------------------------------------------------
-
-        function test_tanimoto_ethanolVsAspirin_lessThan1(tc)
-        % Structurally different molecules must have score < 1.0.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol1  = emk.mol.fromSmiles("CCO");
-            mol2  = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-            fp1   = emk.fingerprint.morgan(mol1);
-            fp2   = emk.fingerprint.morgan(mol2);
-            score = emk.similarity.tanimoto(fp1, fp2);
-            tc.verifyLessThan(score, 1.0, ...
-                "Ethanol vs aspirin Tanimoto must be less than 1.0");
-        end
-
-        function test_tanimoto_ethanolVsBenzene_lessThan1(tc)
-        % Ethanol and benzene (aliphatic vs aromatic) must have score < 1.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol1  = emk.mol.fromSmiles("CCO");
-            mol2  = emk.mol.fromSmiles("c1ccccc1");
-            fp1   = emk.fingerprint.morgan(mol1);
-            fp2   = emk.fingerprint.morgan(mol2);
-            score = emk.similarity.tanimoto(fp1, fp2);
-            tc.verifyLessThan(score, 1.0, ...
-                "Ethanol vs benzene Tanimoto must be less than 1.0");
-        end
-
-        % ------------------------------------------------------------------
-        % TC8: Score is non-negative (requires RDKit)
-        % ------------------------------------------------------------------
-
-        function test_tanimoto_ethanolVsAspirin_nonNegative(tc)
-        % Tanimoto score must be >= 0.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol1  = emk.mol.fromSmiles("CCO");
-            mol2  = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-            fp1   = emk.fingerprint.morgan(mol1);
-            fp2   = emk.fingerprint.morgan(mol2);
-            score = emk.similarity.tanimoto(fp1, fp2);
-            tc.verifyGreaterThanOrEqual(score, 0.0, ...
-                "Tanimoto score must be non-negative");
-        end
-
-        % ------------------------------------------------------------------
-        % TC9: Manual cross-validation via toArray (requires RDKit)
-        %
-        % This is the primary correctness test.
-        % Compute Tanimoto manually from MATLAB logical arrays and compare
-        % with the RDKit API value.  Any mismatch indicates an encoding bug
-        % in the Python-to-MATLAB conversion or a wrong API call.
-        %
-        % T(A,B) = sum(a & b) / sum(a | b)
-        % where a = toArray(fp1), b = toArray(fp2)
-        % AbsTol = 1e-10 (floating-point arithmetic only, no rounding)
-        % ------------------------------------------------------------------
-
-        function test_tanimoto_crossValidation_ethanolVsAspirin(tc)
-        % Manual T from toArray must match RDKit TanimotoSimilarity.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol1  = emk.mol.fromSmiles("CCO");
-            mol2  = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-            fp1   = emk.fingerprint.morgan(mol1);
-            fp2   = emk.fingerprint.morgan(mol2);
-            % RDKit API value
-            rdkitScore = emk.similarity.tanimoto(fp1, fp2);
-            % Manual calculation via toArray
-            a = emk.fingerprint.toArray(fp1);
-            b = emk.fingerprint.toArray(fp2);
-            c = sum(a & b);
-            manualScore = c / sum(a | b);
-            tc.verifyEqual(rdkitScore, manualScore, "AbsTol", 1e-10, ...
-                "Manual Tanimoto from toArray must match RDKit API value");
-        end
-
-        function test_tanimoto_crossValidation_ethanolVsBenzene(tc)
-        % Cross-validation for ethanol vs benzene.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol1  = emk.mol.fromSmiles("CCO");
-            mol2  = emk.mol.fromSmiles("c1ccccc1");
-            fp1   = emk.fingerprint.morgan(mol1);
-            fp2   = emk.fingerprint.morgan(mol2);
-            rdkitScore = emk.similarity.tanimoto(fp1, fp2);
-            a = emk.fingerprint.toArray(fp1);
-            b = emk.fingerprint.toArray(fp2);
-            c = sum(a & b);
-            manualScore = c / sum(a | b);
-            tc.verifyEqual(rdkitScore, manualScore, "AbsTol", 1e-10, ...
-                "Manual Tanimoto from toArray must match RDKit API for ethanol/benzene");
-        end
-
-        function test_tanimoto_crossValidation_maccs_ethanolVsAspirin(tc)
-        % Cross-validation for MACCS fingerprints.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol1  = emk.mol.fromSmiles("CCO");
-            mol2  = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-            fp1   = emk.fingerprint.maccs(mol1);
-            fp2   = emk.fingerprint.maccs(mol2);
-            rdkitScore = emk.similarity.tanimoto(fp1, fp2);
-            a = emk.fingerprint.toArray(fp1);
-            b = emk.fingerprint.toArray(fp2);
-            c = sum(a & b);
-            manualScore = c / sum(a | b);
-            tc.verifyEqual(rdkitScore, manualScore, "AbsTol", 1e-10, ...
-                "MACCS Tanimoto from toArray must match RDKit API value");
-        end
-
-        % ------------------------------------------------------------------
-        % TC10: MACCS fingerprints are accepted (requires RDKit)
-        % ------------------------------------------------------------------
-
-        function test_tanimoto_maccs_returnsDouble(tc)
-        % tanimoto() must accept MACCS fingerprints and return double scalar.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol1  = emk.mol.fromSmiles("CCO");
-            mol2  = emk.mol.fromSmiles("c1ccccc1");
-            fp1   = emk.fingerprint.maccs(mol1);
-            fp2   = emk.fingerprint.maccs(mol2);
-            score = emk.similarity.tanimoto(fp1, fp2);
-            tc.verifyClass(score, "double", ...
-                "tanimoto with MACCS FPs must return double");
-            tc.verifySize(score, [1, 1], ...
-                "tanimoto with MACCS FPs must return scalar");
-        end
-
-        % ------------------------------------------------------------------
-        % TC11: Mol object passed as fp => rdkitError (requires RDKit)
-        % A Mol starts with "py." so it passes fp1/fp2 validation,
-        % but RDKit's TanimotoSimilarity will reject it.
-        % ------------------------------------------------------------------
-
-        function test_tanimoto_molAsFp1_throwsRdkitError(tc)
-        % Passing a Mol object as fp1 must throw rdkitError.
-        % Mol starts with "py." so it passes the Python-object check,
-        % but RDKit's TanimotoSimilarity rejects it.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol = emk.mol.fromSmiles("CCO");
-            fp  = emk.fingerprint.morgan(mol);
-            tc.verifyError(@() emk.similarity.tanimoto(mol, fp), ...
-                "emk:similarity:tanimoto:rdkitError", ...
-                "Passing Mol as fp1 must throw rdkitError");
-        end
-
-        % ------------------------------------------------------------------
-        % TC12: Bit-length mismatch => rdkitError (requires RDKit)
-        % Morgan default = 2048 bits; MACCS = 167 bits.
-        % Mixing fingerprint types must be detected and reported as rdkitError.
-        % This guards against silent wrong results from cross-type comparisons.
-        % ------------------------------------------------------------------
-
-        function test_tanimoto_morgan2048_vs_maccs167_throwsRdkitError(tc)
-        % Morgan (2048-bit) vs MACCS (167-bit) must throw rdkitError.
-        % RDKit's TanimotoSimilarity raises when bit lengths differ.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol   = emk.mol.fromSmiles("CCO");
-            fpM   = emk.fingerprint.morgan(mol);  % 2048-bit
-            fpMAC = emk.fingerprint.maccs(mol);   % 167-bit
-            tc.verifyError(@() emk.similarity.tanimoto(fpM, fpMAC), ...
-                "emk:similarity:tanimoto:rdkitError", ...
-                "Morgan 2048-bit vs MACCS 167-bit must throw rdkitError");
-        end
-
-        % ==================================================================
-        % Dice tests (TC1d - TC11d)
-        % ==================================================================
-
-        % ------------------------------------------------------------------
-        % TC1d: fp1 input validation -- no RDKit required
-        % ------------------------------------------------------------------
-
-        function test_dice_fp1_numericInput_throwsInvalidInput(tc)
-        % Numeric fp1 must throw invalidInput before any RDKit call.
-            tc.verifyError(@() emk.similarity.dice(42, 42), ...
-                "emk:similarity:dice:invalidInput", ...
-                "Numeric fp1 must throw invalidInput");
-        end
-
-        function test_dice_fp1_numericInput_errorMessage_containsClass(tc)
-        % Error message must name the offending type for fp1.
-            ME = tc.captureError(@() emk.similarity.dice(42, 42));
-            tc.assertNotEmpty(ME, "Expected an error to be thrown");
-            tc.verifySubstring(ME.message, "double", ...
-                "Error message must contain 'double' for numeric fp1");
-        end
-
-        function test_dice_fp1_stringInput_throwsInvalidInput(tc)
-        % String fp1 must throw invalidInput.
-            tc.verifyError(@() emk.similarity.dice("CCO", "CCO"), ...
-                "emk:similarity:dice:invalidInput", ...
-                "String fp1 must throw invalidInput");
-        end
-
-        function test_dice_fp1_logicalInput_throwsInvalidInput(tc)
-        % logical fp1 must throw invalidInput.
-            tc.verifyError(@() emk.similarity.dice(true, true), ...
-                "emk:similarity:dice:invalidInput", ...
-                "logical fp1 must throw invalidInput");
-        end
-
-        function test_dice_fp1_charInput_throwsInvalidInput(tc)
-        % char fp1 must throw invalidInput (no RDKit required).
-            tc.verifyError(@() emk.similarity.dice('CCO', 'CCO'), ...
-                "emk:similarity:dice:invalidInput", ...
-                "char fp1 must throw invalidInput");
-        end
-
-        function test_dice_fp1_emptyInput_throwsInvalidInput(tc)
-        % Empty matrix fp1 must throw invalidInput (no RDKit required).
-            tc.verifyError(@() emk.similarity.dice([], []), ...
-                "emk:similarity:dice:invalidInput", ...
-                "Empty matrix fp1 must throw invalidInput");
-        end
-
-        % ------------------------------------------------------------------
-        % TC2d: fp2 input validation -- requires RDKit for valid fp1
-        % ------------------------------------------------------------------
-
-        function test_dice_fp2_numericInput_throwsInvalidInput(tc)
-        % Valid fp1 + numeric fp2 must throw invalidInput.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol = emk.mol.fromSmiles("CCO");
-            fp1 = emk.fingerprint.morgan(mol);
-            tc.verifyError(@() emk.similarity.dice(fp1, 42), ...
-                "emk:similarity:dice:invalidInput", ...
-                "Numeric fp2 with valid fp1 must throw invalidInput");
-        end
-
-        function test_dice_fp2_stringInput_throwsInvalidInput(tc)
-        % Valid fp1 + string fp2 must throw invalidInput.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol = emk.mol.fromSmiles("CCO");
-            fp1 = emk.fingerprint.morgan(mol);
-            tc.verifyError(@() emk.similarity.dice(fp1, "CCO"), ...
-                "emk:similarity:dice:invalidInput", ...
-                "String fp2 must throw invalidInput");
-        end
-
-        % ------------------------------------------------------------------
-        % TC3d: Return type is double scalar (requires RDKit)
-        % ------------------------------------------------------------------
-
-        function test_dice_returnsDoubleScalar(tc)
-        % dice() must return a double scalar.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol   = emk.mol.fromSmiles("CCO");
-            fp    = emk.fingerprint.morgan(mol);
-            score = emk.similarity.dice(fp, fp);
-            tc.verifyClass(score, "double", ...
-                "dice must return a double");
-            tc.verifySize(score, [1, 1], ...
-                "dice must return a scalar");
-        end
-
-        function test_dice_returnIsFinite(tc)
-        % Return value must be finite (not NaN or Inf).
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol   = emk.mol.fromSmiles("CCO");
-            fp    = emk.fingerprint.morgan(mol);
-            score = emk.similarity.dice(fp, fp);
-            tc.verifyTrue(isfinite(score), ...
-                "dice must return a finite value");
-        end
-
-        function test_dice_returnIsReal(tc)
-        % Return value must be real-valued (not complex).
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol   = emk.mol.fromSmiles("CCO");
-            fp    = emk.fingerprint.morgan(mol);
-            score = emk.similarity.dice(fp, fp);
-            tc.verifyTrue(isreal(score), ...
-                "dice must return a real-valued (non-complex) double");
-        end
-
-        % ------------------------------------------------------------------
-        % TC4d: Identical fingerprints => score == 1.0 (requires RDKit)
-        % ------------------------------------------------------------------
-
-        function test_dice_sameFP_morgan_equals1(tc)
-        % Dice of a fingerprint with itself must be exactly 1.0.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol   = emk.mol.fromSmiles("CCO");
-            fp    = emk.fingerprint.morgan(mol);
-            score = emk.similarity.dice(fp, fp);
-            tc.verifyEqual(score, 1.0, ...
-                "Dice self-similarity (Morgan) must be exactly 1.0");
-        end
-
-        function test_dice_sameFP_maccs_equals1(tc)
-        % Dice of a MACCS fingerprint with itself must be exactly 1.0.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol   = emk.mol.fromSmiles("c1ccccc1");
-            fp    = emk.fingerprint.maccs(mol);
-            score = emk.similarity.dice(fp, fp);
-            tc.verifyEqual(score, 1.0, ...
-                "Dice self-similarity (MACCS) must be exactly 1.0");
-        end
-
-        % ------------------------------------------------------------------
-        % TC5d: Score in [0, 1] (requires RDKit)
-        % ------------------------------------------------------------------
-
-        function test_dice_ethanolVsAspirin_inRange(tc)
-        % Dice score must be in [0, 1] for ethanol vs aspirin.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol1  = emk.mol.fromSmiles("CCO");
-            mol2  = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-            fp1   = emk.fingerprint.morgan(mol1);
-            fp2   = emk.fingerprint.morgan(mol2);
-            score = emk.similarity.dice(fp1, fp2);
-            tc.verifyGreaterThanOrEqual(score, 0.0, "Dice score must be >= 0");
-            tc.verifyLessThanOrEqual(score, 1.0, "Dice score must be <= 1");
-        end
-
-        function test_dice_ethanolVsBenzene_inRange(tc)
-        % Dice score must be in [0, 1] for ethanol vs benzene.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol1  = emk.mol.fromSmiles("CCO");
-            mol2  = emk.mol.fromSmiles("c1ccccc1");
-            fp1   = emk.fingerprint.morgan(mol1);
-            fp2   = emk.fingerprint.morgan(mol2);
-            score = emk.similarity.dice(fp1, fp2);
-            tc.verifyGreaterThanOrEqual(score, 0.0, "Dice score must be >= 0");
-            tc.verifyLessThanOrEqual(score, 1.0, "Dice score must be <= 1");
-        end
-
-        % ------------------------------------------------------------------
-        % TC6d: Symmetry: dice(fp1,fp2) == dice(fp2,fp1) (requires RDKit)
-        % ------------------------------------------------------------------
-
-        function test_dice_symmetry_ethanolVsAspirin(tc)
-        % dice(fp1, fp2) must equal dice(fp2, fp1).
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol1   = emk.mol.fromSmiles("CCO");
-            mol2   = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-            fp1    = emk.fingerprint.morgan(mol1);
-            fp2    = emk.fingerprint.morgan(mol2);
-            score1 = emk.similarity.dice(fp1, fp2);
-            score2 = emk.similarity.dice(fp2, fp1);
-            tc.verifyEqual(score1, score2, ...
-                "Dice must be symmetric: D(A,B) == D(B,A)");
-        end
-
-        % ------------------------------------------------------------------
-        % TC7d: Different molecules => score < 1.0 (requires RDKit)
-        % ------------------------------------------------------------------
-
-        function test_dice_ethanolVsAspirin_lessThan1(tc)
-        % Structurally different molecules must have Dice score < 1.0.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol1  = emk.mol.fromSmiles("CCO");
-            mol2  = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-            fp1   = emk.fingerprint.morgan(mol1);
-            fp2   = emk.fingerprint.morgan(mol2);
-            score = emk.similarity.dice(fp1, fp2);
-            tc.verifyLessThan(score, 1.0, ...
-                "Ethanol vs aspirin Dice must be less than 1.0");
-        end
-
-        % ------------------------------------------------------------------
-        % TC8d: Cross-validation D = 2c/(a+b) via toArray (requires RDKit)
-        % Primary correctness test: MATLAB computation vs RDKit API.
-        % ------------------------------------------------------------------
-
-        function test_dice_crossValidation_ethanolVsAspirin(tc)
-        % Manual D = 2c/(a+b) from toArray must match RDKit DiceSimilarity.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol1  = emk.mol.fromSmiles("CCO");
-            mol2  = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-            fp1   = emk.fingerprint.morgan(mol1);
-            fp2   = emk.fingerprint.morgan(mol2);
-            rdkitScore  = emk.similarity.dice(fp1, fp2);
-            a = emk.fingerprint.toArray(fp1);
-            b = emk.fingerprint.toArray(fp2);
-            manualScore = 2 * sum(a & b) / (sum(a) + sum(b));
-            tc.verifyEqual(rdkitScore, manualScore, "AbsTol", 1e-10, ...
-                "Manual Dice from toArray must match RDKit DiceSimilarity");
-        end
-
-        function test_dice_crossValidation_ethanolVsBenzene(tc)
-        % Cross-validation for ethanol vs benzene (aliphatic vs aromatic).
-        % Tests a different structural class pair to ensure generality.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol1  = emk.mol.fromSmiles("CCO");
-            mol2  = emk.mol.fromSmiles("c1ccccc1");
-            fp1   = emk.fingerprint.morgan(mol1);
-            fp2   = emk.fingerprint.morgan(mol2);
-            rdkitScore  = emk.similarity.dice(fp1, fp2);
-            a = emk.fingerprint.toArray(fp1);
-            b = emk.fingerprint.toArray(fp2);
-            manualScore = 2 * sum(a & b) / (sum(a) + sum(b));
-            tc.verifyEqual(rdkitScore, manualScore, "AbsTol", 1e-10, ...
-                "Manual Dice from toArray must match RDKit DiceSimilarity (ethanol/benzene)");
-        end
-
-        function test_dice_crossValidation_maccs_ethanolVsAspirin(tc)
-        % Cross-validation for MACCS fingerprints.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol1  = emk.mol.fromSmiles("CCO");
-            mol2  = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-            fp1   = emk.fingerprint.maccs(mol1);
-            fp2   = emk.fingerprint.maccs(mol2);
-            rdkitScore  = emk.similarity.dice(fp1, fp2);
-            a = emk.fingerprint.toArray(fp1);
-            b = emk.fingerprint.toArray(fp2);
-            manualScore = 2 * sum(a & b) / (sum(a) + sum(b));
-            tc.verifyEqual(rdkitScore, manualScore, "AbsTol", 1e-10, ...
-                "MACCS Dice from toArray must match RDKit DiceSimilarity");
-        end
-
-        % ------------------------------------------------------------------
-        % TC9d: Dice >= Tanimoto (requires RDKit)
-        % For binary vectors, D(A,B) >= T(A,B) always holds.
-        % This property cross-validates both metrics simultaneously.
-        % ------------------------------------------------------------------
-
-        function test_dice_greaterOrEqualTanimoto_ethanolVsAspirin(tc)
-        % Dice >= Tanimoto for any pair of fingerprints.
-        % Mathematical proof: D >= T iff 2c/(a+b) >= c/(a+b-c)
-        % iff a+b >= 2c (since c <= min(a,b) <= (a+b)/2).
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol1  = emk.mol.fromSmiles("CCO");
-            mol2  = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-            fp1   = emk.fingerprint.morgan(mol1);
-            fp2   = emk.fingerprint.morgan(mol2);
-            dScore = emk.similarity.dice(fp1, fp2);
-            tScore = emk.similarity.tanimoto(fp1, fp2);
-            tc.verifyGreaterThanOrEqual(dScore, tScore - 1e-10, ...
-                "Dice must be >= Tanimoto for any fingerprint pair");
-        end
-
-        function test_dice_greaterOrEqualTanimoto_ethanolVsBenzene(tc)
-        % Dice >= Tanimoto also holds for a dissimilar pair (ethanol vs benzene).
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol1  = emk.mol.fromSmiles("CCO");
-            mol2  = emk.mol.fromSmiles("c1ccccc1");
-            fp1   = emk.fingerprint.morgan(mol1);
-            fp2   = emk.fingerprint.morgan(mol2);
-            dScore = emk.similarity.dice(fp1, fp2);
-            tScore = emk.similarity.tanimoto(fp1, fp2);
-            tc.verifyGreaterThanOrEqual(dScore, tScore - 1e-10, ...
-                "Dice must be >= Tanimoto for ethanol vs benzene pair");
-        end
-
-        % ------------------------------------------------------------------
-        % TC10d: Mol object as fp => rdkitError (requires RDKit)
-        % ------------------------------------------------------------------
-
-        function test_dice_molAsFp1_throwsRdkitError(tc)
-        % Passing a Mol object as fp1 must throw rdkitError.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol = emk.mol.fromSmiles("CCO");
-            fp  = emk.fingerprint.morgan(mol);
-            tc.verifyError(@() emk.similarity.dice(mol, fp), ...
-                "emk:similarity:dice:rdkitError", ...
-                "Passing Mol as fp1 to dice must throw rdkitError");
-        end
-
-        % ------------------------------------------------------------------
-        % TC11d: Bit-length mismatch => rdkitError (requires RDKit)
-        % ------------------------------------------------------------------
-
-        function test_dice_morgan2048_vs_maccs167_throwsRdkitError(tc)
-        % Morgan (2048-bit) vs MACCS (167-bit) must throw rdkitError.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol   = emk.mol.fromSmiles("CCO");
-            fpM   = emk.fingerprint.morgan(mol);  % 2048-bit
-            fpMAC = emk.fingerprint.maccs(mol);   % 167-bit
-            tc.verifyError(@() emk.similarity.dice(fpM, fpMAC), ...
-                "emk:similarity:dice:rdkitError", ...
-                "Morgan 2048-bit vs MACCS 167-bit must throw rdkitError for dice");
-        end
-
     end
 
     % ======================================================================
@@ -1049,7 +316,7 @@
             tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
             mol   = emk.mol.fromSmiles("CCO");
             fpM   = emk.fingerprint.morgan(mol);  % 2048-bit
-            fpMAC = emk.fingerprint.maccs(mol);   % 167-bit
+            fpMAC = py.rdkit.Chem.MACCSkeys.GenMACCSKeys(mol);   % 167-bit
             tc.verifyError(@() emk.similarity.rankBy(fpM, {fpMAC}), ...
                 "emk:similarity:rankBy:rdkitError", ...
                 "Bit-length mismatch must throw rdkitError");
@@ -1081,12 +348,12 @@
         % RB19: Cross-validation vs tanimoto() (requires RDKit)
         %
         % The top score from rankBy(Metric="tanimoto") must exactly match
-        % emk.similarity.tanimoto(queryFp, dbFps{topIdx}).
+        % double(py.rdkit.DataStructs.TanimotoSimilarity(queryFp, dbFps{topIdx})).
         % This ensures the Bulk API and the single-pair API agree.
         % ------------------------------------------------------------------
 
         function test_rankBy_crossValidation_topScoreMatchesTanimoto(tc)
-        % Top score from rankBy must match emk.similarity.tanimoto pairwise call.
+        % Top score from rankBy must match the raw TanimotoSimilarity pairwise call.
             tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
             mol1 = emk.mol.fromSmiles("CCO");
             mol2 = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
@@ -1096,7 +363,7 @@
             res  = emk.similarity.rankBy(fp1, db);
             topIdx   = res.Indices(1);
             topScore = res.Scores(1);
-            pairScore = emk.similarity.tanimoto(fp1, db{topIdx});
+            pairScore = double(py.rdkit.DataStructs.TanimotoSimilarity(fp1, db{topIdx}));
             tc.verifyEqual(topScore, pairScore, "AbsTol", 1e-10, ...
                 "Top score from rankBy must match tanimoto() pairwise call");
         end
@@ -1147,9 +414,9 @@
             mol1 = emk.mol.fromSmiles("CCO");
             mol2 = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
             mol3 = emk.mol.fromSmiles("CCCO");
-            fp1  = emk.fingerprint.maccs(mol1);
-            db   = { emk.fingerprint.maccs(mol2), ...
-                     emk.fingerprint.maccs(mol3) };
+            fp1  = py.rdkit.Chem.MACCSkeys.GenMACCSKeys(mol1);
+            db   = { py.rdkit.Chem.MACCSkeys.GenMACCSKeys(mol2), ...
+                     py.rdkit.Chem.MACCSkeys.GenMACCSKeys(mol3) };
             res  = emk.similarity.rankBy(fp1, db);
             tc.verifyClass(res, "struct", ...
                 "rankBy with MACCS FPs must return struct");
@@ -1180,7 +447,7 @@
                      emk.fingerprint.morgan(mol4) };
             res  = emk.similarity.rankBy(fp1, db);
             for k = 1:numel(res.Indices)
-                expected = emk.similarity.tanimoto(fp1, db{res.Indices(k)});
+                expected = double(py.rdkit.DataStructs.TanimotoSimilarity(fp1, db{res.Indices(k)}));
                 tc.verifyEqual(res.Scores(k), expected, "AbsTol", 1e-10, ...
                     sprintf("Scores(%d) must equal tanimoto(query, db{Indices(%d)})", k, k));
             end
@@ -1190,12 +457,12 @@
         % RB24: Dice cross-validation (requires RDKit)
         %
         % Analogous to RB19 but for Metric="dice".
-        % Top dice score from rankBy must match emk.similarity.dice() pairwise.
+        % Top dice score from rankBy must match double(py.rdkit.DataStructs.DiceSimilarity()) pairwise.
         % Ensures BulkDiceSimilarity agrees with DiceSimilarity.
         % ------------------------------------------------------------------
 
         function test_rankBy_diceMetric_crossValidation_topScoreMatchesDice(tc)
-        % Top dice score from rankBy must match emk.similarity.dice() pairwise call.
+        % Top dice score from rankBy must match double(py.rdkit.DataStructs.DiceSimilarity()) pairwise call.
         % AbsTol=1e-10: only floating-point rounding expected between BulkDice and Dice.
             tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
             mol1 = emk.mol.fromSmiles("CCO");
@@ -1206,7 +473,7 @@
             res  = emk.similarity.rankBy(fp1, db, Inf, Metric="dice");
             topIdx    = res.Indices(1);
             topScore  = res.Scores(1);
-            pairScore = emk.similarity.dice(fp1, db{topIdx});
+            pairScore = double(py.rdkit.DataStructs.DiceSimilarity(fp1, db{topIdx}));
             tc.verifyEqual(topScore, pairScore, "AbsTol", 1e-10, ...
                 "Top dice score from rankBy must match dice() pairwise call");
         end
@@ -1366,7 +633,7 @@
             S = emk.similarity.matrix(fps);
             for i = 1:numel(fps)
                 for j = 1:numel(fps)
-                    expected = emk.similarity.tanimoto(fps{i}, fps{j});
+                    expected = double(py.rdkit.DataStructs.TanimotoSimilarity(fps{i}, fps{j}));
                     tc.verifyEqual(S(i,j), expected, "AbsTol", 1e-10, ...
                         sprintf("S(%d,%d) must match pairwise tanimoto", i, j));
                 end

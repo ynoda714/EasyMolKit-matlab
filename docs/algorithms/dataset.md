@@ -1,14 +1,14 @@
 # Algorithm Guide — emk.dataset
 
 > アルゴリズム根拠インデックス → [algorithm_guide.md](../algorithm_guide.md)  
-> API シグネチャ → [function_reference.md](../function_reference.md)
+> API シグネチャ → [function_reference.md](../ja/function_reference.ja.md)
 
 ---
 
 ## 概要
 
-`emk.dataset` モジュールは機械学習ベンチマークデータセット（ESOL, FreeSolv, BBBP, Tox21）を
-DeepChem S3 バケットからダウンロードし、`data/benchmark/` にキャッシュして table として返す。
+`emk.dataset` モジュールは機械学習ベンチマークデータセット（ESOL, FreeSolv, Lipophilicity, BBBP, BACE, Tox21, ClinTox）を
+DeepChem S3 バケットから、経口承認薬の一覧（chemblOralDrugs）を ChEMBL REST API から取得し、`data/benchmark/` にキャッシュして table として返す。
 すべての関数は `CacheDir` と `ForceDownload` オプションを持つ。
 
 **共通アルゴリズム**:
@@ -55,6 +55,23 @@ DeepChem S3 バケットからダウンロードし、`data/benchmark/` にキ�
 
 ---
 
+## `lipophilicity`
+
+**データセット**: Lipophilicity — ChEMBL 由来の LogD（pH 7.4）実測値 ~4200 件（MoleculeNet / DeepChem 配布）。
+
+| 列名 | 型 | 説明 |
+|---|---|---|
+| SMILES | string | 化合物 SMILES |
+| ChemblID | string | ChEMBL 化合物 ID |
+| LogD | double | 実験値（pH 7.4） |
+
+**ライセンス**: ChEMBL 由来のため CC BY-SA 3.0 として扱う（[THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)）。
+
+**引用文献**:
+- Wu, Z. et al. (2018). MoleculeNet: A Benchmark for Molecular Machine Learning. *Chem. Sci.* 9(2):513-530. DOI: 10.1039/C7SC02664A
+
+---
+
 ## `bbbp`
 
 **データセット**: BBBP (Blood-Brain Barrier Permeability) — 化合物 ~2050 件の BBB 透過性ラベル。
@@ -67,6 +84,27 @@ DeepChem S3 バケットからダウンロードし、`data/benchmark/` にキ�
 
 **引用文献**:
 - Martins, I.F. et al. (2012). A Bayesian Approach to in Silico Blood-Brain Barrier Penetration Modeling. *J. Chem. Inf. Model.* 52(6):1686-1697. DOI: 10.1021/ci300124c
+
+---
+
+## `bace`
+
+**データセット**: BACE (β-Secretase 1 Inhibitors) — β-セクレターゼ阻害剤 1,513 件の活性分類ラベル。
+
+| 列名 | 型 | 説明 |
+|---|---|---|
+| SMILES | string | 化合物 SMILES（元 CSV の `mol` 列）|
+| Class | logical | true = 阻害剤（active）, false = 非阻害剤（inactive）|
+| Model | string | MoleculeNet scaffold split タグ（'train' / 'valid' / 'test'）|
+
+**クラス比**: active 691 件 (45.7%) / inactive 822 件 (54.3%)（やや inactive 優勢）  
+**Unique scaffolds**: 671（Bemis-Murcko 骨格）
+
+**ダウンロードフロー**: `websave(csvFile, url)` → `readtable(..., VariableNamingRule="preserve")` → 列リネーム・型変換。
+
+**引用文献**:
+- Subramanian G. et al. (2016). Computational Modeling of Beta-Secretase 1 (BACE-1) Inhibitors Using Ligand-Based Approaches. *J. Chem. Inf. Model.* 56(10):1936-1949. DOI: 10.1021/acs.jcim.6b00290
+- Wu, Z. et al. (2018). MoleculeNet. *Chem. Sci.* 9:513-530. DOI: 10.1039/C7SC02664A
 
 ---
 
@@ -101,9 +139,47 @@ DeepChem S3 バケットからダウンロードし、`data/benchmark/` にキ�
 - Tox21 Challenge: https://tripod.nih.gov/tox21/challenge/
 - Wu, Z. et al. (2018). MoleculeNet: A Benchmark for Molecular Machine Learning. *Chem. Sci.* 9(2):513-530. DOI: 10.1039/C7SC02664A
 
-**テスト戦略** (`tests/unit/TestDataset.m`):
+---
 
-| カテゴリ | 内容 |
-|---|---|
-| TC-1: バリデーション | 無効 CacheDir 型・不明オプション（ネットワーク不要） |
-| TC-2: ネットワーク | スキーマ確認・行数 bounds・キャッシュ再使用・Tox21 エンドポイント値 |
+## `clintox`
+
+**データセット**: ClinTox — FDA 承認可否と臨床試験毒性の 2 タスク分類データセット。現在配布 CSV は約 1484 化合物。
+
+| 列名 | 型 | 説明 |
+|---|---|---|
+| SMILES | string | 化合物 SMILES |
+| FDA_APPROVED | logical | true = FDA 承認済み |
+| CT_TOX | logical | true = 臨床毒性あり |
+
+**ダウンロードフロー**:
+1. `websave(gzFile, url)` — `.csv.gz` ファイルをダウンロード
+2. `gunzip(gzFile, cacheDir)` — `.csv` に展開
+3. `readtable(..., VariableNamingRule="preserve")` — 元列名を保持して CSV 解析
+4. `FDA_APPROVED` / `CT_TOX` を logical に変換
+
+**引用文献**:
+- Wu, Z. et al. (2018). MoleculeNet: A Benchmark for Molecular Machine Learning. *Chem. Sci.* 9(2):513-530. DOI: 10.1039/C7SC02664A
+
+---
+
+## `chemblOralDrugs`
+
+**データセット**: ChEMBL 経口承認薬 — FDA 承認（max_phase=4）の経口小分子薬（modern ChEMBL: ~2000–4000 件）。
+
+| 列名 | 型 | 説明 |
+|---|---|---|
+| SMILES | string | ChEMBL canonical SMILES |
+| ChemblID | string | ChEMBL 化合物 ID（例: "CHEMBL25"）|
+| PrefName | string | 薬剤名（未設定の場合は ""）|
+
+**ダウンロードフロー**:
+1. `webread(API_URL, opts, ...)` — ChEMBL REST API（JSON ページネーション: limit=1000、offset 増加）
+2. 全ページを走査し `molecule_structures.canonical_smiles` が存在する分子のみ収集
+3. `writetable(tbl, csvFile)` → キャッシュ保存
+4. 2 回目以降は `readtable(csvFile)` で高速ロード
+
+**キャッシュパスの解決**: 他 dataset 関数と同様 `which("logInfo")` → `fileparts×3` + `data/benchmark/`。
+
+**引用文献**:
+- Bickerton GR et al. (2012). Quantifying the Chemical Beauty of Drugs. *Nature Chemistry* 4(2):90-98. DOI: 10.1038/nchem.1243
+- ChEMBL Database. License: CC BY-SA 3.0. https://www.ebi.ac.uk/chembl/

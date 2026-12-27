@@ -6,20 +6,6 @@
 
 ---
 
-## Overview
-
-| 項目 | 内容 |
-|---|---|
-| 論文 | Rodriguez-Perez, R. & Bajorath, J. (2020). Interpretation of Machine Learning Models Using Shapley Values: Application to Compound Potency and Multi-target Activity Predictions. *J. Comput.-Aided Mol. Des.* 34:1013-1026. |
-| DOI | [10.1007/s10822-020-00314-0](https://doi.org/10.1007/s10822-020-00314-0) |
-| タスク | BBBP 分類に対する SHAP ベース解釈 |
-| モデル群 | Morgan ECFP4 指紋上のロジスティック回帰とランダムフォレスト |
-| データ | BBBP from MoleculeNet / DeepChem（`2039` 有効分子） |
-| 原論文の文脈 | Rodriguez-Perez & Bajorath は ChEMBL / ZINC の活性・ポテンシー課題に対して、folded ECFP4（`1024` bit）、analog-series ベースの train/test 分離、外部テスト評価で SHAP を検証している。本 RP は BBBP、`2048` bit RDKit Morgan ECFP4、ローカルなランダム split を用いる。原論文が SHAP を適用しているのは RF/ExtraTrees/GB（TreeSHAP）と DNN（KernelSHAP）のみで、ロジスティック回帰への適用はない |
-| 主結果 | MATLAB の解析的 linear-SHAP は、整合する Python linear-SHAP 参照に対して **Spearman rho = 0.9274** に到達 |
-
----
-
 ## Key Takeaway
 
 - このディレクトリで最も強く検証済みの結果は、ロジスティック回帰に対する MATLAB 側の解析的 linear-SHAP 再現です。ただし原論文自体はロジスティック回帰に SHAP を適用しておらず、RF/ExtraTrees/GB には TreeSHAP、DNN には KernelSHAP を適用しています。つまり本 RP の検証済み結果は、原論文が扱っていないモデルクラスに対する SHAP 式の再現です。
@@ -36,6 +22,36 @@ shap_te = (X_te - mean(X_tr, 1)) .* beta';
 
 ---
 
+## Run It
+
+[セットアップ](../../docs/ja/quickstart.ja.md)の後、プロジェクトルートをカレントフォルダーにして MATLAB を開きます。
+
+```matlab
+run("repro/rp05_shap/rp05_shap.m")
+```
+
+| 項目 | 内容 |
+|---|---|
+| 追加ライブラリ | 事前に一度 `emk.setup.installExtra("repro")` を実行 |
+| MATLAB Online（CPU のみ、2026-12-26）の実行時間 | 514 s |
+| 論文との主な違い | データは BBBP。論文が SHAP を適用していないロジスティック回帰を使う |
+
+---
+
+## Overview
+
+| 項目 | 内容 |
+|---|---|
+| 論文 | Rodriguez-Perez, R. & Bajorath, J. (2020). Interpretation of Machine Learning Models Using Shapley Values: Application to Compound Potency and Multi-target Activity Predictions. *J. Comput.-Aided Mol. Des.* 34:1013-1026. |
+| DOI | [10.1007/s10822-020-00314-0](https://doi.org/10.1007/s10822-020-00314-0) |
+| タスク | BBBP 分類に対する SHAP ベース解釈 |
+| モデル群 | Morgan ECFP4 指紋上のロジスティック回帰とランダムフォレスト |
+| データ | BBBP from MoleculeNet / DeepChem（`2039` 有効分子） |
+| 原論文の文脈 | Rodriguez-Perez & Bajorath は ChEMBL / ZINC の活性・ポテンシー課題に対して、folded ECFP4（`1024` bit）、analog-series ベースの train/test 分離、外部テスト評価で SHAP を検証している。本 RP は BBBP、`2048` bit RDKit Morgan ECFP4、ローカルなランダム split を用いる。原論文が SHAP を適用しているのは RF/ExtraTrees/GB（TreeSHAP）と DNN（KernelSHAP）のみで、ロジスティック回帰への適用はない |
+| 主結果 | MATLAB の解析的 linear-SHAP は、整合する Python linear-SHAP 参照に対して **Spearman rho = 0.9274** に到達 |
+
+---
+
 ## Scope
 
 このディレクトリには次の 3 層があります。
@@ -46,7 +62,7 @@ shap_te = (X_te - mean(X_tr, 1)) .* beta';
 | MATLAB 解析的 linear-SHAP | Python 線形参照に対する主要な MATLAB 再現 | Validated |
 | MATLAB `shapley()` tree study | Python TreeSHAP に対するランダムフォレスト実行可能性比較 | Exploratory only |
 
-`F3_spec.md` には exploratory tree-SHAP study の詳細なベンチマーク設計があります。現在のコードは、spec 側の大きな benchmark grid を既定では実行しません。
+現在のコードは、exploratory tree-SHAP study の大きな benchmark grid を既定では実行しません。
 
 ---
 
@@ -56,9 +72,9 @@ shap_te = (X_te - mean(X_tr, 1)) .* beta';
 
 | 項目 | 要件 |
 |---|---|
-| MATLAB | R2025a 以降 |
+| MATLAB | R2026b（R2026b の Desktop と MATLAB Online で再実行、2026-12。[docs/ja/repro.ja.md](../../docs/ja/repro.ja.md) 参照） |
 | Python | EasyMolKit Embedded Python |
-| Python パッケージ | `shap>=0.49.1`, `scikit-learn>=1.7` |
+| Python パッケージ | `emk.setup.installExtra("repro")` で導入（実測: `shap` 0.54.1、`scikit-learn` 1.10.0） |
 | ライブラリ | RDKit, NumPy, SciPy, pandas |
 | Toolbox | Statistics and Machine Learning Toolbox |
 
@@ -83,22 +99,7 @@ shap_te = (X_te - mean(X_tr, 1)) .* beta';
 
 ---
 
-## How to Run
-
-MATLAB で project root から次を実行します。
-
-```matlab
-cd repro/rp05_shap
-edit rp05_shap.m
-```
-
-その後、Ctrl+Enter で section ごとに実行します。
-
-前提条件:
-
-- MATLAB から設定済み Python 環境を初期化できること
-- その Python 環境に RDKit と `shap` が入っていること
-- EasyMolKit のデータセット取得が利用できること
+## Script
 
 主な流れ:
 
@@ -120,14 +121,13 @@ edit rp05_shap.m
 |---|---|
 | `rp05_shap.m` | 主たる MATLAB 再現スクリプト |
 | `rp05_shap_core.py` | Python 参照ワークフローとデータ書き出し helper |
-| `F3_spec.md` | tree-SHAP benchmark の詳細仕様 |
 | `lock_template.json` | runtime metadata template |
 
 ---
 
 ## Expected Result
 
-代表的な検証済み run 日付: **2026-06-29**。
+代表的な検証済み run 日付: **2026-12-25**（R2026b、Desktop）。
 
 ### ロジスティック回帰参照経路
 
@@ -161,12 +161,14 @@ edit rp05_shap.m
 | Configured `n_eval` grid | `[1, 2, 4]` |
 | Configured repeats | `1` |
 | Benchmark `n_eval` | `1` |
-| Benchmark runtime | `469.7 s` |
-| Projected total runtime | `54.8 min` |
+| Benchmark runtime | `155.2 s` |
+| Projected total runtime | `18.1 min` |
 | Benchmark rho | `0.5823` |
 | Outcome | Early stop |
 
 この benchmark 行は runtime guardrail の計測にすぎません。より大きな tree-SHAP grid が完了した証拠ではありません。
+
+R2026b の再実行（Desktop、2026-12-25）では、探索の grid は `n_eval` = 1 と 2 まで進み、600 s の予算で止まりました（`formal_zone_evaluable` = false）。MATLAB Online（CPU）では、想定時間 782.8 s が予算 600 s を超えるため、`n_eval` = 1 で止まりました。
 
 ---
 
@@ -206,7 +208,7 @@ edit rp05_shap.m
 
 - MATLAB 側の linear-SHAP ワークフローを Python 参照に対して検証したいなら、この再現はすでに有用です。
 - この RP の最も強い主張は「MATLAB SHAP がどこでも Python と一致する」ことではなく、「モデル設定を揃えた線形ケースでは解析式がよく一致する」ことです。
-- tree 系経路は現在のワークフローでは runtime 制約が強く、`F3_spec.md` により広い benchmark 設計はあるものの、既定スクリプトはその大きな study を完了しません。
+- tree 系経路は現在のワークフローでは runtime 制約が強く、より広い benchmark 設計はあるものの、既定スクリプトはその大きな study を完了しません。
 - Rodriguez-Perez & Bajorath (2020) はロジスティック回帰に SHAP を適用しておらず、論文が扱うのは RF/ExtraTrees/GB への TreeSHAP と DNN への KernelSHAP です。したがって本 RP で唯一「Validated」とされている結果は、原論文の対象外のモデルクラスに対する SHAP 式の再現であり、原論文の実際の手法に対応する tree-SHAP 経路は依然 exploratory のままです。本 RP を Rodriguez-Perez & Bajorath 自身の SHAP 手法の検証済み再現として読むべきではありません。
 
 ---
@@ -215,11 +217,10 @@ edit rp05_shap.m
 
 | ファイル | 内容 |
 |---|---|
-| `README.md` | 英語 canonical README |
-| `README.jp.md` | 日本語 companion README |
+| `README.md` | 英語版 README |
+| `README.jp.md` | この README（日本語） |
 | `rp05_shap.m` | 主たる MATLAB 再現スクリプト |
 | `rp05_shap_core.py` | Python 参照ワークフローと export helper |
-| `F3_spec.md` | exploratory tree-SHAP の詳細仕様 |
 | `lock_template.json` | runtime metadata template |
 
 スクリプト実行により、metrics、plot、environment snapshot などのローカル runtime 出力が run directory 配下に生成されます。

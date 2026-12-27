@@ -1,26 +1,9 @@
-﻿classdef TestDescriptor < matlab.unittest.TestCase
-% TestDescriptor  Unit tests for emk.descriptor.molWeight and
-%                 emk.descriptor.calculate.
+classdef TestDescriptor < matlab.unittest.TestCase
+% TestDescriptor  Unit tests for emk.descriptor.calculate and batchCalculate.
 %
 % Run with:
 %   addpath(genpath("src"));
 %   results = run(TestDescriptor);
-%
-% Coverage (molWeight):
-%   TC1: Non-Mol input => invalidInput error (no RDKit required)
-%         + error message contains offending class name for double AND string
-%         + char, cell, string, logical, and empty inputs all rejected
-%   TC2: Valid Mol => MW value matches reference (requires RDKit)
-%         + ethanol    (CCO,                    C2H6O):   46.069 g/mol
-%         + benzene    (c1ccccc1,               C6H6):    78.114 g/mol
-%         + aspirin    (CC(=O)Oc1ccccc1C(=O)O, C9H8O4): 180.159 g/mol
-%         + water      (O,                      H2O):     18.015 g/mol
-%         AbsTol = 0.01 g/mol (rationale: docs/algorithm_guide.md 4.1)
-%   TC3: Output type and shape: double scalar, real-valued (requires RDKit)
-%   TC4: MW is strictly positive for valid molecules (requires RDKit)
-%   TC5: MW is finite (isfinite) -- guards against Inf output which
-%         isPositive alone cannot detect (Inf > 0 == true in MATLAB)
-%         + MW is real-valued (isreal) -- guards against complex output
 %
 % Coverage (calculate):
 %   TC6: Non-Mol input => invalidInput error (no RDKit required)
@@ -53,7 +36,6 @@
 %         NumRotatableBonds=1 for n-butane (non-zero -- complement to 0 for ethanol)
 %         RingCount=1 for benzene (pure aromatic; cross-validates aspirin result)
 %   TC16: Aspirin NumHAcceptors=3 (acetyl C=O, ester O, carboxyl C=O)
-%   TC17: calculate(mol,"MolWt") == molWeight(mol) consistency check
 %
 % Coverage additions (TC18 -- Python-side cross-validation):
 %   TC18: HeavyAtomCount == double(mol.GetNumAtoms()) cross-validation
@@ -83,69 +65,6 @@
         % TC1: Input validation -- no RDKit required
         % ------------------------------------------------------------------
 
-        function test_molWeight_numericInput_throwsInvalidInput(tc)
-        % Numeric input must throw invalidInput before any RDKit call.
-            tc.verifyError(@() emk.descriptor.molWeight(42), ...
-                "emk:descriptor:molWeight:invalidInput", ...
-                "Numeric input must throw invalidInput");
-        end
-
-        function test_molWeight_numericInput_errorMessage_containsClass(tc)
-        % Error message must contain the actual class name for debugging.
-            ME = tc.captureError(@() emk.descriptor.molWeight(42));
-            tc.assertNotEmpty(ME, "Expected an error to be thrown");
-            tc.verifySubstring(ME.message, "double", ...
-                "Error message must contain the offending class name");
-        end
-
-        function test_molWeight_stringInput_throwsInvalidInput(tc)
-        % Passing a raw SMILES string (not a Mol object) must throw invalidInput.
-            tc.verifyError(@() emk.descriptor.molWeight("CCO"), ...
-                "emk:descriptor:molWeight:invalidInput", ...
-                "String input must throw invalidInput");
-        end
-
-        function test_molWeight_stringInput_errorMessage_containsClass(tc)
-        % Error message for string input must contain "string" class name.
-        % Mirrors the analogous double test: the error contract applies to
-        % every non-Mol type, not just double.
-            ME = tc.captureError(@() emk.descriptor.molWeight("CCO"));
-            tc.assertNotEmpty(ME, "Expected an error to be thrown");
-            tc.verifySubstring(ME.message, "string", ...
-                "Error message must contain the offending class name 'string'");
-        end
-
-        function test_molWeight_charInput_throwsInvalidInput(tc)
-        % char literal (not a Mol object) must throw invalidInput.
-        % The isa() guard rejects all non-Mol types including char.
-        % Mirrors test_toSmiles_charInput_throwsInvalidInput in TestMol.m.
-            tc.verifyError(@() emk.descriptor.molWeight('CCO'), ...
-                "emk:descriptor:molWeight:invalidInput", ...
-                "char input must throw invalidInput");
-        end
-
-        function test_molWeight_cellInput_throwsInvalidInput(tc)
-        % Cell array input must throw invalidInput.
-        % Mirrors test_fromSmiles_cellInput_throwsInvalidInput in TestMol.m.
-            tc.verifyError(@() emk.descriptor.molWeight({"CCO"}), ...
-                "emk:descriptor:molWeight:invalidInput", ...
-                "Cell array input must throw invalidInput");
-        end
-
-        function test_molWeight_emptyInput_throwsInvalidInput(tc)
-        % Empty matrix input must throw invalidInput.
-            tc.verifyError(@() emk.descriptor.molWeight([]), ...
-                "emk:descriptor:molWeight:invalidInput", ...
-                "Empty matrix input must throw invalidInput");
-        end
-
-        function test_molWeight_logicalInput_throwsInvalidInput(tc)
-        % logical input must throw invalidInput before any RDKit call.
-            tc.verifyError(@() emk.descriptor.molWeight(true), ...
-                "emk:descriptor:molWeight:invalidInput", ...
-                "logical input must throw invalidInput");
-        end
-
         % ------------------------------------------------------------------
         % TC2: MW values for reference molecules (requires RDKit)
         %
@@ -157,120 +76,18 @@
         %   rationale and reference values.
         % ------------------------------------------------------------------
 
-        function test_molWeight_ethanol_value(tc)
-        % Ethanol (CCO, C2H6O) average MW = 46.069 g/mol.
-        % Reference: PubChem CID 702 (MolecularWeight = 46.07 g/mol).
-        % Computed: 2*12.011 + 6*1.008 + 15.999 = 46.069.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol = emk.mol.fromSmiles("CCO");
-            mw  = emk.descriptor.molWeight(mol);
-            tc.verifyEqual(mw, 46.069, "AbsTol", 0.01, ...
-                "Ethanol MW must be 46.069 +/- 0.01 g/mol");
-        end
-
-        function test_molWeight_benzene_value(tc)
-        % Benzene (c1ccccc1, C6H6) average MW = 78.114 g/mol.
-        % Reference: PubChem CID 241 (MolecularWeight = 78.11 g/mol).
-        % Computed: 6*12.011 + 6*1.008 = 78.114.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol = emk.mol.fromSmiles("c1ccccc1");
-            mw  = emk.descriptor.molWeight(mol);
-            tc.verifyEqual(mw, 78.114, "AbsTol", 0.01, ...
-                "Benzene MW must be 78.114 +/- 0.01 g/mol");
-        end
-
-        function test_molWeight_aspirin_value(tc)
-        % Aspirin (CC(=O)Oc1ccccc1C(=O)O, C9H8O4) average MW = 180.159 g/mol.
-        % Reference: PubChem CID 2244 (MolecularWeight = 180.16 g/mol).
-        % Computed: 9*12.011 + 8*1.008 + 4*15.999 = 180.159.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-            mw  = emk.descriptor.molWeight(mol);
-            tc.verifyEqual(mw, 180.159, "AbsTol", 0.01, ...
-                "Aspirin MW must be 180.159 +/- 0.01 g/mol");
-        end
-
-        function test_molWeight_water_value(tc)
-        % Water (O, H2O) average MW = 18.015 g/mol.
-        % Reference: PubChem CID 962 (MolecularWeight = 18.015 g/mol).
-        % Edge case: single heavy atom with 2 implicit hydrogens.
-        % Computed: 2*1.008 + 15.999 = 18.015.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol = emk.mol.fromSmiles("O");
-            mw  = emk.descriptor.molWeight(mol);
-            tc.verifyEqual(mw, 18.015, "AbsTol", 0.01, ...
-                "Water MW must be 18.015 +/- 0.01 g/mol");
-        end
-
         % ------------------------------------------------------------------
         % TC3: Output type and shape (requires RDKit)
         % ------------------------------------------------------------------
-
-        function test_molWeight_outputIsDoubleScalar(tc)
-        % molWeight must return a scalar double.
-        % Verifies that the Python float is properly converted via double().
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol = emk.mol.fromSmiles("CCO");
-            mw  = emk.descriptor.molWeight(mol);
-            tc.verifyClass(mw, "double", ...
-                "molWeight must return a double");
-            tc.verifySize(mw, [1 1], ...
-                "molWeight must return a scalar");
-        end
-
-        function test_molWeight_outputIsRealValued(tc)
-        % molWeight must return a real-valued (non-complex) double.
-        % Average molecular weight is a real physical quantity; complex
-        % output would indicate an error in the Python-to-MATLAB conversion.
-        % isreal() returns false for complex doubles even when imag part is 0.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol = emk.mol.fromSmiles("CCO");
-            mw  = emk.descriptor.molWeight(mol);
-            tc.verifyTrue(isreal(mw), ...
-                "molWeight must return a real-valued double");
-        end
 
         % ------------------------------------------------------------------
         % TC4: MW is strictly positive (requires RDKit)
         % ------------------------------------------------------------------
 
-        function test_molWeight_ethanol_isPositive(tc)
-        % MW must be strictly positive for a valid molecule.
-        % Defensive test: guards against sign inversion or zero output.
-        % Note: NaN > 0 == false in MATLAB, so this also catches NaN output.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol = emk.mol.fromSmiles("CCO");
-            mw  = emk.descriptor.molWeight(mol);
-            tc.verifyGreaterThan(mw, 0, "MW must be strictly positive");
-        end
-
         % ------------------------------------------------------------------
         % TC5: MW is finite -- isPositive alone cannot detect Inf
         %      (Inf > 0 == true in MATLAB, so isPositive passes for Inf)
         % ------------------------------------------------------------------
-
-        function test_molWeight_ethanol_isFinite(tc)
-        % MW must be finite (not Inf or -Inf).
-        % isPositive alone does NOT catch Inf because Inf > 0 == true.
-        % isfinite() returns false for both Inf and NaN, making this a
-        % stricter guard that subsumes the NaN case covered by isPositive.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol = emk.mol.fromSmiles("CCO");
-            mw  = emk.descriptor.molWeight(mol);
-            tc.verifyTrue(isfinite(mw), ...
-                "MW must be finite (not Inf or NaN)");
-        end
-
-        function test_molWeight_aspirin_isFinite(tc)
-        % Aspirin MW must also be finite.
-        % Uses a structurally complex molecule (aromatic + multiple
-        % functional groups) to confirm finiteness is not molecule-specific.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-            mw  = emk.descriptor.molWeight(mol);
-            tc.verifyTrue(isfinite(mw), ...
-                "Aspirin MW must be finite (not Inf or NaN)");
-        end
 
     end
 
@@ -384,7 +201,7 @@
         % ------------------------------------------------------------------
 
         function test_calculate_ethanol_MolWt(tc)
-        % Ethanol average MW = 46.069 g/mol (cross-check with molWeight.m).
+        % Ethanol average MW = 46.069 g/mol (cross-check against the PubChem value).
             tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
             mol  = emk.mol.fromSmiles("CCO");
             desc = emk.descriptor.calculate(mol, "MolWt");
@@ -584,7 +401,7 @@
 
         function test_calculate_cellInput_throwsInvalidInput(tc)
         % Cell array input must throw invalidInput.
-        % Mirrors test_molWeight_cellInput_throwsInvalidInput -- must be
+        % Mirrors the cell-input case of the removed molWeight tests -- must be
         % symmetric across all descriptor functions.
             tc.verifyError(@() emk.descriptor.calculate({"CCO"}), ...
                 "emk:descriptor:calculate:invalidInput", ...
@@ -593,7 +410,7 @@
 
         function test_calculate_invalidInput_errorMessage_containsClass(tc)
         % Error message must contain the class name of the invalid input.
-        % Mirrors test_molWeight_numericInput_errorMessage_containsClass.
+        % Error message must contain the offending class name.
         % The message format is "mol must be ..., got: <class>".
             ME = tc.captureError(@() emk.descriptor.calculate(42));
             tc.assertNotEmpty(ME, "Expected an error to be thrown");
@@ -740,23 +557,6 @@
             desc = emk.descriptor.calculate(mol, "NumHAcceptors");
             tc.verifyEqual(desc.NumHAcceptors, 3, ...
                 "Aspirin must have 3 H-bond acceptors");
-        end
-
-        % ------------------------------------------------------------------
-        % TC17: Consistency -- calculate vs molWeight (requires RDKit)
-        % ------------------------------------------------------------------
-
-        function test_calculate_MolWt_consistentWithMolWeight(tc)
-        % calculate(mol, "MolWt").MolWt must equal molWeight(mol) exactly.
-        % Both functions call Descriptors.MolWt via emk.util.rdkitModule()
-        % (importlib path).  Any divergence indicates a regression in one
-        % function.  Uses aspirin (complex molecule) to maximize sensitivity.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol  = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-            desc = emk.descriptor.calculate(mol, "MolWt");
-            mw   = emk.descriptor.molWeight(mol);
-            tc.verifyEqual(desc.MolWt, mw, "AbsTol", 1e-9, ...
-                "calculate MolWt must equal molWeight for the same molecule");
         end
 
     end
@@ -1167,6 +967,10 @@
         end
 
     end
+
+
+
+
 
     % ======================================================================
     methods (Access = private)

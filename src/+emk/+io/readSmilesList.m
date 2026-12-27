@@ -1,4 +1,4 @@
-﻿function mols = readSmilesList(filePath)
+function mols = readSmilesList(filePath)
 % readSmilesList  Read a SMILES list file and return Mol objects.
 %
 %   mols = emk.io.readSmilesList(filePath)
@@ -30,7 +30,7 @@
 %
 %   Example:
 %     mols = emk.io.readSmilesList("data/list/sample.txt");
-%     mw   = emk.descriptor.molWeight(mols{1});
+%     mw   = emk.descriptor.calculate(mols{1}, "MolWt").MolWt;
 %
 %   See also: emk.io.readSdf, emk.mol.fromSmiles, emk.descriptor.calculate
 

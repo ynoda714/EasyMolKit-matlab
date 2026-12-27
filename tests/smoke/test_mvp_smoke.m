@@ -1,4 +1,4 @@
-﻿% test_mvp_smoke.m  End-to-end MVP smoke test (M1-10).
+% test_mvp_smoke.m  End-to-end MVP smoke test (M1-10).
 %
 %   Covers the full M1 MVP pipeline on both Desktop and MATLAB Online.
 %   Also serves as M0-9 verification: emk.util.isOnline() is checked on
@@ -23,8 +23,8 @@
 %     TC06  toSmiles(mol)       - Mol -> canonical SMILES
 %     TC07  isValid("CCO")      - valid SMILES -> true
 %     TC08  isValid (invalid)   - invalid SMILES -> false
-%     TC09  molWeight (ethanol) - MW ~46.07 g/mol
-%     TC10  full pipeline       - aspirin: fromSmiles -> molWeight -> toSmiles
+%     TC09  calculate MolWt (ethanol) - MW ~46.07 g/mol
+%     TC10  full pipeline       - aspirin: fromSmiles -> calculate MolWt -> toSmiles
 
 addpath(genpath("src"));
 
@@ -133,7 +133,7 @@ end
 % ---------------------------------------------------------------------------
 if ~isempty(mol)
     try
-        smi = emk.mol.toSmiles(mol);
+        smi = string(py.rdkit.Chem.MolToSmiles(mol));
         smi = string(smi);
         assert(isstring(smi) && strlength(smi) > 0, ...
             "toSmiles must return non-empty string");
@@ -186,15 +186,15 @@ end
 % ---------------------------------------------------------------------------
 if ~isempty(mol)
     try
-        mw = emk.descriptor.molWeight(mol);
+        mw = emk.descriptor.calculate(mol, "MolWt").MolWt;
         assert(isnumeric(mw) && isscalar(mw), ...
-            "molWeight must return a numeric scalar");
+            "calculate MolWt must return a numeric scalar");
         assert(abs(mw - 46.069) < 0.1, ...
             sprintf("ethanol MW=%.4f expected 46.069 +/-0.1 g/mol", mw));
-        logInfo("TC09 PASS  molWeight(CCO) = %.4f g/mol  (ref 46.069)", mw);
+        logInfo("TC09 PASS  calculate MolWt(CCO) = %.4f g/mol  (ref 46.069)", mw);
         nPass = nPass + 1;
     catch ex
-        logError("TC09 FAIL  molWeight(CCO): %s", ex.message);
+        logError("TC09 FAIL  calculate MolWt(CCO): %s", ex.message);
         nFail = nFail + 1;
     end
 else
@@ -216,13 +216,13 @@ try
     assert(isa(aspMol, "py.rdkit.Chem.rdchem.Mol"), ...
         "aspirin Mol type check failed");
 
-    aspMW = emk.descriptor.molWeight(aspMol);
+    aspMW = emk.descriptor.calculate(aspMol, "MolWt").MolWt;
     assert(isnumeric(aspMW) && isscalar(aspMW), ...
-        "aspirin molWeight must return a numeric scalar");
+        "aspirin calculate MolWt must return a numeric scalar");
     assert(abs(aspMW - 180.159) < 0.1, ...
         sprintf("aspirin MW=%.4f expected 180.159 +/-0.1 g/mol", aspMW));
 
-    aspSmi = string(emk.mol.toSmiles(aspMol));
+    aspSmi = string(string(py.rdkit.Chem.MolToSmiles(aspMol)));
     assert(strlength(aspSmi) > 0, "aspirin canonical SMILES must be non-empty");
     assert(aspSmi == "CC(=O)Oc1ccccc1C(=O)O", ...
         sprintf("aspirin canonical SMILES mismatch: '%s'", aspSmi));

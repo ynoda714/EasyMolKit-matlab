@@ -55,9 +55,9 @@
   "ridge_lambda_cv_per_fold": [],
   "run_date": "YYYY-MM-DD",
   "environment": {
-    "_note": "minimum requirement: MATLAB R2025a or later; fill in actual versions after run",
+    "_note": "minimum requirement: MATLAB R2026b or later; fill in actual versions after run",
     "matlab": "R20XXx",
-    "matlab_minimum": "R2025a",
+    "matlab_minimum": "R2026b",
     "python": "3.10.x",
     "rdkit": "20XX.XX.X",
     "commit": "xxxxxxx",

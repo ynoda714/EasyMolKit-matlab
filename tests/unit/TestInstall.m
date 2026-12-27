@@ -1,4 +1,4 @@
-﻿classdef TestInstall < matlab.unittest.TestCase
+classdef TestInstall < matlab.unittest.TestCase
 % TestInstall  Unit tests for src/+emk/+setup/install.m
 %
 % These tests cover only logic paths that can be exercised without
@@ -11,8 +11,10 @@
 %   TC2 : Install path > 240 chars -> pathTooLong error
 %   TC2b: pathTooLong message contains a path-length number
 %   TC3 : Install path <= 240 chars -> pathTooLong NOT thrown
-%   TC4 : Unsupported Python version -> downloadFailed (before any network call)
-%   TC4b: downloadFailed message contains the unsupported version string
+%   TC4 : Unsupported Python version -> unsupported (before any network call, ADR-012)
+%   TC4b: unsupported message contains the rejected version string
+%   TC5 : Existing python_env of another Python version -> legacyPythonEnv (ADR-012)
+%   TC5b: legacyPythonEnv message tells the user to delete python_env
 %
 % Run with:
 %   addpath(genpath("src"));
@@ -133,12 +135,12 @@
         end
 
         % ------------------------------------------------------------------
-        % TC4: Unsupported Python version -> downloadFailed before network
+        % TC4: Unsupported Python version -> unsupported before network (ADR-012)
         % ------------------------------------------------------------------
 
-        function test_unsupportedVersion_throwsDownloadFailed(tc)
-        % resolvePatchVersion_() must throw downloadFailed immediately for
-        % unsupported versions (e.g. "3.11"), before any network activity.
+        function test_unsupportedVersion_throwsUnsupported(tc)
+        % install() must throw unsupported immediately for versions without an
+        % embeddable pin (e.g. "3.11"), before any network activity.
         % Verified by: the error fires even in a tmpDir with no network.
             tc.assumeFalse(emk.util.isOnline(), ...
                 "Skipped: Desktop-only version test (ismatlabonline() cannot be overridden by env var on MATLAB Online)");
@@ -152,8 +154,8 @@
             tc.addTeardown(@() cd(origDir));
 
             tc.verifyError(@() emk.setup.install(PythonVersion="3.11"), ...
-                "emk:setup:install:downloadFailed", ...
-                "Unsupported Python version must throw downloadFailed");
+                "emk:setup:install:unsupported", ...
+                "Unsupported Python version must throw unsupported");
         end
 
         function test_unsupportedVersion_errorMessage_containsVersion(tc)
@@ -176,6 +178,59 @@
                 "Error must be an MException instance");
             tc.verifySubstring(ME.message, "3.11", ...
                 "Error message must contain the rejected version string '3.11'");
+        end
+
+        % ------------------------------------------------------------------
+        % TC5: Existing python_env of another Python version -> legacyPythonEnv
+        % ------------------------------------------------------------------
+
+        function test_legacyPythonEnv_throwsLegacy(tc)
+        % A python_env/ holding Python 3.10 (pre-v2.0.0) must stop install()
+        % with legacyPythonEnv, before any network access.  It is not deleted.
+            tc.assumeFalse(emk.util.isOnline(), ...
+                "Skipped: Desktop-only test (ismatlabonline() cannot be overridden by env var on MATLAB Online)");
+            setenv("MATLAB_ONLINE", "");
+            tc.addTeardown(@() setenv("MATLAB_ONLINE", ""));
+
+            tmpDir  = tc.makeTempDir();
+            origDir = pwd;
+            cd(tmpDir);
+            tc.addTeardown(@() tc.safeRmdir(tmpDir));
+            tc.addTeardown(@() cd(origDir));
+            envDir = fullfile(tmpDir, "python_env");
+            mkdir(envDir);
+            fclose(fopen(fullfile(envDir, "python.exe"), "w"));
+            fclose(fopen(fullfile(envDir, "python310._pth"), "w"));
+
+            tc.verifyError(@() emk.setup.install(), ...
+                "emk:setup:install:legacyPythonEnv", ...
+                "A Python 3.10 python_env must throw legacyPythonEnv");
+            tc.verifyTrue(isfile(fullfile(envDir, "python.exe")), ...
+                "install() must not delete the existing python_env");
+        end
+
+        function test_legacyPythonEnv_messageTellsToDelete(tc)
+            tc.assumeFalse(emk.util.isOnline(), ...
+                "Skipped: Desktop-only test (ismatlabonline() cannot be overridden by env var on MATLAB Online)");
+            setenv("MATLAB_ONLINE", "");
+            tc.addTeardown(@() setenv("MATLAB_ONLINE", ""));
+
+            tmpDir  = tc.makeTempDir();
+            origDir = pwd;
+            cd(tmpDir);
+            tc.addTeardown(@() tc.safeRmdir(tmpDir));
+            tc.addTeardown(@() cd(origDir));
+            envDir = fullfile(tmpDir, "python_env");
+            mkdir(envDir);
+            fclose(fopen(fullfile(envDir, "python.exe"), "w"));
+            fclose(fopen(fullfile(envDir, "python310._pth"), "w"));
+
+            ME = tc.captureError(@() emk.setup.install());
+            tc.assertNotEmpty(ME, "Expected a legacyPythonEnv error");
+            tc.verifySubstring(ME.message, "python_env", ...
+                "Message must name the python_env folder");
+            tc.verifySubstring(lower(ME.message), "delete", ...
+                "Message must tell the user to delete it and rerun");
         end
 
     end

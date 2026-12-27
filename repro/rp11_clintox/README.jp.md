@@ -9,9 +9,25 @@ ClinTox の 2 つのラベル `CT_TOX` と `FDA_APPROVED` を別々の二値分�
 
 ## Key Takeaway
 
-- 代表的な検証実行 (`MATLAB R2026a`, `RDKit 2024.03.6`) では、nested-CV ROC-AUC は `CT_TOX` で `0.807`、`FDA_APPROVED` で `0.820` でした。
+- 代表的な検証実行 (`MATLAB R2026b`, `RDKit 2026.09.3`) では、nested-CV ROC-AUC は `CT_TOX` で `0.807`、`FDA_APPROVED` で `0.820` でした。
 - これらは Wu et al. Table 6 の ClinTox ロジスティック回帰の単一集約値 (`0.722 +/- 0.039`) より高い値ですが、論文は 2 タスクをまとめた 1 つの値を報告している一方、RP11 は公開データ上のタスク別結果を報告しているため、比較は近似的です。
 - したがって本 RP は、ClinTox ロジスティック回帰ベースラインの再現可能な公開データ近似であり、元のベンチマーク環境を厳密に再構成したものではありません。
+
+---
+
+## Run It
+
+[セットアップ](../../docs/ja/quickstart.ja.md)の後、プロジェクトルートをカレントフォルダーにして MATLAB を開きます。
+
+```matlab
+run("repro/rp11_clintox/rp11_clintox.m")
+```
+
+| 項目 | 内容 |
+|---|---|
+| 追加ライブラリ | 基本セットアップ以外は不要 |
+| MATLAB Online（CPU のみ、2026-12-26）の実行時間 | 44 s |
+| 論文との主な違い | nested CV によるタスク別の 2 値。論文は集約値 1 つを報告 |
 
 ---
 
@@ -23,9 +39,9 @@ ClinTox の 2 つのラベル `CT_TOX` と `FDA_APPROVED` を別々の二値分�
 | DOI | [10.1039/C7SC02664A](https://doi.org/10.1039/C7SC02664A) |
 | Task | 2 つの二値分類タスク: `CT_TOX` と `FDA_APPROVED` |
 | Model | MATLAB `fitclinear` ロジスティック回帰 (`Solver='lbfgs'`, ridge) + Morgan ECFP4 |
-| Data | MoleculeNet ClinTox (`1484` raw CSV rows; 代表的な `RDKit 2024.03.6` 実行では `1480` rows が parseable) |
+| Data | MoleculeNet ClinTox (`1484` raw CSV rows; 代表的な `RDKit 2026.09.3` 実行では `1480` rows が parseable) |
 | Published metric | Wu et al. 2018 Table 6: ClinTox `Logreg` test ROC-AUC = `0.722 +/- 0.039` (2 タスク集約値) |
-| Main takeaway | 代表的な `RDKit 2024.03.6` 実行では、MATLAB ベースラインは `CT_TOX` で `0.807`、`FDA_APPROVED` で `0.820` に到達 |
+| Main takeaway | 代表的な `RDKit 2026.09.3` 実行では、MATLAB ベースラインは `CT_TOX` で `0.807`、`FDA_APPROVED` で `0.820` に到達 |
 
 ---
 
@@ -54,9 +70,9 @@ ClinTox の 2 つのラベル `CT_TOX` と `FDA_APPROVED` を別々の二値分�
 
 | Item | Requirement |
 |---|---|
-| MATLAB | R2025a 以降 |
-| Python | 3.10 (EasyMolKit Embedded Python) |
-| RDKit | 2022.03 以降 |
+| MATLAB | R2026b（R2026b の Desktop と MATLAB Online で再実行、2026-12。[docs/ja/repro.ja.md](../../docs/ja/repro.ja.md) 参照） |
+| Python | 3.14 (EasyMolKit Embedded Python) |
+| RDKit | 2026.09.3（EasyMolKit がセットアップする版。実測に使用） |
 | Toolbox | Statistics and Machine Learning Toolbox (`fitclinear`, `perfcurve`) |
 
 ### Feature Definitions
@@ -76,7 +92,7 @@ ClinTox の 2 つのラベル `CT_TOX` と `FDA_APPROVED` を別々の二値分�
 - **License**: 公開ベンチマーク配布物。詳細は upstream provenance とローカルの third-party notices を参照
 - **Cache path**: `data/benchmark/clintox.csv`
 - **Current CSV count**: `1484` rows
-- **Representative RDKit-parseable count**: 検証済み `RDKit 2024.03.6` 実行では `1480` rows
+- **Representative RDKit-parseable count**: 検証済み `RDKit 2026.09.3` 実行では `1480` rows
 - **Representative SMILES parse failures**: 同じ実行では `4` rows
 - **Paper Table 1 count**: `1478` compounds
 - **Paper dataset-description text count**: `1491` compounds
@@ -126,9 +142,9 @@ Python の役割は、EasyMolKit の RDKit bridge を通じた分子パースと
 
 ## Result
 
-代表的な検証実行 (`2026-07-12`):
+代表的な検証実行 (`2026-12-25`):
 
-Local runtime artifact path: `result/runs/20260712_201120_rp11_clintox`
+Local runtime artifact path: `result/runs/<timestamp>_rp11_clintox`
 
 | Metric | Value | Note |
 |---|---|---|
@@ -144,10 +160,9 @@ Local runtime artifact path: `result/runs/20260712_201120_rp11_clintox`
 
 | Item | Value |
 |---|---|
-| MATLAB | `R2026a` |
-| Python | `3.10` |
-| RDKit | `2024.03.6` |
-| Commit | `d488641` |
+| MATLAB | `R2026b` |
+| Python | `3.14` |
+| RDKit | `2026.09.3` |
 
 補足:
 
@@ -175,11 +190,7 @@ Local runtime artifact path: `result/runs/20260712_201120_rp11_clintox`
 3. RP11 は nested stratified cross-validation を使っており、論文のベンチマーク split protocol をそのまま再現してはいません。
 4. スクリプトはキャッシュ済み CSV を固定 SHA-256 と照合します。あわせて parseable row 数も記録しますが、元 CSV が同一でも RDKit バージョン差でわずかに変動し得ます。
 
-目標値の履歴:
-
-- 最初に完了した RP11 実行では `FDA_APPROVED >= 0.90` を用いており、不合格でした。
-- `2026-07-12` に、論文のロジスティック回帰参照値と現行公開 CSV の性質を確認した上で、この目標値を `>= 0.80` へ改定しました。
-- 本 README で文書化しているとおり、RP11 は現在 `CT_TOX >= 0.75` と `FDA_APPROVED >= 0.80` を、この公開データ再現における固定受け入れ基準としています。
+`FDA_APPROVED` の目標値は、最初の実行の後、`2026-07-12` に `>= 0.90` から `>= 0.80` へ下げました。2 つの目標値は EasyMolKit が定めたもので、論文の値ではありません。
 
 ---
 
@@ -190,14 +201,14 @@ Local runtime artifact path: `result/runs/20260712_201120_rp11_clintox`
 | Difference | Details |
 |---|---|
 | Metric granularity | 論文は Table 6 で ClinTox `Logreg` の集約 ROC-AUC を 1 つ報告するが、RP11 は `CT_TOX` と `FDA_APPROVED` を別々に報告する |
-| Dataset counts | 論文は `1478` と `1491` の両方に言及し、現在の公開 CSV は `1484` rows、代表的な `RDKit 2024.03.6` 実行では `1480` parseable rows になる |
+| Dataset counts | 論文は `1478` と `1491` の両方に言及し、現在の公開 CSV は `1484` rows、代表的な `RDKit 2026.09.3` 実行では `1480` parseable rows になる |
 | Evaluation regime | 論文は train/validation/test split、RP11 は 5-fold outer stratified CV と inner 3-fold `Lambda` selection |
 | Hyperparameter policy | 論文はロジスティック回帰の正則化探索を明示していないが、RP11 は solver と `Lambda` 探索を公開している |
 
-### Zone Classification
+### 試しやすさと論文との比較
 
-- **RP11 workflow zone: A**
-- RDKit はフィンガープリント生成を担いますが、ワークフローを定義する機械学習段階は MATLAB ネイティブです。タスク分割、nested CV、正則化選択、モデル学習、ROC-AUC 評価はいずれも MATLAB で実行され、MATLAB が一致させるべき別個の Python モデルもありません。そのため RP11 はこのリポジトリの Zone A パターンに入ります。
+- **試しやすさ: E1（手軽）。** 必要なのは RDKit だけで、主スクリプトは 44 秒で動きます（Desktop と MATLAB Online）。RDKit はフィンガープリントを供給し、タスクの分割、nested cross-validation、正則化の選択、モデルの学習、ROC-AUC の評価はすべて MATLAB で動きます。
+- **論文との比較: C2（ベースライン）。** Wu et al. は 2 つのタスクをまとめた 1 つの値を報告し、RP11 はタスクごとの 2 つの結果を報告するので、数値は条件が違う参考値です（上の比較を参照）。
 
 ### Why This Is Still Useful
 
@@ -211,8 +222,8 @@ Local runtime artifact path: `result/runs/20260712_201120_rp11_clintox`
 
 | File | Content |
 |---|---|
-| `README.md` | 英語正本 README |
-| `README.jp.md` | 日本語副本 README |
+| `README.md` | 英語版 README |
+| `README.jp.md` | この README（日本語） |
 | `rp11_clintox.m` | 再現スクリプト |
 | `lock_template.json` | 実行時メタデータテンプレート |
 

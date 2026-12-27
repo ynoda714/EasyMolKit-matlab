@@ -67,9 +67,9 @@ def _extract_cls_embeddings(smiles_list, tokenizer, model,
     """Forward-pass all SMILES through frozen ChemBERTa.
 
     Two explicit phases:
-      Phase 1 — tokenize all SMILES without truncation to collect lengths
+      Phase 1 -- tokenize all SMILES without truncation to collect lengths
                  (pure tokenizer, no model, outside torch.no_grad()).
-      Phase 2 — batch forward pass with truncation to extract CLS embeddings
+      Phase 2 -- batch forward pass with truncation to extract CLS embeddings
                  (model-only work, inside torch.no_grad()).
 
     Caller must have set model.eval() before calling.
@@ -171,7 +171,7 @@ def run_rp04(csv_path, model_name=MODEL_NAME,
         ('scaler', StandardScaler()),
         # lbfgs is deterministic; random_state has no effect but is kept for
         # forward-compatibility if the solver is ever changed to a stochastic one.
-        ('lr', LogisticRegression(C=C, penalty='l2', solver='lbfgs',
+        ('lr', LogisticRegression(C=C, solver='lbfgs',
                                   max_iter=2000, random_state=seed)),
     ])
     skf     = StratifiedKFold(n_splits=n_fold, shuffle=True, random_state=seed)
@@ -355,6 +355,19 @@ def patch_onnx_for_matlab(input_path, output_path):
 
     del graph.node[:]
     graph.node.extend(new_nodes)
+
+    # Drop value_info entries that no longer have a producer (the removed
+    # IsNaN / Where outputs).  MATLAB importNetworkFromONNX fails in
+    # makeNamesDLTCompatible ("key not in container") if they remain.
+    produced = set()
+    for n in graph.node:
+        produced.update(n.output)
+    produced.update(i.name for i in graph.input)
+    produced.update(i.name for i in graph.initializer)
+    keep_vi = [copy.deepcopy(v) for v in graph.value_info if v.name in produced]
+    del graph.value_info[:]
+    graph.value_info.extend(keep_vi)
+
     onnx.save(model, output_path)
 
     result = {

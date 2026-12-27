@@ -1,4 +1,4 @@
-﻿function logDebug(msg, varargin)
+function logDebug(msg, varargin)
 % logDebug  Print a DEBUG-level message to the console (verbose mode only).
 %
 %   logDebug(msg)

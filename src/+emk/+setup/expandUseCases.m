@@ -1,4 +1,4 @@
-﻿function cfg = expandUseCases(cfg)
+function cfg = expandUseCases(cfg)
 % expandUseCases  Expand cfg.useCase.* group flags into cfg.optionalLibraries.*.
 %
 %   cfg = emk.setup.expandUseCases(cfg)
@@ -14,8 +14,10 @@
 %     useCase.bio     -> biopython
 %     useCase.ml      -> torch (CPU-only), torch_geometric
 %     useCase.nlp     -> transformers, datasets
-%     useCase.docking -> scipy, meeko, vina, pdbfixer
-%                        (Online only; Desktop skips vina/pdbfixer gracefully)
+%     useCase.repro   -> scipy, pandas, scikit_learn, shap, onnx, onnxscript,
+%                        torch, torch_geometric, transformers, datasets (ADR-020;
+%                        everything RP02-RP08 need; torch comes before
+%                        torch_geometric)
 %
 %   Arguments:
 %     cfg (struct) - config struct from emkLoadConfig(). Must contain cfg.useCase.
@@ -37,6 +39,14 @@
         cfg.optionalLibraries.mordred   = true;
     end
 
+    if isfield(uc, "repro") && uc.repro
+        for lib = ["scipy", "pandas", "scikit_learn", "shap", "onnx", ...
+                "onnxscript", "torch", "torch_geometric", "transformers", ...
+                "datasets"]
+            cfg.optionalLibraries.(lib) = true;
+        end
+    end
+
     if isfield(uc, "bio") && uc.bio
         cfg.optionalLibraries.biopython = true;
     end
@@ -51,10 +61,4 @@
         cfg.optionalLibraries.datasets     = true;
     end
 
-    if isfield(uc, "docking") && uc.docking
-        cfg.optionalLibraries.scipy    = true;
-        cfg.optionalLibraries.meeko    = true;
-        cfg.optionalLibraries.vina     = true;
-        cfg.optionalLibraries.pdbfixer = true;
-    end
 end

@@ -1,10 +1,10 @@
-﻿function bits = toArray(fp)
+function bits = toArray(fp)
 % toArray  Convert a Python fingerprint bit vector to a MATLAB logical array.
 %
 %   bits = emk.fingerprint.toArray(fp)
 %
 %   Converts a Python ExplicitBitVect (returned by emk.fingerprint.morgan,
-%   emk.fingerprint.maccs, etc.) to a MATLAB logical row vector of length N,
+%   py.rdkit.Chem.MACCSkeys.GenMACCSKeys, etc.) to a MATLAB logical row vector of length N,
 %   where N = total bit count.  Element bits(i) is true when Python bit (i-1)
 %   is set in the fingerprint (Python 0-indexed -> MATLAB 1-indexed).
 %
@@ -14,7 +14,7 @@
 %
 %   Arguments:
 %     fp    - Python fingerprint object (ExplicitBitVect)
-%             Returned by emk.fingerprint.morgan() or emk.fingerprint.maccs()
+%             Returned by emk.fingerprint.morgan() or GenMACCSKeys()
 %
 %   Returns:
 %     bits  - logical(1, N)  Row vector of length N = total bit count.
@@ -31,8 +31,7 @@
 %     fprintf("%d bits ON out of %d\n", sum(bits), numel(bits));
 %     onIdx = find(bits);  % 1-indexed positions of ON bits
 %
-%   See also: emk.fingerprint.morgan, emk.fingerprint.maccs,
-%             emk.similarity.tanimoto
+%   See also: emk.fingerprint.morgan, emk.similarity.rankBy
 
     % --- Input validation: must be a Python object ---
     % Non-Python objects (double, string, char, logical, etc.) are rejected

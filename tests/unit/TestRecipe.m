@@ -17,17 +17,7 @@ classdef TestRecipe < matlab.unittest.TestCase
 %   TC7 : 'pymol'     -> no exception (Track 2 recipe)
 %   TC8 : Canonical name list is complete (all known names are covered)
 %   TC9 : char input accepted
-%   TC10: 'meeko'     -> no exception (Track 1 recipe, A-3)
-%   TC10b: 'meeko' recipe mentions LGPL-2.1 and compliance.md/CL-7
-%   TC10c: 'meeko' recipe identifies Track 1 classification
-%   TC11: 'vina'      -> no exception (Track 1 recipe, A-3)
-%   TC12: 'pdbfixer'  -> no exception (Track 1 recipe, A-3)
-%   TC12b: 'pdbfixer' recipe mentions openmm dependency (in printPdbfixer_ body)
-%   TC12c: 'pdbfixer' recipe on Windows mentions Smart App Control (SAC)
-%   TC12d: 'pdbfixer' recipe mentions MATLAB Online as workaround path
-%   TC12e: 'pdbfixer' recipe mentions cfg.optionalLibraries flag for Online install
-%   TC13: 'docking'   -> no exception (combined Track 1 recipe, A-3)
-%   TC13b: 'docking' recipe mentions all three components (meeko, vina, pdbfixer)
+%   TC10: ADR-014 -- meeko/vina/pdbfixer/docking are removed (unknownLibrary)
 %
 % Run with:
 %   addpath(genpath("src")); addpath(genpath("tests"));
@@ -127,6 +117,15 @@ classdef TestRecipe < matlab.unittest.TestCase
                 "recipe(""pymol"") must not throw any exception");
         end
 
+        function test_mdanalysis_statesLgpl(tc)
+        % MDAnalysis is distributed under LGPLv3+, not GPLv2+.
+            for fn = ["emk.setup.recipe", "emk.setup.installTrack2"]
+                src = string(fileread(which(fn)));
+                tc.verifySubstring(src, "LGPLv3+", fn);
+                tc.verifyFalse(contains(src, "GPLv2+"), fn);
+            end
+        end
+
         % ------------------------------------------------------------------
         % TC8: All canonical names are covered (regression guard)
         % ------------------------------------------------------------------
@@ -140,7 +139,6 @@ classdef TestRecipe < matlab.unittest.TestCase
             ME = tc.captureError(@() emk.setup.recipe("__invalid__"));
             tc.assertNotEmpty(ME, "Expected unknownLibrary for unknown name");
             allNames = ["pubchempy", "mordred", "biopython", ...
-                        "meeko", "vina", "pdbfixer", "docking", ...
                         "openbabel", "mdanalysis", "pymol"];
             for i = 1:numel(allNames)
                 tc.verifyTrue(contains(ME.message, allNames(i)), ...
@@ -161,193 +159,29 @@ classdef TestRecipe < matlab.unittest.TestCase
         end
 
         % ------------------------------------------------------------------
-        % TC10-TC13: A-3 docking recipes (no exception)
+        % ADR-014: docking recipes were removed
         % ------------------------------------------------------------------
 
-        function test_meeko_noThrow(tc)
-        % recipe("meeko") must display a Track 1 recipe without throwing.
-            ME = tc.captureError(@() emk.setup.recipe("meeko"));
-            tc.verifyEmpty(ME, ...
-                "recipe(""meeko"") must not throw any exception");
-        end
-
-        function test_meeko_recipe_mentionsLGPL(tc)
-        % meeko is licensed under LGPL-2.1.  The recipe must inform the user
-        % about this license so they can make an informed decision.
-        % Recipe output is captured by redirecting logInfo via env var.
-        % Indirect approach: call recipe(), then verify it did not throw
-        % AND that the meeko recipe case exists in the switch (non-throw is
-        % already tested; this test verifies the LGPL mention is in the
-        % recipe source, not the output, via a static code read).
-        %
-        % Implementation note: since logInfo writes to the Command Window
-        % (not capturable without a custom test plugin), we verify the
-        % recipe source string contains 'LGPL'.
-            projectRoot = fileparts(fileparts(fileparts(mfilename("fullpath"))));
-            recipePath = fullfile(projectRoot, "src", "+emk", "+setup", "recipe.m");
-            tc.assumeTrue(isfile(recipePath), "recipe.m not found");
-            src = fileread(recipePath);
-            % Find the meeko case block in the switch statement
-            % and verify it mentions LGPL.
-            idx = strfind(src, 'case "meeko"');
-            tc.assertNotEmpty(idx, "recipe.m must contain a 'meeko' case");
-            % Extract a 600-char window after the meeko case
-            winEnd = min(idx(1) + 600, numel(src));
-            meekoBlock = src(idx(1):winEnd);
-            tc.verifyTrue(contains(meekoBlock, "LGPL"), ...
-                "meeko recipe block must mention 'LGPL' to inform users of license");
-        end
-
-        function test_meeko_recipe_mentionsComplianceDoc(tc)
-        % meeko recipe must reference docs/compliance.md so users can find
-        % the full LGPL-2.1 usage rationale (CL-7).
-            projectRoot = fileparts(fileparts(fileparts(mfilename("fullpath"))));
-            recipePath = fullfile(projectRoot, "src", "+emk", "+setup", "recipe.m");
-            tc.assumeTrue(isfile(recipePath), "recipe.m not found");
-            src = fileread(recipePath);
-            idx = strfind(src, 'case "meeko"');
-            tc.assertNotEmpty(idx, "recipe.m must contain a 'meeko' case");
-            winEnd = min(idx(1) + 600, numel(src));
-            meekoBlock = src(idx(1):winEnd);
-            tc.verifyTrue(contains(meekoBlock, "compliance"), ...
-                "meeko recipe must reference docs/compliance.md for full rationale");
-        end
-
-        function test_meeko_recipe_mentionsTrack1(tc)
-        % meeko is a Track 1 library.  The recipe output must identify it as
-        % Track 1 (not Track 2), so users know installExtra() is the right path.
-        % Verified via recipe source: printTrack1_ is called (not printTrack2_).
-            projectRoot = fileparts(fileparts(fileparts(mfilename("fullpath"))));
-            recipePath = fullfile(projectRoot, "src", "+emk", "+setup", "recipe.m");
-            tc.assumeTrue(isfile(recipePath), "recipe.m not found");
-            src = fileread(recipePath);
-            idx = strfind(src, 'case "meeko"');
-            tc.assertNotEmpty(idx, "recipe.m must contain a 'meeko' case");
-            winEnd = min(idx(1) + 400, numel(src));
-            meekoBlock = src(idx(1):winEnd);
-            tc.verifyTrue(contains(meekoBlock, "printTrack1_"), ...
-                "meeko recipe must call printTrack1_ (Track 1 classification)");
-        end
-
-        function test_vina_noThrow(tc)
-        % recipe("vina") must display a Track 1 recipe without throwing.
-            ME = tc.captureError(@() emk.setup.recipe("vina"));
-            tc.verifyEmpty(ME, ...
-                "recipe(""vina"") must not throw any exception");
-        end
-
-        function test_pdbfixer_noThrow(tc)
-        % recipe("pdbfixer") must display a Track 1 recipe without throwing.
-            ME = tc.captureError(@() emk.setup.recipe("pdbfixer"));
-            tc.verifyEmpty(ME, ...
-                "recipe(""pdbfixer"") must not throw any exception");
-        end
-
-        function test_pdbfixer_recipe_mentionsOpenmm(tc)
-        % pdbfixer auto-installs openmm >= 8.2 as a dependency.
-        % The recipe must warn about this download so users are not surprised
-        % by a 70 MB install.  Verified via printPdbfixer_ function body in
-        % recipe.m (the case block itself just calls printPdbfixer_() so the
-        % 500-char case window would be too narrow -- search the function body).
-            projectRoot = fileparts(fileparts(fileparts(mfilename("fullpath"))));
-            recipePath = fullfile(projectRoot, "src", "+emk", "+setup", "recipe.m");
-            tc.assumeTrue(isfile(recipePath), "recipe.m not found");
-            src = fileread(recipePath);
-            % Search in the printPdbfixer_ function body (not the case block,
-            % which only contains the single-line printPdbfixer_() call).
-            fnIdx = strfind(src, "function printPdbfixer_");
-            tc.assertNotEmpty(fnIdx, ...
-                "recipe.m must define function printPdbfixer_()");
-            fnEnd = min(fnIdx(1) + 2000, numel(src));
-            pdbBlock = src(fnIdx(1):fnEnd);
-            tc.verifyTrue(contains(pdbBlock, "openmm"), ...
-                "printPdbfixer_() must mention 'openmm' dependency");
-        end
-
-        function test_pdbfixer_recipe_windowsMentionsSAC(tc)
-        % On Windows, pdbfixer is blocked by Smart App Control (SAC).
-        % The recipe source must mention SAC so Desktop users understand
-        % the root cause and are not confused by a silent failure.
-            projectRoot = fileparts(fileparts(fileparts(mfilename("fullpath"))));
-            recipePath = fullfile(projectRoot, "src", "+emk", "+setup", "recipe.m");
-            tc.assumeTrue(isfile(recipePath), "recipe.m not found");
-            src = fileread(recipePath);
-            fnIdx = strfind(src, "function printPdbfixer_");
-            tc.assertNotEmpty(fnIdx, "recipe.m must define function printPdbfixer_()");
-            fnEnd = min(fnIdx(1) + 2000, numel(src));
-            pdbBlock = src(fnIdx(1):fnEnd);
-            tc.verifyTrue(contains(pdbBlock, "Smart App Control") || ...
-                contains(pdbBlock, "SAC"), ...
-                "printPdbfixer_() must mention Smart App Control (SAC) as root cause on Windows");
-        end
-
-        function test_pdbfixer_recipe_mentionsOnlineWorkaround(tc)
-        % pdbfixer on Windows is blocked; MATLAB Online is the recommended
-        % workaround.  The recipe source must mention MATLAB Online so users
-        % know an alternative path exists.
-            projectRoot = fileparts(fileparts(fileparts(mfilename("fullpath"))));
-            recipePath = fullfile(projectRoot, "src", "+emk", "+setup", "recipe.m");
-            tc.assumeTrue(isfile(recipePath), "recipe.m not found");
-            src = fileread(recipePath);
-            fnIdx = strfind(src, "function printPdbfixer_");
-            tc.assertNotEmpty(fnIdx, "recipe.m must define function printPdbfixer_()");
-            fnEnd = min(fnIdx(1) + 2000, numel(src));
-            pdbBlock = src(fnIdx(1):fnEnd);
-            tc.verifyTrue(contains(lower(pdbBlock), "online"), ...
-                "printPdbfixer_() must mention MATLAB Online as workaround path");
-        end
-
-        function test_pdbfixer_recipe_mentionsOptionalLibrariesFlag(tc)
-        % The pdbfixer recipe must show the cfg.optionalLibraries.pdbfixer
-        % flag so Online users know how to trigger the installation from
-        % main_rdkit.m without reading docs.
-            projectRoot = fileparts(fileparts(fileparts(mfilename("fullpath"))));
-            recipePath = fullfile(projectRoot, "src", "+emk", "+setup", "recipe.m");
-            tc.assumeTrue(isfile(recipePath), "recipe.m not found");
-            src = fileread(recipePath);
-            fnIdx = strfind(src, "function printPdbfixer_");
-            tc.assertNotEmpty(fnIdx, "recipe.m must define function printPdbfixer_()");
-            fnEnd = min(fnIdx(1) + 2000, numel(src));
-            pdbBlock = src(fnIdx(1):fnEnd);
-            tc.verifyTrue(contains(pdbBlock, "optionalLibraries"), ...
-                "printPdbfixer_() must mention cfg.optionalLibraries flag for Online install path");
-        end
-
-        function test_docking_noThrow(tc)
-        % recipe("docking") must display the combined Track 1 pipeline recipe
-        % (meeko + vina + pdbfixer) without throwing any exception.
-            ME = tc.captureError(@() emk.setup.recipe("docking"));
-            tc.verifyEmpty(ME, ...
-                "recipe(""docking"") must not throw any exception");
-        end
-
-        function test_docking_recipe_mentionsAllThreeComponents(tc)
-        % The docking combined recipe must name all three components
-        % (meeko, vina, pdbfixer) so users know what will be installed.
-        % Verified via recipe source: printDocking_() must reference all three.
-            projectRoot = fileparts(fileparts(fileparts(mfilename("fullpath"))));
-            recipePath = fullfile(projectRoot, "src", "+emk", "+setup", "recipe.m");
-            tc.assumeTrue(isfile(recipePath), "recipe.m not found");
-            src = fileread(recipePath);
-            idx = strfind(src, "printDocking_");
-            % Find the first function body (not the call site)
-            fnIdx = [];
-            for k = 1:numel(idx)
-                lineStart = max(1, idx(k) - 10);
-                if contains(src(lineStart:idx(k)+15), "function")
-                    fnIdx = idx(k);
-                    break;
-                end
+        function test_removedDockingNames_throwUnknownLibrary(tc)
+        % meeko / vina / pdbfixer / docking were removed in ADR-014 and must
+        % now be rejected like any other unknown name.
+            removed = ["meeko", "vina", "pdbfixer", "docking"];
+            for k = 1:numel(removed)
+                tc.verifyError(@() emk.setup.recipe(removed(k)), ...
+                    "emk:setup:recipe:unknownLibrary", ...
+                    removed(k) + ": must throw unknownLibrary after ADR-014");
             end
-            tc.assumeTrue(~isempty(fnIdx), "printDocking_ function not found in recipe.m");
-            fnEnd = min(fnIdx + 1000, numel(src));
-            dockBlock = src(fnIdx:fnEnd);
-            tc.verifyTrue(contains(dockBlock, "meeko"), ...
-                "docking recipe (printDocking_) must name 'meeko'");
-            tc.verifyTrue(contains(dockBlock, "vina"), ...
-                "docking recipe (printDocking_) must name 'vina'");
-            tc.verifyTrue(contains(dockBlock, "pdbfixer"), ...
-                "docking recipe (printDocking_) must name 'pdbfixer'");
+        end
+
+        function test_unknownLibraryMessage_doesNotListRemovedNames(tc)
+        % The unknownLibrary message must not advertise removed libraries.
+            ME = tc.captureError(@() emk.setup.recipe("__invalid__"));
+            tc.assertNotEmpty(ME, "Expected unknownLibrary for unknown name");
+            removed = ["meeko", "vina", "pdbfixer", "docking"];
+            for k = 1:numel(removed)
+                tc.verifyFalse(contains(ME.message, removed(k)), ...
+                    "Error message must not list removed name: " + removed(k));
+            end
         end
 
     end

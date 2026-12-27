@@ -6,7 +6,8 @@ function desc = mordred(mol, descriptorNames)
 %
 %   Computes 2D molecular descriptors using the Mordred library (mordredcommunity
 %   fork).  When descriptorNames is omitted all available 2D descriptors
-%   (~1800 values) are computed.  Failed descriptors are represented as NaN.
+%   (about 1600 values with mordredcommunity 2.0.7) are computed.  Failed
+%   descriptors are represented as NaN.
 %
 %   Requires: emk.setup.installExtra("mordred") before first use.
 %   Python/RDKit must also be initialised (emk.setup.initPython).
@@ -19,6 +20,9 @@ function desc = mordred(mol, descriptorNames)
 %
 %   Returns:
 %     desc  - struct  Field names = descriptor names, values = double scalar.
+%             Characters not allowed in a field name become "_"
+%             (e.g. "AXp-0d" -> desc.AXp_0d).  mordredBatch() keeps the
+%             original names as table variable names.
 %             Non-numeric or failed descriptors appear as NaN.
 %
 %   Errors:
@@ -78,10 +82,13 @@ function desc = mordred(mol, descriptorNames)
     end
 
     % --- Build output struct ---
+    % Some Mordred names are not MATLAB identifiers (e.g. "AXp-0d").
+    fieldNames = matlab.lang.makeUniqueStrings(matlab.lang.makeValidName(colNames));
+
     nDesc = numel(colNames);
     desc  = struct();
     for k = 1:nDesc
-        desc.(colNames(k)) = values(k);
+        desc.(fieldNames(k)) = values(k);
     end
 
     logDebug("mordred: computed %d descriptor(s).", nDesc);

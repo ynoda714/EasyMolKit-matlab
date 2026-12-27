@@ -5,8 +5,8 @@
 %
 % Baselines loaded dynamically from latest RP02/RP03 metrics.json when available.
 % Fallback fair-reference constants used only if no upstream run is found:
-%   RP02=0.9143 (sklearn nested CV), RP03=0.9038 (GCN leak-fixed).
-% Task A (M-REPRO-REFINE): re-run with max_length=512 (from 128).
+%   RP02=0.9143 (sklearn nested CV), RP03=0.8985 (GCN leak-fixed, R2026b).
+% Task A (refinement): re-run with max_length=512 (from 128).
 %   B4 result (max_len=128): AUC=0.9271, 26/2039 (1.3%) truncated.
 %   Section 4 reports delta AUC to quantify impact of truncation.
 %
@@ -19,7 +19,7 @@ if ~isempty(thisDir)
 end
 addpath(genpath("src"));
 
-logSection("RP04", "Section 0: Setup", "ChemBERTa BBBP (M-REPRO-AUDIT B4)");
+logSection("RP04", "Section 0: Setup", "ChemBERTa BBBP");
 emk.setup.initPython();
 molWarmup = emk.mol.fromSmiles("C");
 clear molWarmup;
@@ -61,7 +61,8 @@ else
 end
 
 % RP03-rev (GCN leak-fixed, A3-corrected)
-rp03Dirs = dir(fullfile("result", "runs", "*rp03_gnn*"));
+% "*_rp03_gnn" skips the MATLAB branch dirs ("*_rp03_gnn_matlab"), which have no metrics.json.
+rp03Dirs = dir(fullfile("result", "runs", "*_rp03_gnn"));
 rp03Source = "";
 if ~isempty(rp03Dirs)
     [~, si]   = sort([rp03Dirs.datenum], "descend");  % datenum sort: robust to non-chronological names
@@ -71,9 +72,9 @@ if ~isempty(rp03Dirs)
     rp03Source = string(rp03Dirs(si(1)).name);
     logInfo("RP03-rev loaded from: %s", rp03Dirs(si(1)).name);
 else
-    logWarn("No rp03_gnn run found -- using hardcoded fallback (0.9038).");
-    auc_rp03 = 0.9038;
-    std_rp03 = 0.0203;
+    logWarn("No rp03_gnn run found -- using hardcoded fallback (0.8985).");
+    auc_rp03 = 0.8985;
+    std_rp03 = 0.0172;
     rp03Source = "fallback_hardcoded";
 end
 
@@ -183,7 +184,7 @@ ylim([0.80 1.00]);
 xticks(1:3);
 xticklabels(methodLabels);
 ylabel("ROC-AUC (5-fold random CV)");
-title("BBBP Classification: Fair Baseline Comparison (M-REPRO-AUDIT B4)");
+title("BBBP Classification: Fair Baseline Comparison");
 subtitle("RP02-rev (sklearn nested CV) | RP03-rev (leak-fixed) | RP04 (ChemBERTa)");
 grid on; box off;
 for k = 1:3

@@ -49,8 +49,8 @@ function frags = brics(mol)
 %       Spaces. ChemMedChem 3(10):1503-1507. DOI: 10.1002/cmdc.200800178
 %     RDKit Documentation: rdkit.Chem.BRICS.BRICSDecompose
 %
-%   See also: emk.scaffold.genericMurcko, emk.scaffold.rgroup,
-%             emk.mol.scaffold, emk.mol.fromSmiles
+%   See also: emk.scaffold.rgroup,
+%             emk.mol.fromSmiles
 
     if ~isa(mol, "py.rdkit.Chem.rdchem.Mol")
         error("emk:scaffold:brics:invalidInput", ...

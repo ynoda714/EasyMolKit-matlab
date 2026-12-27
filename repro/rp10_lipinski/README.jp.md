@@ -9,7 +9,7 @@
 
 ## Key Takeaway
 
-- 本再現で使った ChEMBL 経口 small molecule データでは、`91.4%` が緩和版 Ro5（違反 `1` 個以下）を通過しました。
+- 本再現で使った ChEMBL 経口 small molecule データでは、`91.9%` が緩和版 Ro5（違反 `1` 個以下）を通過しました。
 - 4 条件すべてを満たす strict pass rate は `77.5%` でした。
 - これは元論文の WDI 環境をそのまま復元したものではなく、公開データと RDKit 定義による実用的な再現です。
 
@@ -23,6 +23,22 @@ outTbl = emk.filter.lipinski(descTbl, MaxViolations=1);
 
 ---
 
+## Run It
+
+[セットアップ](../../docs/ja/quickstart.ja.md)の後、プロジェクトルートをカレントフォルダーにして MATLAB を開きます。
+
+```matlab
+run("repro/rp10_lipinski/rp10_lipinski.m")
+```
+
+| 項目 | 内容 |
+|---|---|
+| 追加ライブラリ | 基本セットアップ以外は不要 |
+| MATLAB Online（CPU のみ、2026-12-26）の実行時間 | 14 s |
+| 論文との主な違い | WDI ではなく ChEMBL の代替データ、cLogP ではなく RDKit `MolLogP` |
+
+---
+
 ## Overview
 
 | 項目 | 内容 |
@@ -32,7 +48,7 @@ outTbl = emk.filter.lipinski(descTbl, MaxViolations=1);
 | タスク | Ro5 違反数を数え、経口 small molecule の通過率を測る |
 | 手法 | Lipinski Rule of Five: MW<=500, LogP<=5, HBD<=5, HBA<=10 |
 | データ | ChEMBL 経口 small molecule（`oral=true`, `max_phase=4`; 検証実行では `n=1893`） |
-| 要点 | 緩和版 pass rate は `91.4%`、strict pass rate は `77.5%` |
+| 要点 | 緩和版 pass rate は `91.9%`、strict pass rate は `77.5%` |
 
 ---
 
@@ -60,9 +76,9 @@ README 中の `result/runs/...` は公開ファイルではなく、実行した
 
 | 項目 | 要件 |
 |---|---|
-| MATLAB | R2025a 以降 |
-| Python | 3.10 |
-| RDKit | 2024.03.6 以降推奨 |
+| MATLAB | R2026b（R2026b の Desktop と MATLAB Online で再実行、2026-12。[docs/ja/repro.ja.md](../../docs/ja/repro.ja.md) 参照） |
+| Python | 3.14 |
+| RDKit | 2026.09.3（EasyMolKit がセットアップする版。実測に使用） |
 | Toolbox | フィルター自体には不要 |
 
 ### Descriptor Definitions
@@ -80,7 +96,7 @@ README 中の `result/runs/...` は公開ファイルではなく、実行した
 
 - **Source**: ChEMBL REST API
 - **Filters**: `molecule_type=Small molecule`, `oral=true`, `max_phase=4`
-- **Cache path**: `data/benchmark/chembl_oral_drugs.csv`
+- **データファイル**: `data/benchmark/chembl_oral_drugs.csv`。リポジトリに同梱しています（CC BY-SA 3.0、`THIRD_PARTY_NOTICES.md` を参照）。通常の実行は ChEMBL に接続しません
 - **検証実行での件数**: `1893`
 - **論文との違い**: 元論文が議論した WDI 経口薬そのものではなく、公開 ChEMBL を使った proxy データです
 
@@ -122,12 +138,12 @@ repro/rp10_lipinski/rp10_lipinski.m
 
 ## Result
 
-代表的な検証実行 (`2026-07-10`) の結果:
+代表的な検証実行 (`2026-12-25`) の結果:
 
 | 指標 | 値 | 補足 |
 |---|---|---|
 | `n_valid` | `1893` | 検証実行では全件で記述子計算に成功 |
-| 緩和版 pass rate（違反 `1` 個以下） | `0.9144` (`91.4%`) | 主結果 |
+| 緩和版 pass rate（違反 `1` 個以下） | `0.9186` (`91.9%`) | 主結果 |
 | strict pass rate（違反 `0` 個） | `0.7750` (`77.5%`) | 比較用の記述統計 |
 | アスピリン違反数 | `0` | sanity check |
 
@@ -136,15 +152,16 @@ repro/rp10_lipinski/rp10_lipinski.m
 | 違反数 | 件数 | 割合 |
 |---|---|---|
 | `0` | `1467` | `77.5%` |
-| `1` | `264` | `13.9%` |
-| `2` | `142` | `7.5%` |
-| `3` | `16` | `0.8%` |
+| `1` | `272` | `14.4%` |
+| `2` | `136` | `7.2%` |
+| `3` | `14` | `0.7%` |
 | `4` | `4` | `0.2%` |
 
 解釈:
 
 - 緩和版の結果は、「多くの経口薬が違反 1 個以下に収まる」という Ro5 のよく知られた要約を支持しています。
 - strict rate はそれよりかなり低く、そこで本再現では exact な論文値一致ではなく、緩和版の傾向確認を主目的にしています。
+- R2026b（RDKit 2026.09.3）では緩和版は `91.9%` でした。以前の RDKit 2024.03.6 の run は `91.4%` で、strict rate はどちらも `77.5%` です。原因は未確認です（わかっている変更は RDKit の版だけです）。
 
 ---
 
@@ -173,10 +190,10 @@ repro/rp10_lipinski/rp10_lipinski.m
 | 塩処理 | 記述子計算前に最大フラグメントを選ぶ heuristic を使用 |
 | HBA/HBD の定義 | RDKit の traditional Lipinski donor/acceptor count を使用 |
 
-### Zone 分類
+### 試しやすさと論文との比較
 
-- **RP10 の再現ワークフローは Zone A**
-- RDKit は MW / LogP / HBA / HBD という記述子の生値を供給しますが、これは Zone に関わらず全 RP に共通する役割です。ワークフローの本質である Ro5 閾値適用と合格率の集計は `emk.filter.lipinski()` により MATLAB 側で完結し、MATLAB の結果が一致すべき Python 側のモデル・アルゴリズムは存在しません。同じ理由で Zone A に分類される RP01・RP09（RDKit が計算した記述子/QED を MATLAB ネイティブな統計処理に渡す構造）と同型です。
+- **試しやすさ: E1（手軽）。** 必要なのは RDKit だけで、主スクリプトは 14 秒で動きます（Desktop と MATLAB Online）。RDKit は MW / LogP / HBA / HBD の生値を供給し、Ro5 のしきい値の適用と通過率の集計は、`emk.filter.lipinski()` を通じてすべて MATLAB で動きます。
+- **論文との比較: C3（論文に数値なし）。** 論文が定めているのはモデルではなくルールなので、結果の横に並べる数値がありません。データセットや定義の違いは上にまとめています。
 
 ### それでも有用な理由
 
@@ -194,8 +211,8 @@ repro/rp10_lipinski/rp10_lipinski.m
 
 | ファイル | 内容 |
 |---|---|
-| `README.md` | 英語の正本 README |
-| `README.jp.md` | 日本語 README |
+| `README.md` | 英語版 README |
+| `README.jp.md` | この README（日本語） |
 | `rp10_lipinski.m` | 再現スクリプト |
 | `rp10_lipinski_core.py` | バッチ記述子計算ヘルパー |
 | `lock_template.json` | 実行時メタデータのテンプレート |

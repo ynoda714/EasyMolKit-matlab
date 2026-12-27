@@ -1,4 +1,4 @@
-﻿function writeSdf(mols, filePath)
+function writeSdf(mols, filePath)
 % writeSdf  Write a cell array of RDKit Mol objects to an SDF file.
 %
 %   emk.io.writeSdf(mols, filePath)

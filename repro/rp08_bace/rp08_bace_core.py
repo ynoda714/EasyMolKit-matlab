@@ -524,7 +524,7 @@ def run_rp08_bace(
                 f"{duplicated[:10]}"
             )
 
-        # H1b: explicit NaN guard — catches any assignment bug that H1 missed.
+        # H1b: explicit NaN guard -- catches any assignment bug that H1 missed.
         nan_indices = np.where(np.isnan(all_test_prob))[0].tolist()
         if nan_indices:
             raise AssertionError(

@@ -1,4 +1,4 @@
-﻿classdef TestDb < matlab.unittest.TestCase
+classdef TestDb < matlab.unittest.TestCase
 % TestDb  Unit tests for emk.db.searchPubchem, emk.db.searchChembl,
 %         emk.db.searchChemblTarget, and emk.db.getChemblActivity.
 %
@@ -156,6 +156,9 @@
                 "emk:db:searchPubchem:invalidInput", ...
                 "Empty char must throw invalidInput");
         end
+    end
+
+    methods (Test, TestTags = {'Network'})
 
         % ------------------------------------------------------------------
         % TC7: char input type acceptance
@@ -171,6 +174,9 @@
                     "char input must not trigger invalidInput");
             end
         end
+    end
+
+    methods (Test)
 
         % ------------------------------------------------------------------
         % TC8: Unknown Type => invalidType
@@ -192,6 +198,9 @@
             tc.verifySubstring(ME.message, "formula", ...
                 "Error message must contain the invalid type string");
         end
+    end
+
+    methods (Test, TestTags = {'Network'})
 
         % ------------------------------------------------------------------
         % TC9: Case-insensitive Type handling
@@ -477,7 +486,6 @@
             tc.verifyTrue(any(result.CID == 338), ...
                 "Multi-word name 'salicylic acid' must return CID 338");
         end
-
     end
 
     % ======================================================================
@@ -589,6 +597,9 @@
                 "emk:db:searchChembl:invalidInput", ...
                 "Empty char must throw invalidInput");
         end
+    end
+
+    methods (Test, TestTags = {'Network'})
 
         % ------------------------------------------------------------------
         % SC-TC7: char input type acceptance
@@ -603,6 +614,9 @@
                     "char input must not trigger invalidInput");
             end
         end
+    end
+
+    methods (Test)
 
         % ------------------------------------------------------------------
         % SC-TC8: Unknown Type => invalidType
@@ -624,6 +638,9 @@
             tc.verifySubstring(ME.message, "formula", ...
                 "Error message must contain the invalid type string");
         end
+    end
+
+    methods (Test, TestTags = {'Network'})
 
         % ------------------------------------------------------------------
         % SC-TC9: Valid Type strings are accepted (no network required)
@@ -979,7 +996,6 @@
             tc.verifyTrue(any(result.ChEMBLID == "CHEMBL25"), ...
                 "Uppercase 'ASPIRIN' search must return CHEMBL25 (__iexact filter)");
         end
-
     end
 
     % ======================================================================
@@ -1037,6 +1053,9 @@
                 "emk:db:searchChemblTarget:invalidInput", ...
                 "Empty char must throw invalidInput");
         end
+    end
+
+    methods (Test, TestTags = {'Network'})
 
         % ------------------------------------------------------------------
         % SCT-TC7: char input is accepted (type guard)
@@ -1051,6 +1070,9 @@
                     "char input must not trigger invalidInput");
             end
         end
+    end
+
+    methods (Test)
 
         % ------------------------------------------------------------------
         % SCT-TC8-TC10: Invalid MaxRows => invalidOptions
@@ -1076,6 +1098,9 @@
                 "emk:db:searchChemblTarget:invalidOptions", ...
                 "MaxRows=1.5 must throw invalidOptions");
         end
+    end
+
+    methods (Test, TestTags = {'Network'})
 
         % ------------------------------------------------------------------
         % SCT-TC11-TC15: Return type and schema (requires ChEMBL network)
@@ -1147,7 +1172,6 @@
             tc.verifyTrue(any(result.TargetChEMBLID == "CHEMBL203"), ...
                 "EGFR search must return a row with CHEMBL203");
         end
-
     end
 
     % ======================================================================
@@ -1205,6 +1229,9 @@
                 "emk:db:getChemblActivity:invalidInput", ...
                 "Empty char must throw invalidInput");
         end
+    end
+
+    methods (Test, TestTags = {'Network'})
 
         % ------------------------------------------------------------------
         % GA-TC7: char input is accepted (type guard)
@@ -1219,6 +1246,9 @@
                     "char input must not trigger invalidInput");
             end
         end
+    end
+
+    methods (Test)
 
         % ------------------------------------------------------------------
         % GA-TC8-TC10: Invalid MaxRows => invalidOptions
@@ -1247,6 +1277,9 @@
                 "emk:db:getChemblActivity:invalidOptions", ...
                 "MaxRows=1.5 must throw invalidOptions");
         end
+    end
+
+    methods (Test, TestTags = {'Network'})
 
         % ------------------------------------------------------------------
         % GA-TC11-TC15: Return type and schema (requires ChEMBL network)
@@ -1320,7 +1353,6 @@
             tc.verifyTrue(all(result.Value_nM > 0), ...
                 "All Value_nM values must be strictly positive");
         end
-
     end
 
 end

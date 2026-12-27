@@ -2,9 +2,9 @@
 %
 % Canonical baseline using sklearn LogisticRegression (lbfgs, nested CV).
 % Note: original fitclinear yielded AUC ~0.019 below sklearn lbfgs on
-% identical fold splits (M-REPRO-AUDIT A1, 2026-06-21).
+% identical fold splits (A1 audit, 2026-06-21).
 %
-% R1 (M-REPRO-REFINE Phase 1, 2026-06-26):
+% R1 (refinement phase 1, 2026-06-26):
 %   MATLAB fitclinear re-run with Lambda=1/C_opt (C_opt from Section 2 inner CV).
 %   Same outer fold splits as sklearn (shared via res.outer_fold_indices).
 %   Purpose: Decompose historical AUC gap into regularization and solver components.
@@ -166,7 +166,7 @@ logInfo("  sum check          = %+.4f  (= total gap %.4f)", ...
 %% Section 2c: Scaffold 5-fold nested CV (C: random vs scaffold gap)
 logSection("RP02", "Section 2c: Scaffold 5-fold CV (C task)", "BBBP sklearn Baseline");
 %
-% C (M-REPRO-REFINE Phase 2, 2026-06-26):
+% C (refinement phase 2, 2026-06-26):
 % Adds Bemis-Murcko scaffold GroupKFold (outer 5-fold x inner 3-fold for C selection).
 % Quantifies split_gap = random_auc - scaffold_auc (random-CV advantage from scaffold leakage)
 % and wu_gap = scaffold_auc - WU_ET_AL (residual: 5-fold CV vs single test set + dataset diff).
@@ -223,15 +223,46 @@ logInfo("  split_gap = random - scaffold = %+.4f  (split-strategy effect)", spli
 logInfo("  wu_gap    = scaffold - wu     = %+.4f  (5-fold vs single-split + dataset diff)", wuGap);
 logInfo("  total     = random - wu       = %+.4f", aucCV - WU_ET_AL_AUC);
 
+%% Section 2d: Fixed scaffold 80/10/10 split (paper-style protocol, ADR-022)
+logSection("RP02", "Section 2d: Fixed scaffold 80/10/10 split", "BBBP sklearn Baseline");
+%
+% Same split scheme as the MoleculeNet benchmark (DeepChem ScaffoldSplitter).
+% Compares directly with WU_ET_AL_AUC (single scaffold-split test set); C is chosen
+% on the valid part. Reported as a comparison under the same split scheme, not as
+% a reproduction of the paper's number: preprocessing and C selection may differ.
+
+logInfo("Running fixed scaffold 80/10/10 split ...");
+resultJsonD = pyrun([ ...
+    "exec(open(script_path).read()); " ...
+    "result_json = run_rp02_fixed_scaffold_split(csv_path)"], ...
+    "result_json", ...
+    script_path=coreScript, ...
+    csv_path=csvPath);
+
+resD = jsondecode(char(string(resultJsonD)));
+if isfield(resD, "success") && ~resD.success
+    error("emk:rp02:fixedSplitError", ...
+        "run_rp02_fixed_scaffold_split failed:\n%s\n\nTraceback:\n%s", ...
+        resD.error, resD.traceback);
+end
+
+logInfo("split sizes: train=%d valid=%d test=%d  selected C=%.3g (valid AUC=%.4f)", ...
+    resD.split_sizes.train, resD.split_sizes.valid, resD.split_sizes.test, ...
+    resD.selected_C, resD.selected_valid_auc);
+logInfo("Fixed scaffold test AUC (train only)        = %.4f", resD.test_auc_train_only);
+logInfo("Fixed scaffold test AUC (refit train+valid) = %.4f", resD.test_auc_refit_train_valid);
+logInfo("Wu et al. Logreg AUC                        = %.3f  (Table 6)", WU_ET_AL_AUC);
+logInfo("  fixed_split_gap = train-only - wu = %+.4f", resD.test_auc_train_only - WU_ET_AL_AUC);
+
 %% Section 3: RF03 Verification
 logSection("RP02", "Section 3: RF03 Verification", "BBBP sklearn Baseline");
 
 % L1: named constant -- MANUAL UPDATE REQUIRED if RP03 is re-run.
-% Source: repro/rp03_gnn/README.md, Python GCN ROC-AUC CV (RP03 Run-12, 2026-06-27).
-% Updated 2026-07-06: the previous 0.9151 predates RP03's A3 test-leak fix;
-% RP03's current canonical value is 0.9038. Stale value produces silently
-% incorrect comparison output in the log below.
-GCN_AUC_RP03 = 0.9038;
+% Source: repro/rp03_gnn/README.md, Python GCN ROC-AUC CV (RP03, validated 2026-06-27).
+% Updated 2026-12-26: the previous 0.9151 predates RP03's A3 test-leak fix, and
+% 0.9038 was the R2026a value. RP03's value on R2026b (2026-12-25) is 0.8985.
+% Stale value produces silently incorrect comparison output in the log below.
+GCN_AUC_RP03 = 0.8985;
 % L5: 0.8826 is the historical fitclinear baseline retained for comparison.
 % It appears in metrics.json under comparison.rp02_fitclinear_auc but is NOT
 % used as an RF03 criterion -- aucCV (nested CV) is the sole pass/fail signal.
@@ -252,7 +283,7 @@ disp(resRP02r.report);
 
 logInfo("");
 logInfo("--- Comparison with original RP02 ---");
-logInfo("  RP02 fitclinear AUC  = %.4f  (historical; M-REPRO-AUDIT A1: biased low due to solver)", ...
+logInfo("  RP02 fitclinear AUC  = %.4f  (historical; A1 audit: biased low due to solver)", ...
     FITCLINEAR_AUC_HISTORICAL);
 logInfo("  RP02 sklearn AUC     = %.4f  (fair baseline for RP03/RP04 comparison)", aucCV);
 logInfo("  Revised GCN advantage    ~ +%.4f  (vs %.4f reported in RP03)", ...
@@ -406,6 +437,21 @@ if exist("aucScaffold", "var")
     logInfo("Scaffold CV metrics added to metrics.json.");
 else
     logWarn("Scaffold CV results not in workspace -- metrics.json will lack scaffold_cv fields.");
+end
+
+% D task: fixed scaffold 80/10/10 split (Section 2d)
+if exist("resD", "var")
+    metrics.fixed_scaffold_split = struct( ...
+        "split_sizes",                resD.split_sizes, ...
+        "selected_C",                 resD.selected_C, ...
+        "selected_valid_auc",         resD.selected_valid_auc, ...
+        "test_auc_train_only",        resD.test_auc_train_only, ...
+        "test_auc_refit_train_valid", resD.test_auc_refit_train_valid, ...
+        "wu_et_al_auc",               WU_ET_AL_AUC, ...
+        "gap_vs_wu_train_only",       resD.test_auc_train_only - WU_ET_AL_AUC);
+    logInfo("Fixed scaffold split metrics added to metrics.json.");
+else
+    logWarn("Fixed scaffold split results not in workspace -- metrics.json will lack fixed_scaffold_split.");
 end
 
 metricsPath = fullfile(runDir, "metrics.json");

@@ -9,17 +9,25 @@ The main goal is to document what is reproducible with Morgan ECFP4 plus `sklear
 
 ## Key Takeaway
 
-- The canonical EasyMolKit run uses 5-fold nested scaffold cross-validation and gives `ROC-AUC = 0.8815`, which clears the local acceptance floor of `0.78`.
+- The canonical EasyMolKit run uses 5-fold nested scaffold cross-validation and gives `ROC-AUC = 0.8755`, which clears the local acceptance floor of `0.78`.
 - A DeepChem-like fixed scaffold `80/10/10` comparison gives `test ROC-AUC = 0.8697`, which is very close to the paper's reported Random Forest value `0.867`.
 - The CSV `Model` column is not treated as the benchmark split because its `203/45/1265` partition is highly imbalanced and does not match the paper's described split protocol.
 
-### Minimal Code Example
+---
+
+## Run It
+
+After [setup](../../docs/quickstart.md), open MATLAB with the project root as the current folder.
 
 ```matlab
 run("repro/rp08_bace/rp08_bace.m")
 ```
 
-The script writes local runtime artifacts under `result/runs/<timestamp>/`, including metrics, ROC plots, and environment snapshots.
+| Item | Details |
+|---|---|
+| Extra libraries | `emk.setup.installExtra("repro")`, run once beforehand |
+| Run time on MATLAB Online (CPU only, 2026-12-26) | 737 s |
+| Main difference from the paper | Main metric is nested scaffold CV instead of one fixed split; the public CSV differs in size from the paper |
 
 ---
 
@@ -59,13 +67,13 @@ This should therefore be read as a public-dataset reproduction of the MoleculeNe
 ## Environment
 
 After execution, the script writes a local environment snapshot to `result/runs/<timestamp>/lock_snapshot.json`.
-Paths under `result/runs/...` in this README are local runtime artifact paths from this workspace, not assumed public repository links.
+Paths under `result/runs/...` are local outputs created when you run the script; they are not part of the repository.
 
 | Item | Requirement |
 |---|---|
-| MATLAB | R2025a or later |
-| Python | 3.10 (EasyMolKit Embedded Python) |
-| RDKit | 2022.03 or later |
+| MATLAB | R2026b (re-run on R2026b, Desktop and MATLAB Online, 2026-12; see [docs/repro.md](../../docs/repro.md)) |
+| Python | 3.14 (EasyMolKit Embedded Python) |
+| RDKit | 2026.09.3 (the version set up by EasyMolKit and used for the measurements) |
 | scikit-learn | 1.0 or later |
 | Toolbox | Statistics and Machine Learning Toolbox (`perfcurve`) |
 
@@ -82,7 +90,7 @@ Paths under `result/runs/...` in this README are local runtime artifact paths fr
 
 - **Source**: UCSF BACE1 inhibitor dataset distributed through MoleculeNet / DeepChem
 - **URL**: `https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/bace.csv`
-- **License**: CC0 1.0
+- **License**: MIT for the MoleculeNet packaging; the original publication's terms are not verified. See [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)
 - **Cache path**: `data/benchmark/bace.csv`
 - **Current CSV count**: `1,513` compounds
 - **Paper Table 1 count**: `1,522` compounds
@@ -133,33 +141,32 @@ High-level flow:
 
 ## Result
 
-Latest verified run (`2026-07-05`):
+Latest verified run (`2026-12-25`):
 
-Local runtime artifact path: `result/runs/20260705_180649_rp08_bace`
+Local runtime artifact path: `result/runs/<timestamp>_rp08_bace`
 
 | Metric | Value | Note |
 |---|---|---|
-| Nested scaffold CV ROC-AUC | `0.8815` | Main canonical result |
+| Nested scaffold CV ROC-AUC | `0.8755` | Main canonical result |
 | Overall pass | `true` | Passes with warnings |
-| Fold std (`ddof=1`) | `0.0520` | Fold-summary diagnostic |
-| Minimum outer-fold AUC | `0.7996` | Only `+0.0196` above the local lower bound |
-| Paper gap | `+0.0145` vs `0.867` | Small positive gap |
-| pseudo-ROC AUC | `0.8792` | Diagnostic only |
-| Seed panel mean AUC | `0.8796 +/- 0.0019` | Low RF-randomness sensitivity |
-| Scaffold-order panel mean AUC | `0.8854 +/- 0.0046` | Order sensitivity stays above the lower bound |
-| CSV-native fixed split test AUC (train only) | `0.7599` | Exploratory only |
+| Fold std (`ddof=1`) | `0.0221` | Fold-summary diagnostic |
+| Minimum outer-fold AUC | `0.8394` | `+0.0594` above the local lower bound |
+| Paper gap | `+0.0085` vs `0.867` | Small positive gap |
+| pseudo-ROC AUC | `0.8793` | Diagnostic only |
+| Seed panel mean AUC | `0.8766 +/- 0.0015` | Low RF-randomness sensitivity |
+| Scaffold-order panel mean AUC | `0.8819 +/- 0.0061` | Order sensitivity stays above the lower bound |
+| CSV-native fixed split test AUC (train only) | `0.7616` | Exploratory only |
 | Fixed scaffold `80/10/10` test AUC (train only) | `0.8697` | Near the paper's `0.867` |
 | Fixed scaffold `80/10/10` test AUC (refit train+valid) | `0.8925` | Diagnostic only |
-| Diagnostic summary | `fatal=0`, `warning=5` | Current status |
+| Diagnostic summary | `fatal=0`, `warning=4` | Current status |
 
 Environment from the same run:
 
 | Item | Value |
 |---|---|
-| MATLAB | R2026a |
-| Python | 3.10 |
-| RDKit | 2024.03.6 |
-| Commit | `8f1742f` |
+| MATLAB | R2026b |
+| Python | 3.14 |
+| RDKit | 2026.09.3 |
 
 Interpretation:
 
@@ -182,7 +189,7 @@ Primary acceptance criterion:
 Current diagnostic interpretation:
 
 - `fatal`: none in the latest verified run
-- `warning`: the canonical result is slightly above the paper value, one seed-panel fold is near the warning buffer, the CSV predefined validation split is severely imbalanced, the predefined refit underperforms train-only, and the fixed-split HP winner is near-tied
+- `warning`: the canonical result is slightly above the paper value, the CSV predefined validation split is severely imbalanced, the predefined refit underperforms train-only, and the fixed-split HP winner is near-tied
 - `info`: dataset hash match, no scaffold errors, seed sensitivity summary, scaffold-order summary, and fixed-split comparison context
 
 This means the reproduction is usable and numerically sound, but some interpretation still depends on diagnostic caveats rather than on a single clean benchmark path.
@@ -201,8 +208,7 @@ This means the reproduction is usable and numerically sound, but some interpreta
 
 ### Practical Interpretation
 
-- The earlier RP08 comparison target `0.83` was incorrect; the paper's Table 3 Random Forest value is `0.867`
-- With that correction, the canonical nested-CV result `0.8815` is only modestly above the paper value
+- The canonical nested-CV result `0.8755` is only modestly above the paper's Table 3 Random Forest value `0.867`
 - The DeepChem-like fixed scaffold comparison `0.8697` is effectively a near-match to the paper result
 - The CSV `Model` split remains a poor validation path because its validation subset is too small and too imbalanced
 - The fixed-split runner-up hyperparameter choice is also close to the selected one, so exact fixed-split conclusions should be read with moderate caution
@@ -219,8 +225,8 @@ This means the reproduction is usable and numerically sound, but some interpreta
 
 | File | Content |
 |---|---|
-| `README.md` | English canonical README |
-| `README.jp.md` | Japanese companion README |
+| `README.md` | This README (English) |
+| `README.jp.md` | Japanese README |
 | `rp08_bace.m` | Main reproduction script |
 | `rp08_bace_core.py` | Python implementation for fingerprints, scaffold CV, and comparison experiments |
 | `lock_template.json` | Runtime metadata template and diagnostic configuration |

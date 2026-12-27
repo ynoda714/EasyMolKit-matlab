@@ -1,199 +1,122 @@
 # EasyMolKit
 
-🇬🇧 [English](../en/README.md)
+🇬🇧 [English](../../README.md)
 
-**MATLAB から RDKit を簡単に使えるケモインフォマティクス統合環境**
+**公開されたケモインフォマティクス研究を、MATLAB で再現する**
 
-> リポジトリをクローンしてセットアップコマンドを 1 本実行するだけで、RDKit が MATLAB 上で使えるようになります
+> リポジトリをクローンしてセットアップコマンドを 1 本実行するだけで、RDKit が MATLAB 上で使えるようになります。再現実験は、Python を書かずに MATLAB のスクリプトから実行できます
 
 [![Open in MATLAB Online](https://www.mathworks.com/images/responsive/global/open-in-matlab-online.svg)](https://matlab.mathworks.com/open/github/v1?repo=ynoda714/EasyMolKit-matlab)
 
 > *[MATLAB Home License](https://www.mathworks.com/products/matlab-home.html) を使った個人の余暇プロジェクトです。学習・趣味の目的で公開しており、MathWorks や商業組織とは無関係です。*
 
-## なぜ EasyMolKit？
+## 何の集まりか
 
-ケモインフォマティクス分野では Python + RDKit が事実上の標準ツールチェーンです。
-しかし、その環境構築には多くのハードルがあります。
+EasyMolKit は、公開されているケモインフォマティクスの論文を、公開データで組み直した**再現集**です。`repro/` に RP00〜RP11 の 12 本を収録しています。
 
-- Python バージョンや仮想環境の管理
-- conda / pip による複雑な RDKit インストール
-- 商用ツール（PyMOL など）との環境競合
-- MATLAB ユーザーには馴染みのない Python エコシステム
+- **完全な再現ではありません。** 元のデータやコードがすべては手に入らないので、同じ系統の手法を公開データで組み直しています。
+- **Python を書く必要はありません。** どの再現も MATLAB のスクリプトから始め、必要なところで内部から Python（RDKit など）を呼びます。化学系の研究者が、Python だけでなく MATLAB との組み合わせも含めて「自分にもできそう」と判断できることを目指しています。
+- **結果は R2026b で実測しています**（Windows Desktop は 2026-12-25、MATLAB Online は 2026-12-26）。
+- 再現を支える道具として `src/+emk`（17 モジュール 74 関数）があります。27 本の教材は付録の位置づけです。
 
-**EasyMolKit はこれらのハードルをすべて解消します。** MATLAB の `pyenv` ベースの Python 連携を活用し、
-RDKit の機能を通常の MATLAB 関数として提供します — Python の知識は一切不要です。
+想定する読者は、MATLAB を主な研究環境にしている化学・薬学・医学分野の研究者と、ケモインフォマティクスを学ぶ学生、Python の環境構築に時間をかけたくない MATLAB ユーザーです。
 
-## 特徴
+## 再現の一覧
 
-- **ゼロ設定**: `emk.setup.install()` を 1 回呼ぶだけで Python + RDKit を自動配備
-- **MATLAB ネイティブ**: 結果は `table` / `struct` / `double` で返却 — ワークスペースで即利用可能
-- **Desktop & Online 対応**: Windows Desktop および MATLAB Online をサポート（macOS / Linux Desktop は未検証）
-- **豊富な API**: 15 モジュール 76 関数 — 記述子・フィンガープリント・スキャフォルド・フィルター・クラスタリング・3D コンフォーマーなど
-- **再現可能研究**: `repro/` に環境ロック付きで 10 本の論文再現実験（RP00〜RP09）を収録
+| ID | 論文 | 内容 | 試しやすさ | 論文との比較 | Toolbox |
+|---|---|---|---|---|---|
+| [RP00](../../repro/rp00_esol/) | Delaney (2004) | 水溶性の回帰（ESOL） | E1 手軽 | C2 ベースライン | Statistics and ML |
+| [RP01](../../repro/rp01_esol/) | Delaney (2004) 拡張 | 水溶性の回帰（記述子を追加） | E1 手軽 | C2 ベースライン | Statistics and ML |
+| [RP02](../../repro/rp02_bbbp/) | Wu et al. (2018) MoleculeNet | 血液脳関門透過性の分類（BBBP） | E2 準備が必要 | C1 同じ分割 | Statistics and ML |
+| [RP03](../../repro/rp03_gnn/) | Yang et al. (2019) | BBBP をグラフニューラルネット（GCN）で分類 | E3 重い | C2 ベースライン | Deep Learning（MATLAB 版） |
+| [RP04](../../repro/rp04_chemberta/) | Chithrananda et al. (2020) | BBBP を ChemBERTa の埋め込みで分類 | E3 重い | C2 ベースライン | Statistics and ML、Deep Learning（MATLAB の経路） |
+| [RP05](../../repro/rp05_shap/) | Rodriguez-Perez & Bajorath (2020) | 予測の説明（SHAP） | E2 準備が必要 | C3 論文に数値なし | Statistics and ML |
+| [RP06](../../repro/rp06_freesolv/) | Mobley & Guthrie (2014) | 水和自由エネルギーの回帰（FreeSolv） | E1 手軽 | C2 ベースライン | Statistics and ML |
+| [RP07](../../repro/rp07_lipophilicity/) | Wu et al. (2018) MoleculeNet | LogD の回帰（Lipophilicity） | E2 準備が必要 | C2 ベースライン | Statistics and ML |
+| [RP08](../../repro/rp08_bace/) | Wu et al. (2018) MoleculeNet | BACE 阻害の分類 | E3 重い | C1 同じ分割 | Statistics and ML |
+| [RP09](../../repro/rp09_qed/) | Bickerton et al. (2012) | 薬らしさ QED の検証 | E1 手軽 | C3 論文に数値なし | — |
+| [RP10](../../repro/rp10_lipinski/) | Lipinski et al. (2001) | Rule of Five フィルターの検証 | E1 手軽 | C3 論文に数値なし | — |
+| [RP11](../../repro/rp11_clintox/) | Wu et al. (2018) MoleculeNet | ClinTox（2 タスク）の分類 | E1 手軽 | C2 ベースライン | Statistics and ML |
 
-## 対象ユーザー
+各再現には 2 つの格付けを付けています。読み手がすることと、何を比べたかを表すもので、MATLAB と Python のどちらが優れているかは表しません。
 
-- **化学・薬学・医学分野の研究者**で MATLAB をメインの研究環境として使用している方
-- **ケモインフォマティクスを学ぶ学生**（MATLAB Online Basic 無料枠で Layer 1〜3 が動作）
-- **Python 環境構築に時間をかけたくない MATLAB ユーザー**
+| 格付け | 意味 |
+|---|---|
+| **E1 手軽** | RDKit のみ（`emk.setup.install`）。主スクリプトは 1 分以内 |
+| **E2 準備が必要** | scikit-learn や shap などの小さな追加、または実行が 10 分以内 |
+| **E3 重い** | PyTorch、PyTorch Geometric、transformers の追加、または実行が 10 分超 |
+| **C1 同じ分割** | 論文と同じ split 方式で数値を並べる |
+| **C2 ベースライン** | 同じ系統の手法を公開データで実行する。論文の数値は条件が違う |
+| **C3 論文に数値なし** | 比べる数値がない |
+
+「Toolbox」の列はスクリプトから読み取ったもので、Toolbox がない状態での実行は試していません。数値（Desktop と MATLAB Online の両方）、実行時間、論文の値との並べ方、各再現で Python が動く部分は [docs/ja/repro.ja.md](repro.ja.md) にあります。RP09 と RP10 はリポジトリに同梱した ChEMBL のスナップショットを読みます。ほかの再現は、初回にデータをダウンロードします。
 
 ## 動作要件
 
 | 項目 | Desktop | MATLAB Online |
 |---|---|---|
-| MATLAB | R2025b 以降 | R2025b 以降 |
+| MATLAB | R2026b のみ | R2026b のみ |
 | Python | 自動配備（Embedded Python） | システム Python が使用される |
 | RDKit | 自動配備 | `emk.setup.installOnline()` でインストール |
-| OS | Windows | — |
+| OS | Windows（macOS と Linux のデスクトップは非対応） | — |
+| MATLAB Toolbox | セットアップには不要。再現の一覧を参照 | 同じ |
 
-## クイックスタート
+多くの再現は Statistics and Machine Learning Toolbox を使います。RP03 と RP04 の MATLAB の経路は Deep Learning Toolbox を使い、`rp04_chemberta_f1a.m` はサポートパッケージ「Deep Learning Toolbox Converter for ONNX Model Format」も必要です。
+
+R2025b 以前を使う場合は、公開タグ `v1.4.4`（保守しない）を使ってください。
+
+## 使い始める
+
+### MATLAB Online
+
+1. このページの上にある **Open in MATLAB Online** を押します。このリポジトリのコピーが開きます。
+2. `main_emk.m` を開き、Section 0a と 0b を **Ctrl+Enter** で実行します。Section 0b が RDKit を導入します。
+3. 再現を 1 本実行します（下の手順 3）。
+
+導入したライブラリはセッションが終わると消えるので、セッションごとに Section 0a と 0b を実行してください。
+
+### Windows Desktop
 
 ```matlab
 % 1. リポジトリをクローン
 %    git clone https://github.com/ynoda714/EasyMolKit-matlab.git
 %    cd EasyMolKit-matlab
 
-% 2. main_emk.m を MATLAB で開き、各セクションを Ctrl+Enter で実行:
-%
-%   Section 0a  — パスセットアップ & 設定      (必要に応じて cfg.useCase.* を編集)
-%   Section 0b  — Python + RDKit セットアップ  (初回のみ; 約 2〜5 分)
-%   Section 1   — 分子操作の基礎
-%   Section 2   — 記述子計算
-%   Section 3   — フィンガープリント & 類似度
+% 2. main_emk.m を MATLAB で開き、Section 0a と 0b を Ctrl+Enter で実行
+%    Section 0b が Python + RDKit を自動配備します（初回のみ; 約 2〜5 分）
+
+% 3. 再現を 1 本実行（追加の Python ライブラリは不要です）
+run("repro/rp00_esol/rp00_esol_pilot.m")
+
+% 4. E2・E3 の再現に必要なライブラリは、まとめて導入できます（約 1.9 GB）
+emk.setup.installExtra("repro")
 ```
 
-> ⚠️ **Ctrl+Enter（セクション実行）** を使用してください — **F5（ファイル全体実行）** は初回セットアップ時に失敗します。
+> ⚠️ `main_emk.m` では **Ctrl+Enter（セクション実行）** を使用してください — **F5（ファイル全体実行）** は初回セットアップ時に失敗します。
 
-詳細は [docs/quickstart.md](../quickstart.md) を参照してください。
+企業 PC では、プロキシ、Windows の Smart App Control、IT ポリシーが Desktop のセットアップを妨げることがあります。MATLAB Online ならローカルの Python は要りません。[docs/ja/quickstart.ja.md](quickstart.ja.md) の「企業 PC・制限付きネットワーク環境」を参照してください。再現を MATLAB Online で実行するときの注意は [docs/ja/repro.ja.md](repro.ja.md) にあります。
 
-## リポジトリの要点
+## 道具（`src`）
 
-リポジトリを評価・引用する際は、まず以下のファイルを参照してください:
-
-- [docs/ja/quickstart.ja.md](quickstart.ja.md): MATLAB Desktop / MATLAB Online の初回セットアップ手順
-- [LICENSE](../../LICENSE): EasyMolKit の MIT ライセンス
-- [CONTRIBUTING.md](../../CONTRIBUTING.md): プルリクエストと再現実験投稿のワークフロー
-- [CITATION.cff](../../CITATION.cff): GitHub や外部ツール向けの引用メタデータ
-
-### 企業 PC・制限付きネットワーク環境
-
-**企業 PC** をご利用の場合、IT セキュリティポリシーによってローカル Python の配備がブロックされる可能性があります:
-
-| 問題 | 症状 | 対処法 |
-|---|---|---|
-| プロキシサーバー | `pip install` タイムアウト / SSL エラー | `main_emk.m` Section 0a で `cfg.python.proxy = "http://proxy.example.com:8080"` を設定 |
-| Windows Defender / Smart App Control | Embedded Python 展開時に隔離・ブロック | `python_env/` をセキュリティソフトの除外対象に追加、または MATLAB Online を使用 |
-| IT ポリシー（実行ファイルダウンロード禁止） | セットアップのダウンロード手順で失敗 | **MATLAB Online** を使用（ローカル Python 配備が不要） |
-| ウイルス対策ソフトによる隔離 | 展開後に Python バイナリが消える | `python_env/` を除外対象に追加、または MATLAB Online を使用 |
-
-> 💡 **企業環境での推奨**: [MATLAB Online](https://matlab.mathworks.com/open/github/v1?repo=ynoda714/EasyMolKit-matlab) をご利用ください — ローカル Python インストールが不要で、L1〜L3 チュートリアルはすべて無料の Basic プランで動作します。
-
-## 追加ライブラリ（Track 1 & Track 2）
-
-EasyMolKit はアドオンライブラリを 2 つのトラックで管理します。
-
-| トラック | ライブラリ | インストール方法 | ライセンス |
-|---|---|---|---|
-| **Track 1** | pubchempy, mordred, biopython, torch, torch_geometric, transformers, datasets 等 | `emk.setup.installExtra()` — Embedded Python に直接追加 | MIT / BSD-3 / Apache-2.0 |
-| **Track 2** | Open Babel, MDAnalysis, PyMOL OSS | 別途 CPython 環境が必要; `emk.setup.useExternal()` で接続 | GPLv2 / GPLv2+ / BSD |
-
-### Track 1: Embedded Python への追加インストール
-
-```matlab
-% インストール前にレシピとライセンスを確認
-emk.setup.recipe("pubchempy")          % インストール手順とライセンスを表示
-emk.setup.installExtra("pubchempy")    % Embedded Python にインストール
-emk.setup.installExtra("mordred")      % 1800 種以上の記述子ライブラリ
-emk.setup.installExtra("biopython")    % PDB / 配列解析
-
-% PyTorch + HuggingFace スタック（R09 / R10 で必要）
-emk.setup.installExtra("torch")           % CPU のみ、約 800 MB（最初にインストール）
-emk.setup.installExtra("torch_geometric") % GNN ライブラリ（torch が必要）
-emk.setup.installExtra("transformers")    % HuggingFace Transformers
-emk.setup.installExtra("datasets")        % HuggingFace Datasets
-
-% インストール状況を確認
-T = emk.setup.validate()
-```
-
-> 全ライブラリの一括インストールは `main_setup_extra.m` を参照。
-
-### Track 2: 外部 CPython 環境が必要なライブラリ
-
-GPL ライセンスや技術的制約により、Open Babel・MDAnalysis・PyMOL は Embedded Python に
-バンドルできません。**別途 CPython 3.10+ 環境**にインストールし、`emk.setup.useExternal()` で接続します。
-セットアップ手順の詳細は [docs/quickstart.md — Track 2](../quickstart.md) を参照してください。
-
-## チュートリアル & サンプル
-
-EasyMolKit は `examples/` 配下に段階的な学習コンテンツを提供します。
-
-| 層 | 対象者 | コンテンツ | リリース |
-|---|---|---|---|
-| **L1 Foundation** | 全ユーザー | API を 1 概念ずつ学ぶ（6 モジュール、各 5〜15 分） | ✅ v1.0.0 |
-| **L2 Application Stories** | Foundation 修了後 | 複数機能を組み合わせた実践ワークフロー（7 モジュール、各 20〜40 分） | ✅ v1.1.0 |
-| **L3 Analytics** | 全ユーザー | QSAR・クラスタリング・MS 解析・最適化など（A01〜A10、各 30〜60 分） | ✅ v1.2.0 |
-| **L4 Research** | 全ユーザー | 研究レベルの応用（R01〜R10、各 30〜90 分） | ✅ v1.3.0 |
-
-*L1〜L3 は MATLAB Online Basic（無料枠）で完全動作します。*
-
-モジュール別のツールボックス要件・プラットフォーム対応は [docs/ja/tutorials.ja.md](tutorials.ja.md) を参照してください。
-
-## 再現可能研究
-
-`repro/` に公開論文の MATLAB 再現実験（10 本）を収録しています。
-各エントリに環境ロックスナップショット（RF02）と成功基準（RF03）を定義しています。
-
-手法・データセット・結果の詳細は [docs/ja/repro.ja.md](repro.ja.md) を参照してください。
-
-### フレッシュクローン時の再現性について
-
-一部の再現実験は `data/benchmark/` 配下にローカルキャッシュされ（gitignore 対象・非コミット）、
-オンデマンドで取得されるベンチマークデータセットに依存します。たとえば RP09 は、
-`RP09_REFRESH_DATASET=true` による一度きりの実行で ChEMBL 経口薬スナップショットを取得すれば、
-以降は標準の EasyMolKit セットアップ後の fresh clone でもそのローカルスナップショットに対して
-Tier 1 / Tier 2 を再実行できます。具体的な実行手順・想定される出力・現在の未解決事項は
-[repro/rp09_qed/README.jp.md](../../repro/rp09_qed/README.jp.md) を参照してください。
-
-## MATLAB がカバーできる範囲
-
-`repro/` の実験から、MATLAB のケモインフォマティクスにおける適用範囲を実証的に整理しました。
-優劣の判定ではなく条件の記述です——「MATLAB は X、Python は Y」。
-
-| ゾーン | タスク種別 | 主な条件 | 結果 |
-|---|---|---|---|
-| **A — MATLAB 主体** | 統計解析・フィルター・可視化 | デフォルト設定 | Python 代替と同等以上 |
-| **B — 条件付き同等** | 古典的 ML（LR・Ridge・RF）・線形 SHAP | ソルバーと正則化を明示設定 | gap < 1σ（practical tie）；SHAP Spearman ρ = 0.915–0.927 |
-| **C — 分業** | 全 ML / DL / LLM パイプライン | Python（RDKit）で特徴量化、MATLAB でモデル学習 | 完全動作：GCN Δ = −0.017 < 1σ、ChemBERTa AUC = 0.914 |
-| **D — Python 専有** | 非線形 SHAP（TreeSHAP / KernelSHAP）| `shap` ライブラリが必要 | `TreeExplainer` / `KernelExplainer` は MATLAB に存在しない |
-
-**Zone B — practical parity に必要な 3 条件:**
-1. ソルバーを `lbfgs` に明示指定——デフォルトの SGD は高次元スパース特徴量で性能劣化
-2. 正則化スケールを意識——`Lambda = 1/n`（MATLAB）≡ `C ≈ n`（sklearn）；規約が逆だが性能は同等
-3. 前処理（SMILES → フィンガープリント）は RDKit 必須；ML 本体のみ MATLAB が担う分業が前提
-
-**Zone C — 実証済みパイプライン（RP03・RP04・全 RP）:**
-- **記述子パイプライン**（SMILES → 特徴量 → ML/統計）: 全 RP で完全動作——機能ギャップなし
-- **GCN / ディープラーニング**（RP03）: MATLAB DLT 3 層 GCN が AUC = 0.887 ± 0.015 を達成（Python 0.904 ± 0.020、Δ = −0.017 < 1σ）；グラフ特徴量化は Python 必須
-- **LLM 埋め込み**（RP04）: Python でトークン化 → MATLAB が ONNX 推論 + ロジスティック回帰、AUC = 0.914 ± 0.009（RF03 PASS）；ONNX 忠実性確認済み（F1-a = F1-b の結果が完全一致）
-
-## API 概要
+`src/+emk` は、再現を支える道具として、RDKit の機能を通常の MATLAB 関数として提供します。結果は `table` / `struct` / `double` で返ります。
 
 | モジュール | 主な関数 | 説明 |
 |---|---|---|
-| `emk.setup` | `install()`, `verify()`, `snapshot()`, `verifyLock()` | Python 環境配備・初期化・RF02 バージョンロック |
-| `emk.mol` | `fromSmiles()`, `toSmiles()`, `isValid()`, `hasSubstruct()` | 分子オブジェクトの作成 & 変換 |
-| `emk.descriptor` | `molWeight()`, `calculate()`, `qed()`, `saScore()`, `bcut()` | 分子記述子の計算 |
-| `emk.fingerprint` | `morgan()`, `maccs()`, `toArray()` | フィンガープリント生成 |
-| `emk.similarity` | `tanimoto()`, `dice()`, `rankBy()`, `matrix()` | 分子類似度計算 |
-| `emk.scaffold` | `genericMurcko()`, `brics()`, `rgroup()` | Scaffold 分析・フラグメント分解 |
-| `emk.dataset` | `esol()`, `freesolv()`, `bbbp()`, `tox21()` | ベンチマークデータセット（ローカルキャッシュ付き） |
+| `emk.db` | `pubchemFetch()`, `searchChembl()` | PubChem と ChEMBL の利用 |
+| `emk.util` | `isOnline()`, `benchmarkBatch()` | 実行環境の判定と時間の計測 |
+| `emk.setup` | `install()`, `verify()`, `snapshot()`, `verifyLock()` | Python 環境配備・初期化・バージョンの固定 |
+| `emk.mol` | `fromSmiles()`, `isValid()`, `hasSubstruct()` | 分子オブジェクトの作成 & 変換 |
+| `emk.descriptor` | `calculate()`, `batchCalculate()`, `mordred()` | 分子記述子の計算 |
+| `emk.fingerprint` | `morgan()`, `toArray()` | フィンガープリント生成 |
+| `emk.similarity` | `rankBy()`, `matrix()` | 分子類似度計算 |
+| `emk.scaffold` | `brics()`, `rgroup()` | Scaffold 分析・フラグメント分解 |
+| `emk.dataset` | `esol()`, `freesolv()`, `bbbp()`, `tox21()`, `clintox()` | ベンチマークデータセット（ローカルキャッシュ付き） |
 | `emk.filter` | `lipinski()`, `veber()`, `pains()`, `reos()` | 創薬化学フィルター |
 | `emk.cluster` | `butina()` | Butina 球面排除クラスタリング |
 | `emk.diversity` | `pick()` | MaxMin 多様性サブセット選択 |
 | `emk.conformer` | `embed()`, `optimize()` | 3D コンフォーマー生成・力場最適化 |
 | `emk.shape` | `compare()` | 3D 形状類似度比較 |
-| `emk.repro` | `verify()` | RF03 再現成功条件の検証 |
+| `emk.repro` | `verify()` | 再現の成功条件の検証 |
 | `emk.io` | `readSdf()`, `writeSdf()`, `readSmilesList()` | SDF / SMILES ファイル入出力 |
 | `emk.viz` | `draw2d()` | 2D 構造描画（※） |
 
@@ -201,31 +124,40 @@ Tier 1 / Tier 2 を再実行できます。具体的な実行手順・想定さ�
 > 描画には **1 分子あたり 0.5〜2 秒**かかります。MATLAB Online では
 > プロセス間通信のオーバーヘッドがさらに加わります（構造上の制約であり改善不可）。
 
-全 API の詳細は [docs/function_reference.md](../function_reference.md) を参照してください。
+全 API の詳細は [docs/ja/function_reference.ja.md](function_reference.ja.md) を参照してください。
+
+## 教材（付録）
+
+`examples/` に、日英 27 本の教材があります。API を 1 つずつ学ぶものから、QSAR・クラスタリング・研究レベルの応用まで、段階的に並んでいます。再現集の本体ではなく、道具の使い方を学ぶための付録です。
+
+*Foundation と Stories の教材は、追加の Toolbox なしで実行できます。Analytics と Research には Toolbox が必要な教材があり、[docs/ja/tutorials.ja.md](tutorials.ja.md) に 1 本ずつ記載しています。*
+
+教材の一覧とプラットフォーム対応は [docs/ja/tutorials.ja.md](tutorials.ja.md) を参照してください。
+
+## 追加ライブラリ
+
+任意のライブラリ（PyTorch、scikit-learn、mordred など）は `emk.setup.installExtra()` で追加します。Open Babel、MDAnalysis、PyMOL は、コピーレフトか、別の CPython 環境が必要です。[docs/ja/quickstart.ja.md](quickstart.ja.md) の「Track 2」を参照してください。
 
 ## ディレクトリ構成
 
 ```
 EasyMolKit/
-├─ main_emk.m               # RDKit セットアップ & 基本操作（セクション実行）
-├─ config/
-│   └─ settings.example.json  # 設定テンプレート
-├─ examples/
-│   ├─ japanese/              # 配布教材（日本語版、plain-text Live Code）
-│   └─ english/               # 配布教材（英語版、コメントのみ異なる）
-├─ repro/                     # 再現可能研究（RP00〜RP09）
-├─ src/
-│   └─ +emk/                  # メインパッケージ（15 モジュール、76 関数）
-├─ tests/
-│   ├─ unit/                  # matlab.unittest クラスベーステスト
-│   └─ smoke/                 # スモークテスト
-├─ data/                      # キュレーション済みサンプルデータ
+├─ repro/                     # 再現集（RP00〜RP11。詳細は docs/ja/repro.ja.md）
+├─ src/+emk/                  # 道具（17 モジュール、74 関数）
+├─ examples/                  # 教材（日英、付録）
+├─ main_emk.m                 # RDKit セットアップ & 基本操作（セクション実行）
+├─ main_setup_extra.m         # 上級者向け: Track 2 ライブラリとインストール手順の確認
+├─ config/                    # 設定テンプレート
+├─ tests/                     # matlab.unittest のテスト
+├─ data/                      # サンプルデータと ChEMBL のスナップショット
 └─ docs/                      # ドキュメント
 ```
 
 ## ライセンス
 
 EasyMolKit: [MIT License](../../LICENSE)
+
+`data/` の ChEMBL 由来の CSV は、MIT ではなく CC BY-SA 3.0 です（[THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) を参照）。
 
 ### サードパーティライセンス
 
@@ -234,26 +166,26 @@ EasyMolKit: [MIT License](../../LICENSE)
 | RDKit | BSD-3-Clause | ケモインフォマティクスコア |
 | Python (CPython) | PSF License | ランタイム環境 |
 
-詳細は [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) および [docs/compliance.md](../compliance.md) を参照してください。
+詳細は [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) を参照してください。
 
 ## コントリビューション
 
-バグ報告・機能リクエスト・プルリクエストを歓迎します。
-[CONTRIBUTING.md](../../CONTRIBUTING.md) のガイドラインを参照してください。
+バグ報告と機能の要望を GitHub の Issue で受け付けます。プルリクエストは受け付けていません。
+[CONTRIBUTING.md](../../CONTRIBUTING.md) を参照してください。
 
 ## ドキュメント
 
 | ファイル | 説明 |
 |---|---|
-| [docs/ja/quickstart.ja.md](quickstart.ja.md) | セットアップ手順・Track 2 設定・FAQ（日本語版） |
-| [docs/ja/tutorials.ja.md](tutorials.ja.md) | チュートリアル全覧（F01〜R10、RP00〜RP09） |
-| [docs/ja/repro.ja.md](repro.ja.md) | 再現可能研究一覧（RP00〜RP09 手法・結果付き） |
-| [docs/ja/function_catalog.ja.md](function_catalog.ja.md) | コンパクト関数カタログ（76 関数） |
+| [docs/ja/repro.ja.md](repro.ja.md) | 再現集の一覧（数値、論文との比較、格付けの読み方） |
+| [docs/ja/quickstart.ja.md](quickstart.ja.md) | セットアップ手順・Track 2 設定・FAQ |
+| [docs/ja/tutorials.ja.md](tutorials.ja.md) | 教材の全覧（F01〜R07） |
+| [docs/ja/function_catalog.ja.md](function_catalog.ja.md) | コンパクト関数カタログ（74 関数） |
 | [docs/ja/function_reference.ja.md](function_reference.ja.md) | 全関数シグネチャリファレンス |
 | [docs/ja/test_catalog.ja.md](test_catalog.ja.md) | テストクラスカタログ |
-| [docs/python_integration.md](../python_integration.md) | Python 連携アーキテクチャ |
-| [docs/platform_support.md](../platform_support.md) | Desktop / Online プラットフォーム対応 |
-| [docs/compliance.md](../compliance.md) | ライセンス & コンプライアンス |
+| [docs/cookbook.md](../cookbook.md) | RDKit を直接呼ぶ作法集 |
+| [docs/algorithm_guide.md](../algorithm_guide.md) | アルゴリズムの設計メモ |
+| [CITATION.cff](../../CITATION.cff) | リポジトリの引用メタデータ |
 
 ### 英語版ドキュメント
 
@@ -262,5 +194,7 @@ EasyMolKit: [MIT License](../../LICENSE)
 | [README.md](../../README.md) | Repository overview (English) |
 | [docs/tutorials.md](../tutorials.md) | Full tutorial listing (English) |
 | [docs/quickstart.md](../quickstart.md) | Setup guide (English) |
+| [docs/repro.md](../repro.md) | Reproductions (English) |
+| [docs/test_catalog.md](../test_catalog.md) | Test class catalog (English) |
 | [docs/function_catalog.md](../function_catalog.md) | Compact function catalog (English) |
 | [docs/function_reference.md](../function_reference.md) | Full function reference (English) |

@@ -1,4 +1,4 @@
-﻿function varargout = draw2d(mol, opts)
+function varargout = draw2d(mol, opts)
 % draw2d  Draw a 2D molecular structure in a MATLAB figure.
 %
 %   emk.viz.draw2d(mol)

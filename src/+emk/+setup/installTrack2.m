@@ -1,4 +1,4 @@
-﻿function installTrack2(name, options)
+function installTrack2(name, options)
 % installTrack2  Install a Track 2 library into a dedicated venv (Desktop only).
 %
 %   emk.setup.installTrack2(name)
@@ -14,7 +14,7 @@
 %   user action.
 %
 %   Supported library names:
-%     "mdanalysis"  - MD trajectory analysis (GPLv2+, ~50 MB)
+%     "mdanalysis"  - MD trajectory analysis (LGPLv3+, ~50 MB)
 %     "pymol"       - 3D molecular visualization (PSF/BSD, ~200 MB)
 %
 %   Open Babel is NOT supported here because it requires a Windows MSI
@@ -71,7 +71,7 @@
     venvPy      = fullfile(venvDir, "Scripts", "python.exe");
     pipExe      = fullfile(venvDir, "Scripts", "pip.exe");
 
-    % STEP 6: Show GPL warning.
+    % STEP 6: Show license warning.
     logWarn("installTrack2: %s is licensed under %s.", name, info.license);
     logWarn("installTrack2: EasyMolKit (MIT) is not affected, but your scripts");
     logWarn("installTrack2: that import %s may be subject to %s terms.", ...
@@ -158,7 +158,7 @@ function info = resolveLibInfo_(name)
                 pipPackages    = ["MDAnalysis"], ...
                 pypiName       = "MDAnalysis", ...
                 importName     = "MDAnalysis", ...
-                license        = "GPLv2+", ...
+                license        = "LGPLv3+", ...
                 useGohlkeWheel = false);
         case "pymol"
             % pymol-open-source from PyPI has DLL load failures on Windows

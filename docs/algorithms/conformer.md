@@ -1,7 +1,7 @@
 # Algorithm Guide — emk.conformer / emk.shape
 
 > アルゴリズム根拠インデックス → [algorithm_guide.md](../algorithm_guide.md)  
-> API シグネチャ → [function_reference.md](../function_reference.md)
+> API シグネチャ → [function_reference.md](../ja/function_reference.ja.md)
 
 ---
 
@@ -84,7 +84,7 @@ $d_\text{protrude}$ は mol1 体積のうち mol2 と重ならない割合（非
 
 $$\text{score} = \frac{|A \cap B|}{|A \cup B|}$$
 
-形状 Tanimoto（Gaussian ボリューム重複による）。対称指標。
+形状 Tanimoto（RDKit は各分子の体積を格子点の占有値に変換し、その重なりから計算する）。対称指標。
 
 **数値クランプ**: スコアは浮動小数点誤差に備えて `max(0, min(1, score))` でクランプ済み。
 
@@ -94,17 +94,4 @@ $$\text{score} = \frac{|A \cap B|}{|A \cup B|}$$
 - 精度が必要な場合は外部ツール（ROCS, OpenEye Omega等）の使用を推奨
 
 **引用文献**:
-- Ballester, P.J. & Richards, W.G. (2007). Ultrafast Shape Recognition to Search Compound Libraries. *J. Comput. Chem.* 28(10):1711-1723. DOI: 10.1002/jcc.20681
-- Grant, J.A. & Pickup, B.T. (1995). A Gaussian Description of Molecular Shape. *J. Phys. Chem.* 99(11):3503-3510. DOI: 10.1021/j100011a016
 - RDKit: `rdkit.Chem.rdShapeHelpers.ShapeProtrudeDist`, `ShapeTverskyIndex`
-
-**テスト戦略** (`tests/unit/TestConformer.m`):
-
-| カテゴリ | 内容 |
-|---|---|
-| TC-1: embed バリデーション | 非Mol入力・無効Method |
-| TC-2: optimize バリデーション | 非Mol・コンフォーマーなし・無効FF |
-| TC-3: compare バリデーション | 非Mol・コンフォーマーなし・無効Method |
-| TC-4: embed 統合 | Mol 返り値・コンフォーマー数・seed 再現性 |
-| TC-5: optimize 統合 | MMFF94/UFF 動作・パイプライン |
-| TC-6: compare 統合 | 同一分子→スコア≈1・スコア範囲[0,1] |

@@ -11,7 +11,12 @@ function tbl = tox21(varargin)
 %   multi-lab nature of the dataset.
 %
 %   Source: Tox21 Data Challenge 2014; MoleculeNet distribution.
-%   License: Public domain (US federal government data).
+%   License: Unverified.  NCATS publishes the data openly but states no
+%            license.  US federal works are generally not copyrightable,
+%            which does not cover third-party material in the library.
+%            Note also that the MoleculeNet copy fetched here differs from
+%            the original Tox21 Challenge data in composition and in
+%            evaluation protocol; the two are not interchangeable.
 %            See THIRD_PARTY_NOTICES.md.
 %
 %   Arguments:

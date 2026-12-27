@@ -1,19 +1,37 @@
 # Runtime artifacts
 result/**
 !result/**/.gitkeep
+**/result/
+**/result_Local/
+**/result_Online/
+
+# Temp work files
+_tmp*.m
+_tmptest.m
 
 # Data artifacts
 *.csv
 *.xlsx
-# Curated sample datasets are tracked (CC0 / BSD-3 / CC-BY-SA 3.0 — see THIRD_PARTY_NOTICES.md)
+# Curated sample and benchmark datasets are tracked (see THIRD_PARTY_NOTICES.md)
 !data/list/*.csv
+!data/benchmark/chembl_oral_drugs.csv
+
+# Dataset downloader leftovers (emk.dataset.* downloads to <name>.csv.gz then gunzips
+# without deleting the .gz; these are not meant to be committed)
+*.csv.gz
 
 # MATLAB model/binary outputs
 *.mat
 
+# MATLAB-generated ONNX support packages (importNetworkFromONNX output in project root)
++onnx_*/
++chemberta_matlab/
+
+# ONNX model binaries (>100MB; regenerate via export_chemberta_onnx + prepare_onnx_for_matlab)
+*.onnx
+
 # Python
 python_env/
-python_env_t2/
 venv/
 .venv/
 __pycache__/
@@ -26,6 +44,12 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
+# dev_sandbox backups (local work copies, not for version control)
+examples/dev_sandbox_backup*/
+
+# Staging translations (draft review area; promote to english/ when ready)
+examples/english_staging/
+
 # MATLAB temporary files
 *.asv
 *.m~
@@ -37,6 +61,8 @@ apiKey.txt
 
 # Temp work
 tmp/
+batch_tmp.txt
+test_result*.txt
 
 # Local config (settings.json is user-specific; example is tracked)
 config/settings.json
@@ -47,15 +73,12 @@ logs/
 # Tools: private scripts (underscore prefix)
 tools/_*
 
-# Developer-internal documents (not for public distribution)
-CLAUDE.md
-PLAN.md
-docs/adr.md
-docs/dev_history.md
-docs/dev_history_archive.md
-docs/gotchas.md
-docs/release_process.md
-docs/en/
+# AI context & VS Code config — explicitly tracked
+!CLAUDE.md
+!.vscode/
+!.vscode/mcp.json
+!.github/
+!.github/copilot-instructions.md
 
-# AI context
-.github/copilot-instructions.md
+python_env_t2/
+.aider*

@@ -626,8 +626,8 @@ if ~isempty(inBoth)
 end
 
 hold(ax3, "off");
-xlabel(ax3, "Mean |SHAP| — Biased (C=1.0)");
-ylabel(ax3, sprintf("Mean |SHAP| — Rev (C_{opt}=%.2f)", bestC_shap));
+xlabel(ax3, "Mean |SHAP| -- Biased (C=1.0)");
+ylabel(ax3, sprintf("Mean |SHAP| -- Rev (C_{opt}=%.2f)", bestC_shap));
 title(ax3, "BBBP ECFP4 LR: Global Importance Comparison");
 subtitle(ax3, sprintf("Spearman \\rho=%.4f (all 2048 bits), Top-20 overlap=%d/20", ...
     rankRho, nOverlap));
@@ -689,7 +689,7 @@ end
 %% Section 5: RF03 Verification
 logSection("RP05", "Section 5: RF03 Verification", "SHAP BBBP Explainability");
 
-% shap_lr_spearman threshold revised from 0.90 to 0.85 (M-REPRO-REFINE Task B):
+% shap_lr_spearman threshold revised from 0.90 to 0.85 (refinement task B):
 % For binary ECFP4, mean|X-p| = 2p(1-p) vs std(X) = sqrt(p(1-p)) are nonlinearly
 % related, and SHAP is computed on test set while lr_imp uses train std.
 % 0.85 is a realistic upper bound for this check; <0.85 signals an implementation bug.
@@ -779,7 +779,7 @@ metrics.rf03_criteria    = rf03crit;
 metrics.rf03_pass        = resRP05.pass;
 metrics.task_b           = taskB;
 
-% F2 results (M-REPRO-REFINE Phase 5)
+% F2 results (refinement phase 5)
 if exist("f2RhoBias", "var")
     f2m = struct();
     f2m.matlab_spearman_rho_biased  = f2RhoBias;   % MATLAB vs Python(C=1.0): Zone B test
@@ -797,7 +797,7 @@ if exist("f2RhoBias", "var")
     metrics.f2_matlab_shap = f2m;
 end
 
-% F3 results (M-REPRO-REFINE Phase 5)
+% F3 results (refinement phase 5)
 if exist("f3Results", "var")
     f3m = struct();
     f3m.benchmark             = f3Benchmark;

@@ -1,4 +1,4 @@
-﻿function T = validate(varargin)
+function T = validate(varargin)
 % validate  Diagnose installed library versions in the active Python environment.
 %
 %   T = emk.setup.validate()
@@ -11,7 +11,7 @@
 %   Arguments (name-value):
 %     Libraries  (string array) - library names to check.
 %                Default: all known libraries (rdkit, pubchempy, mordred,
-%                biopython, scipy, meeko, vina, pdbfixer,
+%                biopython, scipy,
 %                openbabel, mdanalysis, pymol).
 %
 %   Returns:
@@ -179,7 +179,7 @@ end
 % -------------------------------------------------------------------------
 function libs = defaultLibraryList_()
     libs = ["rdkit"; "pubchempy"; "mordred"; "biopython"; ...
-            "scipy"; "meeko"; "vina"; "pdbfixer"; ...
+            "scipy"; ...
             "openbabel"; "mdanalysis"; "pymol"];
 end
 
@@ -197,12 +197,6 @@ function meta = resolveLibMeta_(name)
             meta = struct(pipShowName="biopython",        track="1");
         case "scipy"
             meta = struct(pipShowName="scipy",             track="1");
-        case "meeko"
-            meta = struct(pipShowName="meeko",             track="1");
-        case "vina"
-            meta = struct(pipShowName="vina",              track="1");
-        case "pdbfixer"
-            meta = struct(pipShowName="pdbfixer",          track="1");
         case "openbabel"
             meta = struct(pipShowName="openbabel",        track="2");
         case "mdanalysis"

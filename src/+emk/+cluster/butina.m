@@ -60,8 +60,8 @@ function clusters = butina(fps, varargin)
 %       and Agrochemicals. J. Chem. Inf. Comput. Sci. 35(1):59-67.
 %       DOI: 10.1021/ci00023a009
 %
-%   See also: emk.diversity.pick, emk.similarity.tanimoto,
-%             emk.similarity.matrix, emk.fingerprint.morgan
+%   See also: emk.diversity.pick, emk.similarity.matrix,
+%             emk.fingerprint.morgan
 
     % --- Parse optional name-value arguments ---
     threshold = 0.2;

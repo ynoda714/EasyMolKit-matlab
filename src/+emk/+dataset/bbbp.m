@@ -9,7 +9,10 @@ function tbl = bbbp(varargin)
 %   Returns a MATLAB table of 2039 drugs labelled for CNS penetrance.
 %
 %   Source: Martins et al. (2012); DeepChem/MoleculeNet distribution.
-%   License: See THIRD_PARTY_NOTICES.md.
+%   License: MIT for the MoleculeNet/DeepChem packaging (deepchem/moleculenet
+%            LICENSE).  The terms of the original Martins et al. (2012)
+%            data are unverified and may still apply.
+%            See THIRD_PARTY_NOTICES.md.
 %
 %   Arguments:
 %     CacheDir       - string (optional)  Default: <project_root>/data/benchmark/

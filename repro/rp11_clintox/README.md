@@ -9,9 +9,25 @@ The two ClinTox labels, `CT_TOX` and `FDA_APPROVED`, are modeled separately with
 
 ## Key Takeaway
 
-- In the representative verified run (`MATLAB R2026a`, `RDKit 2024.03.6`), the workflow reached nested-CV ROC-AUC values of `0.807` for `CT_TOX` and `0.820` for `FDA_APPROVED`.
+- In the representative verified run (`MATLAB R2026b`, `RDKit 2026.09.3`), the workflow reached nested-CV ROC-AUC values of `0.807` for `CT_TOX` and `0.820` for `FDA_APPROVED`.
 - These values are stronger than the single aggregate ClinTox logistic-regression reference reported in Wu et al. Table 6 (`0.722 +/- 0.039`), but the comparison is approximate because the paper reports one aggregate benchmark number while RP11 reports two task-specific public-dataset results.
 - This is a reproducible public approximation of the ClinTox logistic-regression baseline, not a paper-exact reconstruction of the original benchmark environment.
+
+---
+
+## Run It
+
+After [setup](../../docs/quickstart.md), open MATLAB with the project root as the current folder.
+
+```matlab
+run("repro/rp11_clintox/rp11_clintox.m")
+```
+
+| Item | Details |
+|---|---|
+| Extra libraries | None beyond the base setup |
+| Run time on MATLAB Online (CPU only, 2026-12-26) | 44 s |
+| Main difference from the paper | Two task-specific results by nested CV; the paper reports one aggregate value |
 
 ---
 
@@ -23,9 +39,9 @@ The two ClinTox labels, `CT_TOX` and `FDA_APPROVED`, are modeled separately with
 | DOI | [10.1039/C7SC02664A](https://doi.org/10.1039/C7SC02664A) |
 | Task | Two binary classification tasks: `CT_TOX` and `FDA_APPROVED` |
 | Model | MATLAB `fitclinear` logistic regression (`Solver='lbfgs'`, ridge) + Morgan ECFP4 |
-| Data | MoleculeNet ClinTox (`1484` raw CSV rows; `1480` RDKit-parseable rows in the representative `RDKit 2024.03.6` run) |
+| Data | MoleculeNet ClinTox (`1484` raw CSV rows; `1480` RDKit-parseable rows in the representative `RDKit 2026.09.3` run) |
 | Published metric | Wu et al. 2018 Table 6: ClinTox `Logreg` test ROC-AUC = `0.722 +/- 0.039` (aggregate across the two tasks) |
-| Main takeaway | In the representative `RDKit 2024.03.6` run, the MATLAB baseline reaches `0.807` on `CT_TOX` and `0.820` on `FDA_APPROVED` |
+| Main takeaway | In the representative `RDKit 2026.09.3` run, the MATLAB baseline reaches `0.807` on `CT_TOX` and `0.820` on `FDA_APPROVED` |
 
 ---
 
@@ -54,9 +70,9 @@ Paths under `result/runs/...` mentioned in this README are local runtime artifac
 
 | Item | Requirement |
 |---|---|
-| MATLAB | R2025a or later |
-| Python | 3.10 (EasyMolKit Embedded Python) |
-| RDKit | 2022.03 or later |
+| MATLAB | R2026b (re-run on R2026b, Desktop and MATLAB Online, 2026-12; see [docs/repro.md](../../docs/repro.md)) |
+| Python | 3.14 (EasyMolKit Embedded Python) |
+| RDKit | 2026.09.3 (the version set up by EasyMolKit and used for the measurements) |
 | Toolbox | Statistics and Machine Learning Toolbox (`fitclinear`, `perfcurve`) |
 
 ### Feature Definitions
@@ -76,7 +92,7 @@ Paths under `result/runs/...` mentioned in this README are local runtime artifac
 - **License**: Public benchmark distribution; see upstream provenance and local third-party notices
 - **Cache path**: `data/benchmark/clintox.csv`
 - **Current CSV count**: `1484` rows
-- **Representative RDKit-parseable count**: `1480` rows in the verified `RDKit 2024.03.6` run
+- **Representative RDKit-parseable count**: `1480` rows in the verified `RDKit 2026.09.3` run
 - **Representative SMILES parse failures**: `4` rows in the same run
 - **Paper Table 1 count**: `1478` compounds
 - **Paper dataset-description text count**: `1491` compounds
@@ -126,9 +142,9 @@ Python is only used through EasyMolKit's RDKit bridge for molecule parsing and f
 
 ## Result
 
-Representative verified run (`2026-07-12`):
+Representative verified run (`2026-12-25`):
 
-Local runtime artifact path: `result/runs/20260712_201120_rp11_clintox`
+Local runtime artifact path: `result/runs/<timestamp>_rp11_clintox`
 
 | Metric | Value | Note |
 |---|---|---|
@@ -144,10 +160,9 @@ Environment from the same run:
 
 | Item | Value |
 |---|---|
-| MATLAB | `R2026a` |
-| Python | `3.10` |
-| RDKit | `2024.03.6` |
-| Commit | `d488641` |
+| MATLAB | `R2026b` |
+| Python | `3.14` |
+| RDKit | `2026.09.3` |
 
 Additional notes:
 
@@ -175,11 +190,7 @@ Interpretation notes:
 3. RP11 uses nested stratified cross-validation, not the original paper's benchmark split protocol.
 4. The script verifies the cached CSV against a pinned SHA-256 file hash. Parseable-row counts are also recorded, but they can shift slightly across RDKit versions even when the source CSV is unchanged.
 
-Threshold history:
-
-- The first completed RP11 run used `FDA_APPROVED >= 0.90` and failed.
-- On `2026-07-12`, that target was revised to `>= 0.80` after checking the paper's logistic-regression reference and the current public CSV properties.
-- As documented here, RP11 now treats `CT_TOX >= 0.75` and `FDA_APPROVED >= 0.80` as the fixed acceptance targets for this public-dataset reproduction.
+The `FDA_APPROVED` target was lowered from `>= 0.90` to `>= 0.80` on `2026-07-12`, after the first run. Both targets are set by EasyMolKit, not taken from the paper.
 
 ---
 
@@ -190,14 +201,14 @@ Threshold history:
 | Difference | Details |
 |---|---|
 | Metric granularity | The paper reports one aggregate ClinTox `Logreg` ROC-AUC in Table 6; RP11 reports separate `CT_TOX` and `FDA_APPROVED` nested-CV means |
-| Dataset counts | The paper mentions both `1478` and `1491`; the current public CSV has `1484` rows, and the representative `RDKit 2024.03.6` run yields `1480` parseable rows |
+| Dataset counts | The paper mentions both `1478` and `1491`; the current public CSV has `1484` rows, and the representative `RDKit 2026.09.3` run yields `1480` parseable rows |
 | Evaluation regime | The paper benchmark uses train/validation/test splits; RP11 uses 5-fold outer stratified CV with inner 3-fold `Lambda` selection |
 | Hyperparameter policy | The paper does not disclose the exact logistic-regression regularization path; RP11 makes solver and `Lambda` search explicit |
 
-### Zone Classification
+### Effort and paper comparison
 
-- **RP11 workflow zone: A**
-- RDKit supplies fingerprints, but the workflow-defining machine-learning stage is MATLAB-native: task splitting, nested cross-validation, regularization selection, model fitting, and ROC-AUC evaluation all run in MATLAB. There is no separate Python comparison model that MATLAB is required to match, so this reproduction fits the repository's Zone A pattern.
+- **Effort: E1 (light).** Only RDKit is needed, and the main script runs in 44 s (Desktop and MATLAB Online). RDKit supplies fingerprints; task splitting, nested cross-validation, regularization selection, model fitting and ROC-AUC evaluation all run in MATLAB.
+- **Paper comparison: C2 (baseline).** Wu et al. report one aggregate value over the two tasks, while RP11 reports two task-specific results, so the numbers are a reference under different conditions (see the comparison above).
 
 ### Why This Is Still Useful
 
@@ -211,8 +222,8 @@ Threshold history:
 
 | File | Content |
 |---|---|
-| `README.md` | English canonical README |
-| `README.jp.md` | Japanese companion README |
+| `README.md` | This README (English) |
+| `README.jp.md` | Japanese README |
 | `rp11_clintox.m` | Reproduction script |
 | `lock_template.json` | Runtime metadata template |
 

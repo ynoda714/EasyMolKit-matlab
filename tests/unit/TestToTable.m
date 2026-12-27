@@ -24,7 +24,7 @@ classdef TestToTable < matlab.unittest.TestCase
 %   TC8: Subset Properties -- ["SMILES","MolWt","LogP"] => 3-column table
 %         (requires RDKit)
 %   TC9: "SMILES" only => single-column string table (requires RDKit)
-%         + canonical SMILES round-trip vs emk.mol.toSmiles
+%         + canonical SMILES round-trip vs raw MolToSmiles
 %   TC10: Descriptor-only (no "SMILES") => double columns, no SMILES col
 %         (requires RDKit)
 %   TC11: Invalid Mol in cell => SMILES="<invalid>", descriptor=NaN
@@ -280,27 +280,27 @@ classdef TestToTable < matlab.unittest.TestCase
         end
 
         function test_toTable_smilesOnly_matchesToSmiles(tc)
-        % SMILES from toTable must equal emk.mol.toSmiles round-trip.
+        % SMILES from toTable must equal the raw MolToSmiles round-trip.
         % Principle 3: cross-validation between MATLAB and Python API.
             tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
             mol      = emk.mol.fromSmiles("OCC");
             tbl      = emk.mol.toTable({mol}, Properties="SMILES");
-            expected = emk.mol.toSmiles(mol);
+            expected = string(py.rdkit.Chem.MolToSmiles(mol));
             tc.verifyEqual(tbl.SMILES(1), expected, ...
-                "toTable SMILES must equal emk.mol.toSmiles output");
+                "toTable SMILES must equal MolToSmiles output");
         end
 
         function test_toTable_multipleMols_allSmilesMatchToSmiles(tc)
-        % Each row's SMILES must individually match emk.mol.toSmiles.
+        % Each row's SMILES must individually match MolToSmiles.
         % Cross-validates all rows, not just the first.
             tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
             smiles = {"CCO", "c1ccccc1", "CC(=O)Oc1ccccc1C(=O)O"};
             mols   = cellfun(@emk.mol.fromSmiles, smiles, "UniformOutput", false);
             tbl    = emk.mol.toTable(mols, Properties="SMILES");
             for i = 1:numel(mols)
-                expected = emk.mol.toSmiles(mols{i});
+                expected = string(py.rdkit.Chem.MolToSmiles(mols{i}));
                 tc.verifyEqual(tbl.SMILES(i), expected, ...
-                    sprintf("Row %d SMILES must match emk.mol.toSmiles", i));
+                    sprintf("Row %d SMILES must match MolToSmiles", i));
             end
         end
 
@@ -350,7 +350,7 @@ classdef TestToTable < matlab.unittest.TestCase
             mol  = emk.mol.fromSmiles("CCO");
             mols = {mol, 42};
             tbl  = emk.mol.toTable(mols, Properties=["SMILES","MolWt"]);
-            expected = emk.mol.toSmiles(mol);
+            expected = string(py.rdkit.Chem.MolToSmiles(mol));
             tc.verifyEqual(tbl.SMILES(1), expected, ...
                 "Valid mol must still have correct SMILES when invalid mol is present");
         end

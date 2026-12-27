@@ -1,7 +1,7 @@
 # Algorithm Guide — emk.cluster / emk.diversity
 
 > アルゴリズム根拠インデックス → [algorithm_guide.md](../algorithm_guide.md)  
-> API シグネチャ → [function_reference.md](../function_reference.md)
+> API シグネチャ → [function_reference.md](../ja/function_reference.ja.md)
 
 ---
 
@@ -57,12 +57,3 @@ RDKit の `LazyBitVectorPick` は BitVector に最適化されており、距離
 - Kennard, R.W. & Stone, L.A. (1969). Computer Aided Design of Experiments. *Technometrics* 11(1):137-148. DOI: 10.1080/00401706.1969.10490666
 - Ashton, M. et al. (2002). Identification of Diverse Database Subsets Using Property-Based and Fragment-Based Molecular Descriptions. *QSAR Comb. Sci.* 21(8):598-604. DOI: 10.1002/1521-3838(200211)21:8<598::AID-QSAR598>3.0.CO;2-U
 - RDKit: `rdkit.SimDivFilters.rdSimDivPickers.MaxMinPicker`
-
-**テスト戦略**:
-
-| ファイル | カテゴリ | 内容 |
-|---|---|---|
-| `TestCluster.m` | TC-1: バリデーション | 非cell入力・空cell・閾値範囲・Metric検証 |
-| `TestCluster.m` | TC-2: 統合 | 1分子→1クラスタ・全メンバー数=N・同一分子→同クラスタ |
-| `TestDiversity.m` | TC-1: バリデーション | 非cell・N範囲・Metric検証 |
-| `TestDiversity.m` | TC-2: 統合 | 返りサイズ=N・1-based・unique・seed再現性 |

@@ -17,7 +17,7 @@
 %   Model:   logS ~ LogP + MolWt + NumRotatableBonds + AromaticProportion
 %            Linear regression, 5-fold cross-validation.
 %
-%   Deliverables (M-REPRO-PILOT / updated in M-REPRO-FOUND):
+%   Deliverables:
 %     RF01 -- Standard reproduction templates: see README.md, repro/Template.md, and repro/Template.jp.md
 %     RF02 -- Version lock: emk.setup.snapshot() + emk.setup.lockfile().
 %             Captured: MATLAB, Python, RDKit, toolbox versions, dataset
@@ -222,7 +222,9 @@ end
 rf03met.rmse_cv  = rmseCV;
 rf03met.r2_cv    = r2CV;
 
-rf03result = emk.repro.verify(rf03met, rf03crit);
+% The template also holds notes and paper reference values; pass only the bounds.
+rf03result = emk.repro.verify(rf03met, ...
+    struct("rmse_cv", rf03crit.rmse_cv, "r2_cv", rf03crit.r2_cv));
 disp(rf03result.report);
 
 if isfield(rf03crit, "paper_r2_ref_table1") && isfield(rf03crit, "paper_se_ref_table1")
@@ -302,7 +304,7 @@ metrics = struct( ...
     "rmse_cv_std",          rmseCVStd, ...
     "r2_cv_pooled",         r2CV, ...
     "n_molecules",          nValid, ...
-    "paper_reference",      rmfield(rf03crit, {"rmse_cv", "r2_cv"}), ...
+    "paper_reference",      rmfield(rf03crit, ["rmse_cv", "r2_cv"]), ...
     "rf03_criteria",        rf03crit, ...
     "rf03_thresholds_met",  rf03result.pass, ...
     "is_calibration_run",   true);
@@ -387,6 +389,7 @@ function nRot = calcRotBondsLoose_(mols)
             pyRots = py.list(pyRots);
         end
         nRot = double(py.array.array("d", pyRots));
+        nRot = nRot(:);   % column, to match descTbl.NumRotatableBonds (a row vector broadcast to NxN)
     catch ME
         nRot = nan(n, 1);
         logWarn("RotBonds loose-mode batch failed (%s); sensitivity check skipped.", ME.message);

@@ -12,15 +12,21 @@
 - 以前に報告していたより良いスコア (`RMSE CV = 1.8389`, `R2 CV = 0.7679`) は、意図した Ridge ではなく MATLAB の暗黙 `svm/dual` 経路によるものでした。
 - 実装修正後の検証済み結果は `RMSE CV = 2.1021 +/- 0.3866`、`R2 CV = 0.6985 +/- 0.0292` で、この RP の受け入れ基準は引き続き満たしています。
 
-### Minimal Code Example
+---
+
+## Run It
+
+[セットアップ](../../docs/ja/quickstart.ja.md)の後、プロジェクトルートをカレントフォルダーにして MATLAB を開きます。
 
 ```matlab
-mdl = fitrlinear(X, y, ...
-    "Learner", "leastsquares", ...
-    "Regularization", "ridge", ...
-    "Lambda", lambda, ...
-    "FitBias", true);
+run("repro/rp06_freesolv/rp06_freesolv.m")
 ```
+
+| 項目 | 内容 |
+|---|---|
+| 追加ライブラリ | 基本セットアップ以外は不要 |
+| MATLAB Online（CPU のみ、2026-12-26）の実行時間 | 9 s |
+| 論文との主な違い | 手元の Ridge ベースライン。ベンチマーク論文が報告するのは別のモデル |
 
 ---
 
@@ -61,13 +67,13 @@ mdl = fitrlinear(X, y, ...
 
 ## Environment
 
-実行後、スクリプトはローカル環境スナップショットを `result/runs/<timestamp>/lock_snapshot.json` に書き出します。この README にある `result/runs/...` は、この workspace 上のローカル実行成果物のパスであり、公開リポジトリ上の固定リンクを前提としていません。
+実行後、スクリプトはローカル環境スナップショットを `result/runs/<timestamp>/lock_snapshot.json` に書き出します。`result/runs/...` はスクリプトを実行すると手元に作られる出力で、リポジトリには含まれません。
 
 | 項目 | 要件 |
 |---|---|
-| MATLAB | R2025a 以降 |
-| Python | 3.10 |
-| RDKit | 2024.03.6 以降 |
+| MATLAB | R2026b（R2026b の Desktop と MATLAB Online で主スクリプトを再実行（診断スクリプトは未再実行）、2026-12。[docs/ja/repro.ja.md](../../docs/ja/repro.ja.md) 参照） |
+| Python | 3.14 |
+| RDKit | 2026.09.3（EasyMolKit がセットアップする版。実測に使用） |
 | Toolbox | Statistics and Machine Learning Toolbox |
 | RNG seed | fold 分割に `42`、CV 各 fold の `fitrlinear` 実行前に `42 + fold` |
 
@@ -83,7 +89,7 @@ mdl = fitrlinear(X, y, ...
 
 - **Source**: DeepChem / MoleculeNet 経由の FreeSolv
 - **URL**: `https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/SAMPL.csv`
-- **License**: CC0
+- **License**: CC-BY 4.0（`MobleyLab/FreeSolv`）。[THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) を参照
 - **Cache path**: `data/benchmark/freesolv.csv`
 - **Count**: `642` molecules（本 RP がキャッシュしている `SAMPL.csv` の行数そのもの。追加のフィルタリングなし）
 - **Paper discrepancy**: Mobley & Guthrie (2014) と MoleculeNet Table 1 はいずれも FreeSolv を `643` 分子として報告している。本 RP が使用する公開 DeepChem 版 `SAMPL.csv` は `642` 件のデータ行しか含まない（`643` より1件少ない）ため、`642` はこの CSV 配布物自体に由来する値であり、MoleculeNet Table 1 の値ではない
@@ -103,25 +109,13 @@ mdl = fitrlinear(X, y, ...
 
 ---
 
-## How to Run
+## Script
 
-project root から MATLAB で主スクリプトを実行します。
-
-```matlab
-run("repro/rp06_freesolv/rp06_freesolv.m")
-```
-
-MATLAB/sklearn の対応関係を確認したい場合は、補助診断も実行します。
+MATLAB/sklearn の対応関係を確認する補助診断（主スクリプトの後に実行します）:
 
 ```matlab
 run("repro/rp06_freesolv/d_sklearn_ridge.m")
 ```
-
-前提条件:
-
-- EasyMolKit の依存関係が導入済みであること
-- `emk.setup.initPython()` が正常に通ること
-- 設定済み Python 環境に RDKit があること
 
 主スクリプト:
 
@@ -155,8 +149,8 @@ repro/rp06_freesolv/d_sklearn_ridge.m
 
 代表的な検証済み主 run:
 
-- `result/runs/20260703_113618_rp06_freesolv/metrics.json`
-- `result/runs/20260703_113618_rp06_freesolv/lock_snapshot.json`
+- `result/runs/<timestamp>_rp06_freesolv/metrics.json`
+- `result/runs/<timestamp>_rp06_freesolv/lock_snapshot.json`
 
 | 指標 | 値 | 注記 |
 |---|---|---|
@@ -167,7 +161,7 @@ repro/rp06_freesolv/d_sklearn_ridge.m
 | MAE CV | `1.4454 +/- 0.2110` kcal/mol | 参考サマリ |
 | R2 CV | `0.6985 +/- 0.0292` | 主受け入れ指標 |
 
-その run の代表的な実行時情報:
+2026-12 の R2026b 再実行では RMSE CV `2.102`、R2 CV `0.699` でした（[docs/ja/repro.ja.md](../../docs/ja/repro.ja.md)）。以下の実行時情報と診断は、それ以前の 2026-07-03 の run のものです:
 
 | 項目 | 値 |
 |---|---|
@@ -175,17 +169,14 @@ repro/rp06_freesolv/d_sklearn_ridge.m
 | MATLAB | `R2026a` |
 | Python | `3.10` |
 | RDKit | `2024.03.6` |
-| Commit | `adb041d` |
 | Full-data lambda | `0.0015576324` |
 | CV train counts | `[514, 513, 513, 514, 514]` |
 | CV lambdas | `[0.0019455, 0.0019493, 0.0019493, 0.0019455, 0.0019455]` |
 
 代表的な検証済み補助診断:
 
-- `result/runs/20260703_113547_d_sklearn_ridge/d_results.json`
-- `result/runs/20260703_113547_d_sklearn_ridge/lock_snapshot.json`
-
-この診断 run は、代表 main run と同じ commit (`adb041d`) を使っています。
+- `result/runs/<timestamp>_d_sklearn_ridge/d_results.json`
+- `result/runs/<timestamp>_d_sklearn_ridge/lock_snapshot.json`
 
 | 診断項目 | 値 |
 |---|---|
@@ -227,7 +218,7 @@ repro/rp06_freesolv/d_sklearn_ridge.m
 
 ## Discussion
 
-### Main Fixes Applied
+### Method Points
 
 | 項目 | 内容 |
 |---|---|
@@ -235,14 +226,7 @@ repro/rp06_freesolv/d_sklearn_ridge.m
 | CV 正則化 | CV では fold ごとに `lambda = 1 / nTrainFold` を使用 |
 | MATLAB の既定挙動 | 診断で暗黙 `svm/dual` と明示的最小二乗 Ridge を分離 |
 | 参照対応 | この RP では `sklearn alpha = n_train * lambda` の対応を支持 |
-| 原典整合 | MoleculeNet Table 1 は FreeSolv を `643` 分子として報告しており（Mobley & Guthrie と完全一致、`642` ではない）、本 RP で使う `642` は公開 DeepChem 版 `SAMPL.csv` 自体に由来する値であることを明確化し、Ridge を論文記載の canonical MoleculeNet 基準線としては提示しない |
-| 保守性 | `batchMorganFP_` を `batchMorganFPShared_.m` に統合 |
-
-### What Changed Relative to the Earlier Score
-
-- 以前の良いスコアは、同じ Ridge 実装の改良版ではありませんでした。
-- `Learner` 未指定時に MATLAB が選んだ暗黙 SVM 回帰経路の結果でした。
-- 主 RP を意図した最小二乗 Ridge に修正した結果、スコアは悪化しましたが、方法論的にはこちらが正しい実装です。
+| 原典整合 | MoleculeNet Table 1 は FreeSolv を `643` 分子として報告しており（Mobley & Guthrie と完全一致、`642` ではない）、本 RP で使う `642` は公開 DeepChem 版 `SAMPL.csv` 自体に由来する値で、Ridge を論文記載の canonical MoleculeNet 基準線としては提示しない |
 
 ### Practical Interpretation
 
@@ -256,8 +240,8 @@ repro/rp06_freesolv/d_sklearn_ridge.m
 
 | ファイル | 内容 |
 |---|---|
-| `README.md` | 英語 canonical README |
-| `README.jp.md` | 日本語 companion README |
+| `README.md` | 英語版 README |
+| `README.jp.md` | この README（日本語） |
 | `rp06_freesolv.m` | 主再現スクリプト |
 | `d_sklearn_ridge.m` | MATLAB 側の補助診断 |
 | `d_sklearn_ridge.py` | sklearn 側の補助診断 |

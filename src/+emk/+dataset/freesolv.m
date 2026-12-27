@@ -10,7 +10,11 @@ function tbl = freesolv(varargin)
 %   computed free energies of hydration.
 %
 %   Source: Mobley & Guthrie (2014); DeepChem/MoleculeNet distribution.
-%   License: CC0 (public domain).  See THIRD_PARTY_NOTICES.md.
+%   License: CC-BY 4.0, not CC0.  The FreeSolv repository (MobleyLab/FreeSolv)
+%            covers the data by its LICENSE file (CC-BY 4.0) and the code by
+%            LICENSE_code (MIT), and notes that data the authors do not hold
+%            the rights to stays subject to its original restrictions.
+%            See THIRD_PARTY_NOTICES.md.
 %
 %   Arguments:
 %     CacheDir       - string (optional)  Local cache directory.
@@ -119,7 +123,7 @@ function tbl = freesolv(varargin)
 
     tbl.DeltaG_exp  = raw.(expCol);
     tbl.DeltaG_calc = raw.(calcCol);
-    if ~isempty(semCol)
+    if strlength(semCol) > 0
         tbl.DeltaG_exp_sem = raw.(semCol);
     else
         tbl.DeltaG_exp_sem = NaN(height(raw), 1);

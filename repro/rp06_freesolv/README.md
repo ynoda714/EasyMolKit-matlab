@@ -13,15 +13,21 @@ It documents both the corrected main reproduction path and the supplementary dia
 - The previously reported stronger score (`RMSE CV = 1.8389`, `R2 CV = 0.7679`) was produced by MATLAB's implicit `svm/dual` path, not by the intended Ridge formulation.
 - After correcting the implementation, the verified result is `RMSE CV = 2.1021 +/- 0.3866` and `R2 CV = 0.6985 +/- 0.0292`, which still passes this RP's acceptance criteria.
 
-### Minimal Code Example
+---
+
+## Run It
+
+After [setup](../../docs/quickstart.md), open MATLAB with the project root as the current folder.
 
 ```matlab
-mdl = fitrlinear(X, y, ...
-    "Learner", "leastsquares", ...
-    "Regularization", "ridge", ...
-    "Lambda", lambda, ...
-    "FitBias", true);
+run("repro/rp06_freesolv/rp06_freesolv.m")
 ```
+
+| Item | Details |
+|---|---|
+| Extra libraries | None beyond the base setup |
+| Run time on MATLAB Online (CPU only, 2026-12-26) | 9 s |
+| Main difference from the paper | A local Ridge baseline; the benchmark paper reports other models |
 
 ---
 
@@ -63,13 +69,13 @@ Because of that separation, this RP is both a local benchmark construction and a
 ## Environment
 
 After execution, the scripts write a local environment snapshot to `result/runs/<timestamp>/lock_snapshot.json`.
-Paths under `result/runs/...` in this README are local runtime artifact paths from this workspace, not assumed public repository links.
+Paths under `result/runs/...` are local outputs created when you run the script; they are not part of the repository.
 
 | Item | Requirement |
 |---|---|
-| MATLAB | R2025a or later |
-| Python | 3.10 |
-| RDKit | 2024.03.6 or later |
+| MATLAB | R2026b (main script re-run, diagnostics not re-run on R2026b, Desktop and MATLAB Online, 2026-12; see [docs/repro.md](../../docs/repro.md)) |
+| Python | 3.14 |
+| RDKit | 2026.09.3 (the version set up by EasyMolKit and used for the measurements) |
 | Toolbox | Statistics and Machine Learning Toolbox |
 | RNG seed | `42` for fold generation; `42 + fold` before each CV `fitrlinear` call |
 
@@ -85,7 +91,7 @@ Paths under `result/runs/...` in this README are local runtime artifact paths fr
 
 - **Source**: FreeSolv database distributed through DeepChem / MoleculeNet
 - **URL**: `https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/SAMPL.csv`
-- **License**: CC0
+- **License**: CC-BY 4.0 (`MobleyLab/FreeSolv`). See [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)
 - **Cache path**: `data/benchmark/freesolv.csv`
 - **Count**: `642` molecules (row count of this RP's cached `SAMPL.csv`, loaded as-is with no additional filtering)
 - **Paper discrepancy**: Mobley & Guthrie (2014) and MoleculeNet Table 1 both report `643` molecules for FreeSolv; the publicly distributed DeepChem `SAMPL.csv` used by this RP contains `642` data rows (one fewer than `643`), so the `642` figure reflects that CSV distribution, not a MoleculeNet Table 1 value
@@ -105,25 +111,13 @@ Paths under `result/runs/...` in this README are local runtime artifact paths fr
 
 ---
 
-## How to Run
+## Script
 
-Run the main reproduction from the project root in MATLAB:
-
-```matlab
-run("repro/rp06_freesolv/rp06_freesolv.m")
-```
-
-Run the supplementary Ridge diagnostic if you want to inspect MATLAB/sklearn parity:
+Supplementary diagnostic for MATLAB/sklearn parity (run it after the main script):
 
 ```matlab
 run("repro/rp06_freesolv/d_sklearn_ridge.m")
 ```
-
-Prerequisites:
-
-- EasyMolKit project dependencies are installed
-- Python initialization through `emk.setup.initPython()` succeeds
-- RDKit is available in the configured Python environment
 
 Main script:
 
@@ -157,8 +151,8 @@ The diagnostic records solver identity, termination status, coefficient-space ga
 
 Representative verified main run:
 
-- `result/runs/20260703_113618_rp06_freesolv/metrics.json`
-- `result/runs/20260703_113618_rp06_freesolv/lock_snapshot.json`
+- `result/runs/<timestamp>_rp06_freesolv/metrics.json`
+- `result/runs/<timestamp>_rp06_freesolv/lock_snapshot.json`
 
 | Metric | Value | Note |
 |---|---|---|
@@ -169,7 +163,7 @@ Representative verified main run:
 | MAE CV | `1.4454 +/- 0.2110` kcal/mol | reference summary |
 | R2 CV | `0.6985 +/- 0.0292` | main acceptance metric |
 
-Representative verified runtime for that run:
+The R2026b re-run of 2026-12 gave RMSE CV `2.102` and R2 CV `0.699` ([docs/repro.md](../../docs/repro.md)). The runtime details and the diagnostic below belong to the earlier run of 2026-07-03:
 
 | Field | Value |
 |---|---|
@@ -177,17 +171,14 @@ Representative verified runtime for that run:
 | MATLAB | `R2026a` |
 | Python | `3.10` |
 | RDKit | `2024.03.6` |
-| Commit | `adb041d` |
 | Full-data lambda | `0.0015576324` |
 | CV train counts | `[514, 513, 513, 514, 514]` |
 | CV lambdas | `[0.0019455, 0.0019493, 0.0019493, 0.0019455, 0.0019455]` |
 
 Representative verified supplementary diagnostic:
 
-- `result/runs/20260703_113547_d_sklearn_ridge/d_results.json`
-- `result/runs/20260703_113547_d_sklearn_ridge/lock_snapshot.json`
-
-This diagnostic run uses the same commit (`adb041d`) as the representative main run.
+- `result/runs/<timestamp>_d_sklearn_ridge/d_results.json`
+- `result/runs/<timestamp>_d_sklearn_ridge/lock_snapshot.json`
 
 | Diagnostic | Value |
 |---|---|
@@ -230,7 +221,7 @@ Latest verified status:
 
 ## Discussion
 
-### Main Fixes Applied
+### Method Points
 
 | Topic | Details |
 |---|---|
@@ -238,14 +229,7 @@ Latest verified status:
 | CV regularization | CV uses fold-specific `lambda = 1 / nTrainFold` |
 | MATLAB default behavior | The diagnostic separates implicit `svm/dual` behavior from explicit least-squares Ridge |
 | Reference mapping | The diagnostic supports the parity relation `sklearn alpha = n_train * lambda` for this RP |
-| Source alignment | The RP now clarifies that MoleculeNet Table 1 reports `643` molecules for FreeSolv (matching Mobley & Guthrie exactly, not `642`); the `642` count used here comes from the publicly distributed DeepChem `SAMPL.csv` file itself, and Ridge is not presented as a paper-reported MoleculeNet canonical baseline |
-| Maintenance | `batchMorganFP_` was consolidated into `batchMorganFPShared_.m` |
-
-### What Changed Relative to the Earlier Score
-
-- The earlier stronger score was not a better version of the same Ridge model.
-- It came from MATLAB's implicit SVM regression path when `Learner` was left unspecified.
-- After switching the main RP to the intended least-squares Ridge formulation, the score became worse but methodologically correct.
+| Source counts | MoleculeNet Table 1 reports `643` molecules for FreeSolv (matching Mobley & Guthrie exactly, not `642`); the `642` count used here comes from the publicly distributed DeepChem `SAMPL.csv` file itself, and Ridge is not presented as a paper-reported MoleculeNet canonical baseline |
 
 ### Practical Interpretation
 
@@ -259,8 +243,8 @@ Latest verified status:
 
 | File | Content |
 |---|---|
-| `README.md` | English canonical README |
-| `README.jp.md` | Japanese companion README |
+| `README.md` | This README (English) |
+| `README.jp.md` | Japanese README |
 | `rp06_freesolv.m` | Main reproduction script |
 | `d_sklearn_ridge.m` | Supplementary MATLAB diagnostic |
 | `d_sklearn_ridge.py` | Supplementary sklearn diagnostic |

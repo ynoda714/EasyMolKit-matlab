@@ -1,6 +1,6 @@
 ﻿# Quick Start Guide — EasyMolKit
 
-> Version: v0.2.0 / Updated: 2026-04-19
+> Japanese → [ja/quickstart.ja.md](ja/quickstart.ja.md)
 
 ---
 
@@ -8,10 +8,13 @@
 
 | Item | Desktop | MATLAB Online |
 |---|---|---|
-| MATLAB | R2025b or later | R2025b or later |
-| Network | Required for initial setup | Required |
+| MATLAB | R2026b only | R2026b only |
+| OS | Windows (macOS and Linux desktops are not supported; use MATLAB Online) | — |
+| Network | Required for initial setup and data downloads | Required |
 | Python | Not required (auto-deployed) | Pre-installed |
-| `config/settings.json` | Copy from `settings.example.json` | Same |
+| Toolbox | None for setup. Most reproductions use Statistics and Machine Learning | Same |
+
+For R2025b or earlier, use the public tag `v1.4.4` (no longer maintained).
 
 ---
 
@@ -19,9 +22,19 @@
 
 ### MATLAB Desktop
 
+> **On a PC where Windows Smart App Control (SAC) is on, RDKit does not work on Desktop as is.**
+> Windows blocks the unsigned DLLs inside RDKit. SAC has no exclusion for a folder or an app.
+> You can check whether it is on under Windows Security → App & browser control → Smart App Control.
+>
+> You have two choices.
+> - **Use MATLAB Online**: your PC settings stay unchanged.
+> - **Turn SAC off and use Desktop**: SAC protects the whole PC, so whether to turn it off is your decision. On a work or school PC, follow your organization's rules. After turning it off, restart MATLAB and run the setup below.
+>
+> Recent Windows updates let you turn SAC back on without reinstalling Windows (conditions apply; see [Microsoft's FAQ](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)). Once it is on again, RDKit is blocked again.
+
 ```matlab
 % 1. Clone the repository
-%    git clone https://github.com/<owner>/EasyMolKit.git
+%    git clone https://github.com/ynoda714/EasyMolKit-matlab.git
 
 % 2. Open the EasyMolKit folder in MATLAB
 
@@ -32,35 +45,33 @@ emk.setup.install();
 
 > `emk.setup.install()` performs the following automatically:
 > 1. Platform detection (Windows Desktop / MATLAB Online)
-> 2. Download and extract Embedded Python 3.10 into `python_env/`
-> 3. Install RDKit via pip
+> 2. Download Embedded Python 3.14 (SHA-256 verified) and extract it into `python_env/`
+> 3. Install pip from a pinned wheel, then the official `rdkit` (versions are pinned in `config/compat.json`)
 > 4. Configure `pyenv` (OutOfProcess mode)
 > 5. Verify the RDKit import
+>
+> If you set up this project with an older version (Python 3.10), `install()` stops and asks you to
+> delete the old `python_env/` folder and rerun it.
 
 ### MATLAB Online
+
+Click [Open in MATLAB Online](https://matlab.mathworks.com/open/github/v1?repo=ynoda714/EasyMolKit-matlab) to open a copy of this repository, then run the following in its folder.
 
 ```matlab
 addpath(genpath("src"));
 emk.setup.installOnline();
 ```
 
-> On MATLAB Online, `get-pip.py` bootstrap + `!~/.local/bin/pip install rdkit-pypi` is run
-> against the pre-installed Python.
+> On MATLAB Online, a SHA-256 verified pip wheel is fetched from PyPI and the official `rdkit` is
+> installed with `pip install --target` into a folder in your home directory (a few seconds).
+> The home folder is wiped when the session ends, so run `emk.setup.ensure()` at the start of each session.
 
-### MCP Server Configuration (developers only)
+### Configuration file (optional)
 
-Open `.vscode/mcp.json` and update the two path entries to the absolute path of your project:
-
-```json
-"--initial-working-folder", "D:\\workspace\\EasyMolKit",
-"--log-folder", "D:\\workspace\\EasyMolKit\\logs\\matlab-mcp",
-```
-
-### Prepare the configuration file
+The defaults work without it. To change settings such as a proxy, copy the example and edit the copy.
 
 ```powershell
 copy config\settings.example.json config\settings.json
-# Edit settings.json to configure options
 ```
 
 ---
@@ -71,7 +82,7 @@ copy config\settings.example.json config\settings.json
 
 ```matlab
 addpath(genpath("src"));
-main_emk    % Use Run Section (Ctrl+Enter) to execute sections one at a time
+main_emk
 ```
 
 > ⚠️ Use **Run Section (Ctrl+Enter)**, not "Run" (F5).
@@ -79,93 +90,73 @@ main_emk    % Use Run Section (Ctrl+Enter) to execute sections one at a time
 
 ### Step 2. Use the API directly
 
+After the setup, run the following in the repository folder with `src` on the path.
+
 ```matlab
-% Create a molecule
-mol = emk.mol.fromSmiles("CCO");          % Ethanol
+mol  = emk.mol.fromSmiles("CCO");
+mw   = emk.descriptor.calculate(mol, "MolWt").MolWt;
+logP = emk.descriptor.calculate(mol, "LogP").LogP;
 
-% Calculate descriptors
-mw   = emk.descriptor.molWeight(mol);     % Molecular weight
-logP = emk.descriptor.calculate(mol, "LogP");
-
-% Fingerprints
-fp = emk.fingerprint.morgan(mol);
-
-% Similarity calculation
 mol2  = emk.mol.fromSmiles("CCCO");
+fp    = emk.fingerprint.morgan(mol);
 fp2   = emk.fingerprint.morgan(mol2);
-score = emk.similarity.tanimoto(fp, fp2);
+score = double(py.rdkit.DataStructs.TanimotoSimilarity(fp, fp2));
 
-% SDF file I/O
-mols = emk.io.readSdf("data/sample.sdf");
-```
-
-### Step 3. Check the output artifacts
-
-```
-result/runs/<YYYYMMDD_HHMMSS>/
-  ├─ run_meta.json
-  └─ *.csv / *.mat
+sdfFile = fullfile(tempdir, "two_alcohols.sdf");
+emk.io.writeSdf({mol, mol2}, sdfFile);
+mols = emk.io.readSdf(sdfFile);
 ```
 
 ---
 
-## Running Tests
+## Run a Reproduction
+
+The first script needs only the setup above and the Statistics and Machine Learning Toolbox. The second one needs the `repro` group of Python libraries (about 1.9 GB).
 
 ```matlab
-% Unit tests
-addpath(genpath("src"));
-suite   = testsuite("tests/unit");
-runner  = matlab.unittest.TestRunner.withNoPlugins;
-results = runner.run(suite);
-fprintf("RESULT: %d PASS / %d FAIL / %d Total\n", ...
-    sum([results.Passed]), sum([results.Failed]), numel(results));
+run("repro/rp00_esol/rp00_esol_pilot.m")
 
-% Smoke tests
-addpath(genpath("src")); addpath("tests/smoke");
-test_mvp_smoke();
+emk.setup.installExtra("repro")
+run("repro/rp02_bbbp/rp02_bbbp.m")
 ```
+
+Outputs are written to a time-stamped folder under `result/runs/`. See [repro.md](repro.md) for the list of reproductions.
 
 ---
 
-## Three-tier UX
+## Corporate / Restricted Network Environments
 
-| Tier | Entry point | Audience | Characteristics |
-|---|---|---|---|
-| **Tier 1: Try it now** | `main_emk.m` | First-time users | Run sections in order with Ctrl+Enter; preset SMILES for an instant experience |
-| **Tier 2: Customize** | `main_<feature>.m` | Regular users | Parameter control, section execution |
-| **Tier 3: Direct API** | `emk.*` functions | Developers & advanced users | Batch processing, custom scripts |
+On a corporate PC, local Python deployment may be blocked by IT policy.
+
+| Issue | Symptom | Solution |
+|---|---|---|
+| Proxy server | `pip install` times out / SSL error | Set `cfg.python.proxy = "http://proxy.example.com:8080"` in Section 0a of `main_emk.m` |
+| Windows Smart App Control (SAC) | Unsigned DLLs in RDKit are blocked and the installation check fails | See the note under "MATLAB Desktop" above |
+| IT policy (executable downloads blocked) | Setup fails at the download step | Use **MATLAB Online** |
+| Quarantine by antivirus software | Python binaries disappear after extraction | Whitelist `python_env/`, or use MATLAB Online |
 
 ---
 
 ## FAQ
 
 **Q: `emk.setup.install()` fails**
-A: Check your network connection. In a proxy environment, set `python.proxy` in `config/settings.json`.
+A: Check your network connection. In a proxy environment, set `python.proxy` in `config/settings.json`. A very long folder path (over 260 characters) can also cause failures.
 
 **Q: Path is not recognized**
 A: Run `addpath(genpath("src"))`. This is automatically executed in Section 0a of `main_emk.m`.
-
-**Q: Configuration file not found**
-A: Copy `config/settings.example.json` to `config/settings.json`.
 
 **Q: Error from `pyenv`**
 A: If another Python is already configured in `pyenv`, restart MATLAB and run `emk.setup.initPython()`.
 The `pyenv` Version can only be set once per MATLAB session.
 
 **Q: RDKit is not available on MATLAB Online**
-A: Run `emk.setup.installOnline()`. It internally runs `get-pip.py` bootstrap + `!~/.local/bin/pip install rdkit-pypi`.
-
-**Q: Cannot connect to the MCP server**
-A: Verify that the paths in `.vscode/mcp.json` are correct. MATLAB must be running.
-
-**Q: Output artifacts not found**
-A: Check the latest timestamped folder under `result/runs/`.
+A: Run `emk.setup.ensure()` (or `emk.setup.installOnline()`). It installs the official `rdkit` with `pip install --target` and adds the folder to Python's search path.
 
 ---
 
 ## Track 2: External CPython Environment
 
-Open Babel, MDAnalysis, and PyMOL cannot be bundled with Embedded Python due to GPL licensing
+Open Babel, MDAnalysis, and PyMOL cannot be bundled with Embedded Python due to GPL / LGPL licensing
 or technical constraints. Install them in a **separate CPython 3.10+ environment** and connect
 via `emk.setup.useExternal()`.
 
@@ -226,19 +217,8 @@ emk.setup.recipe("mdanalysis")   % detailed instructions per library
 | Library | Purpose | License |
 |---|---|---|
 | **openbabel** | Chemical file conversion (110+ formats) & 3D coordinate generation | GPLv2 |
-| **mdanalysis** | MD trajectory analysis (GROMACS / AMBER / NAMD, etc.) | GPLv2+ |
+| **mdanalysis** | MD trajectory analysis (GROMACS / AMBER / NAMD, etc.) | LGPLv3+ |
 | **pymol** | 3D molecular visualization (PyMOL Open-Source) | Python-2.0/BSD |
 
-> ⚠️ Open Babel and MDAnalysis are GPLv2 / GPLv2+ libraries. Scripts that use them may be subject
-> to GPL conditions. See [docs/compliance.md](compliance.md) before commercial use.
-
----
-
-## Log Output Format
-
-```
-[HH:MM:SS][INFO]  Processing completed (42 molecules)
-[HH:MM:SS][WARN]  Invalid SMILES at row 5 — skipped
-[HH:MM:SS][ERROR] RDKit import failed: module not found
-[####------]  40% ( 4/10) molecules
-```
+> ⚠️ Open Babel (GPLv2) and MDAnalysis (LGPLv3+) are copyleft libraries. Scripts that use them may be subject
+> to their license conditions. See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) before commercial use.

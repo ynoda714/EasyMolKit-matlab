@@ -31,8 +31,8 @@ def run_rp05(csv_path, radius=2, n_bits=2048, C=1.0,
 
     # --- Load and validate data ---
     df = pd.read_csv(csv_path)
-    # Cast smiles to str uniformly (NaN → "nan", stray float → "1.0", etc.)
-    # so MolFromSmiles is the sole validity gate — it returns None for any
+    # Cast smiles to str uniformly (NaN -> "nan", stray float -> "1.0", etc.)
+    # so MolFromSmiles is the sole validity gate -- it returns None for any
     # non-parseable input including "nan", making a separate notna() guard redundant.
     df["smiles"] = df["smiles"].astype(str)
     all_mols = [Chem.MolFromSmiles(s) for s in df["smiles"]]
@@ -49,7 +49,7 @@ def run_rp05(csv_path, radius=2, n_bits=2048, C=1.0,
     # --- 5-fold stratified CV ROC-AUC ---
     # Pass an unfitted estimator so intent matches behavior (cross_val_score
     # clones and refits internally; passing a fitted model is misleading).
-    estimator = LogisticRegression(C=C, penalty="l2", solver="lbfgs", max_iter=1000)
+    estimator = LogisticRegression(C=C, solver="lbfgs", max_iter=1000)
     skf = StratifiedKFold(n_splits=n_fold, shuffle=True, random_state=seed)
     cv_aucs = cross_val_score(estimator, X, y, cv=skf, scoring="roc_auc")
     auc_cv  = float(cv_aucs.mean())
@@ -65,7 +65,7 @@ def run_rp05(csv_path, radius=2, n_bits=2048, C=1.0,
     n_test  = len(y_te)
 
     # --- Fit final model on train set only ---
-    model = LogisticRegression(C=C, penalty="l2", solver="lbfgs", max_iter=1000)
+    model = LogisticRegression(C=C, solver="lbfgs", max_iter=1000)
     model.fit(X_tr, y_tr)
 
     # --- SHAP: LinearExplainer (exact for linear models) ---
@@ -94,7 +94,7 @@ def run_rp05(csv_path, radius=2, n_bits=2048, C=1.0,
     # proportionality constant is not exactly std(X_j).
     lr_imp = np.abs(coefs) * std_x
     # Exclude bits with std_x == 0 (constant across all train molecules) to
-    # avoid Spearman ρ distortion when lr_imp == 0 but global_imp != 0.
+    # avoid Spearman rho distortion when lr_imp == 0 but global_imp != 0.
     # These bits are also absent from top_n_idx: LinearExplainer yields
     # SHAP[i,j] = coef[j] * (X[i,j] - E[X[:,j]]) = 0 when std_x[j] == 0,
     # so global_imp[j] == 0 and they cannot rank in the top-N.
@@ -176,7 +176,7 @@ def run_rp05(csv_path, radius=2, n_bits=2048, C=1.0,
 
 
 # ---------------------------------------------------------------------------
-# Task B (M-REPRO-REFINE Phase 2): SHAP on RP02-rev model
+# Task B (refinement phase 2): SHAP on RP02-rev model
 # ---------------------------------------------------------------------------
 
 _C_GRID_REV = [0.01, 0.05, 0.1, 0.5, 1.0, 2.0, 5.0]
@@ -226,14 +226,14 @@ def run_rp05_rev(csv_path, radius=2, n_bits=2048,
             with warnings.catch_warnings():
                 warnings.filterwarnings("ignore", category=ConvergenceWarning)
                 aucs_c = cross_val_score(
-                    LogisticRegression(C=C, penalty="l2", solver="lbfgs", max_iter=2000),
+                    LogisticRegression(C=C, solver="lbfgs", max_iter=2000),
                     X[tr], y[tr], cv=inner_cv, scoring="roc_auc")
             mu = float(aucs_c.mean())
             if mu > best_inner:
                 best_inner, best_c = mu, C
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", category=ConvergenceWarning)
-            m_fold = LogisticRegression(C=best_c, penalty="l2", solver="lbfgs",
+            m_fold = LogisticRegression(C=best_c, solver="lbfgs",
                                         max_iter=2000)
             m_fold.fit(X[tr], y[tr])
         auc_fold = float(roc_auc_score(y[te], m_fold.predict_proba(X[te])[:, 1]))
@@ -254,14 +254,14 @@ def run_rp05_rev(csv_path, radius=2, n_bits=2048,
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", category=ConvergenceWarning)
             aucs_c = cross_val_score(
-                LogisticRegression(C=C, penalty="l2", solver="lbfgs", max_iter=2000),
+                LogisticRegression(C=C, solver="lbfgs", max_iter=2000),
                 X_tr, y_tr, cv=inner_cv, scoring="roc_auc")
         mu = float(aucs_c.mean())
         if mu > best_inner_shap:
             best_inner_shap, best_c_shap = mu, C
 
     # Fit final SHAP model on X_tr with best C
-    model = LogisticRegression(C=best_c_shap, penalty="l2", solver="lbfgs",
+    model = LogisticRegression(C=best_c_shap, solver="lbfgs",
                                 max_iter=2000)
     model.fit(X_tr, y_tr)
 
@@ -309,7 +309,7 @@ def run_rp05_rev(csv_path, radius=2, n_bits=2048,
 
 
 # ---------------------------------------------------------------------------
-# F2 (M-REPRO-REFINE Phase 5): Data for MATLAB Analytical SHAP Comparison
+# F2 (refinement phase 5): Data for MATLAB Analytical SHAP Comparison
 # ---------------------------------------------------------------------------
 
 def run_rp05_f2(csv_path, mat_path, radius=2, n_bits=2048, C_shap=0.10,
@@ -353,7 +353,7 @@ def run_rp05_f2(csv_path, mat_path, radius=2, n_bits=2048, C_shap=0.10,
         # Fit Python LR (C=C_shap, matches best_c_shap from run_rp05_rev)
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", category=ConvergenceWarning)
-            model = LogisticRegression(C=C_shap, penalty="l2", solver="lbfgs",
+            model = LogisticRegression(C=C_shap, solver="lbfgs",
                                        max_iter=2000, random_state=outer_seed)
             model.fit(X_tr, y_tr)
 
@@ -399,7 +399,7 @@ def run_rp05_f2(csv_path, mat_path, radius=2, n_bits=2048, C_shap=0.10,
 
 
 # ---------------------------------------------------------------------------
-# F3 (M-REPRO-REFINE Phase 5): RF TreeSHAP for MATLAB shapley() comparison
+# F3 (refinement phase 5): RF TreeSHAP for MATLAB shapley() comparison
 # ---------------------------------------------------------------------------
 
 def run_rp05_f3(csv_path, mat_path, radius=2, n_bits=2048,

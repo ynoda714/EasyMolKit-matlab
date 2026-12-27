@@ -2,203 +2,121 @@
 
 🇯🇵 [日本語はこちら](docs/ja/README.ja.md)
 
-**An integrated Chemoinformatics environment that makes RDKit easy to use from MATLAB**
+**Reproducing published Chemoinformatics studies in MATLAB**
 
-> Clone the repo → run one setup command → RDKit is ready to use in MATLAB
+> Clone the repo, run one setup command, and RDKit is ready to use in MATLAB. The reproductions run from MATLAB scripts; you do not write Python
 
 [![Open in MATLAB Online](https://www.mathworks.com/images/responsive/global/open-in-matlab-online.svg)](https://matlab.mathworks.com/open/github/v1?repo=ynoda714/EasyMolKit-matlab)
 
 > *A personal hobby project built with [MATLAB Home License](https://www.mathworks.com/products/matlab-home.html), shared for personal enjoyment and learning. Not affiliated with MathWorks.*
 
-## Why EasyMolKit?
+## What This Is
 
-In the Chemoinformatics field, Python + RDKit is the de-facto standard toolchain.
-However, getting started involves several barriers:
+EasyMolKit is a **collection of reproductions**: published Chemoinformatics papers rebuilt on public data. `repro/` holds 12 of them, RP00 to RP11.
 
-- Managing Python versions and virtual environments
-- Complex RDKit installation via conda/pip
-- Environment conflicts with commercial tools (e.g., PyMOL)
-- The Python ecosystem is unfamiliar to MATLAB users
+- **None is an exact reproduction.** The original data and code are not all available, so a method of the same family is rebuilt on public data.
+- **You do not write Python.** Every reproduction starts from a MATLAB script and calls Python (RDKit and others) internally where needed. The aim is that a chemist can judge "I could do this" for the combination of MATLAB and Python, not for Python alone.
+- **The results were measured on R2026b** (Windows Desktop on 2026-12-25, MATLAB Online on 2026-12-26).
+- `src/+emk` (17 modules, 74 functions) is the toolbox that supports the reproductions. The 27 tutorials are an appendix.
 
-**EasyMolKit removes these barriers.** Leveraging MATLAB's `pyenv`-based Python integration,
-users can access RDKit functionality as standard MATLAB functions — no Python knowledge required.
+The intended readers are researchers in chemistry, pharmacy and medicine who use MATLAB as their main environment, students learning Chemoinformatics, and MATLAB users who do not want to spend time on a Python setup.
 
-## Features
+## Reproductions
 
-- **Zero configuration**: One call to `emk.setup.install()` automatically deploys Python + RDKit
-- **MATLAB native**: Results are returned as MATLAB `table` / `struct` / `double` — immediately usable in your workspace
-- **Desktop & Online**: Supports Windows Desktop and MATLAB Online (macOS / Linux Desktop untested)
-- **Rich API**: 76 functions across 15 modules — descriptors, fingerprints, scaffolds, filters, clustering, 3D conformers, and more
-- **Reproducible research**: 10 published papers reproduced with locked environments under `repro/`
+| ID | Paper | Content | Effort | Paper comparison | Toolbox |
+|---|---|---|---|---|---|
+| [RP00](repro/rp00_esol/) | Delaney (2004) | Aqueous solubility regression (ESOL) | E1 Light | C2 Baseline | Statistics and ML |
+| [RP01](repro/rp01_esol/) | Delaney (2004) extended | Solubility regression (added descriptors) | E1 Light | C2 Baseline | Statistics and ML |
+| [RP02](repro/rp02_bbbp/) | Wu et al. (2018) MoleculeNet | Blood-brain barrier classification (BBBP) | E2 Moderate | C1 Same split | Statistics and ML |
+| [RP03](repro/rp03_gnn/) | Yang et al. (2019) | BBBP with a graph neural network (GCN) | E3 Heavy | C2 Baseline | Deep Learning (MATLAB version) |
+| [RP04](repro/rp04_chemberta/) | Chithrananda et al. (2020) | BBBP with ChemBERTa embeddings | E3 Heavy | C2 Baseline | Statistics and ML, Deep Learning (MATLAB paths) |
+| [RP05](repro/rp05_shap/) | Rodriguez-Perez & Bajorath (2020) | Explaining predictions (SHAP) | E2 Moderate | C3 No paper number | Statistics and ML |
+| [RP06](repro/rp06_freesolv/) | Mobley & Guthrie (2014) | Hydration free energy regression (FreeSolv) | E1 Light | C2 Baseline | Statistics and ML |
+| [RP07](repro/rp07_lipophilicity/) | Wu et al. (2018) MoleculeNet | LogD regression (Lipophilicity) | E2 Moderate | C2 Baseline | Statistics and ML |
+| [RP08](repro/rp08_bace/) | Wu et al. (2018) MoleculeNet | BACE inhibitor classification | E3 Heavy | C1 Same split | Statistics and ML |
+| [RP09](repro/rp09_qed/) | Bickerton et al. (2012) | Validation of the drug-likeness score QED | E1 Light | C3 No paper number | — |
+| [RP10](repro/rp10_lipinski/) | Lipinski et al. (2001) | Validation of the Rule of Five filter | E1 Light | C3 No paper number | — |
+| [RP11](repro/rp11_clintox/) | Wu et al. (2018) MoleculeNet | ClinTox classification (2 tasks) | E1 Light | C2 Baseline | Statistics and ML |
 
-## Target Users
+Each reproduction carries two ratings. They describe what a reader has to do and what was compared; neither says that MATLAB or Python is better.
 
-- **Chemistry, pharmacy, and medical researchers** who use MATLAB as their primary research environment
-- **Students** learning Chemoinformatics (MATLAB Online Basic free tier covers Layers 1–3)
-- **MATLAB users** who want to avoid spending time on Python environment setup
+| Rating | Meaning |
+|---|---|
+| **E1 Light** | RDKit only (`emk.setup.install`); the main script runs within 1 min |
+| **E2 Moderate** | Small extras such as scikit-learn or shap, or a run of up to 10 min |
+| **E3 Heavy** | PyTorch, PyTorch Geometric or transformers, or a run of over 10 min |
+| **C1 Same split** | The numbers are set side by side under the paper's own split scheme |
+| **C2 Baseline** | A method of the same family on public data; the paper's number was obtained under different conditions |
+| **C3 No paper number** | There is no number to compare |
+
+The "Toolbox" column was read from the scripts; runs without a Toolbox were not tested. The numbers (Desktop and MATLAB Online), the run times, how each result is set beside the paper and which parts run in Python are in [docs/repro.md](docs/repro.md). RP09 and RP10 read a ChEMBL snapshot bundled with the repository; the other reproductions download their data on first use.
 
 ## Requirements
 
 | Item | Desktop | MATLAB Online |
 |---|---|---|
-| MATLAB | R2025b or later | R2025b or later |
+| MATLAB | R2026b only | R2026b only |
 | Python | Auto-deployed (Embedded Python) | Pre-installed |
 | RDKit | Auto-deployed | Installed via `emk.setup.installOnline()` |
-| OS | Windows | — |
+| OS | Windows (macOS and Linux desktops are not supported) | — |
+| MATLAB Toolbox | None for setup; see the reproduction table | Same |
 
-## Quick Start
+Most reproductions use the Statistics and Machine Learning Toolbox. The MATLAB paths of RP03 and RP04 use the Deep Learning Toolbox, and `rp04_chemberta_f1a.m` also needs the support package "Deep Learning Toolbox Converter for ONNX Model Format".
+
+For R2025b or earlier, use the public tag `v1.4.4` (no longer maintained).
+
+## Getting Started
+
+### MATLAB Online
+
+1. Click **Open in MATLAB Online** at the top of this page. It opens a copy of this repository.
+2. Open `main_emk.m` and run Section 0a and 0b with **Ctrl+Enter**. Section 0b installs RDKit.
+3. Run one reproduction (step 3 below).
+
+The installed libraries are removed when the session ends, so run Section 0a and 0b again in each session.
+
+### Windows Desktop
 
 ```matlab
 % 1. Clone the repository
-%    git clone https://github.com/ynoda/EasyMolKit.git
-%    cd EasyMolKit
+%    git clone https://github.com/ynoda714/EasyMolKit-matlab.git
+%    cd EasyMolKit-matlab
 
-% 2. Open main_emk.m in MATLAB, then run each section with Ctrl+Enter:
-%
-%   Section 0a  — Path setup & config         (edit cfg.useCase.* here if needed)
-%   Section 0b  — Python + RDKit setup        (first time only; ~2-5 min)
-%   Section 1   — Basic molecule operations
-%   Section 2   — Descriptor calculation
-%   Section 3   — Fingerprints & similarity
+% 2. Open main_emk.m in MATLAB and run Section 0a and 0b with Ctrl+Enter
+%    Section 0b deploys Python + RDKit automatically (first time only; ~2-5 min)
+
+% 3. Run one reproduction (no further Python library is needed)
+run("repro/rp00_esol/rp00_esol_pilot.m")
+
+% 4. The libraries for the E2 and E3 reproductions install in one step (about 1.9 GB)
+emk.setup.installExtra("repro")
 ```
 
-> ⚠️ Use **Ctrl+Enter (Run Section)**, not **F5 (Run File)**.
-> Running all sections at once will fail on first setup.
+> ⚠️ In `main_emk.m`, use **Ctrl+Enter (Run Section)**, not **F5 (Run File)**. Running all sections at once will fail on first setup.
 
-For more details, see [docs/quickstart.md](docs/quickstart.md).
+On a corporate PC, a proxy, Windows Smart App Control or an IT policy can block the Desktop setup; MATLAB Online needs no local Python. See "Corporate / Restricted Network Environments" in [docs/quickstart.md](docs/quickstart.md). For notes on running the reproductions on MATLAB Online, see [docs/repro.md](docs/repro.md).
 
-## Repository Essentials
+## Toolbox (`src`)
 
-Use these files first when evaluating or citing the repository:
-
-- [docs/quickstart.md](docs/quickstart.md): one-time environment setup for MATLAB Desktop and MATLAB Online
-- [LICENSE](LICENSE): MIT license for EasyMolKit
-- [CONTRIBUTING.md](CONTRIBUTING.md): pull request and reproduction-submission workflow
-- [CITATION.cff](CITATION.cff): citation metadata for GitHub and downstream tools
-
-### Corporate / Restricted Network Environments
-
-If you are on a **corporate PC**, local Python deployment may be blocked by IT policy:
-
-| Issue | Symptom | Solution |
-|---|---|---|
-| Proxy server | `pip install` times out / SSL error | Set `cfg.python.proxy = "http://proxy.example.com:8080"` in Section 0a of `main_emk.m` |
-| Windows Defender / Smart App Control | Embedded Python extraction is quarantined | Whitelist the `python_env/` directory, or use MATLAB Online |
-| IT policy (executable downloads blocked) | Setup fails at the download step | Use **MATLAB Online** — no local Python deployment needed |
-| Antivirus quarantine | Python binaries disappear after extraction | Whitelist `python_env/`, or use MATLAB Online |
-
-> 💡 **Recommended for corporate environments**: Use [MATLAB Online](https://matlab.mathworks.com/open/github/v1?repo=ynoda714/EasyMolKit-matlab) — no local Python installation is needed, and all L1–L3 tutorials run on the free Basic tier.
-
-## Additional Libraries (Track 1 & Track 2)
-
-EasyMolKit manages add-on libraries via two tracks.
-
-| Track | Libraries | Installation | License |
-|---|---|---|---|
-| **Track 1** | pubchempy, mordred, biopython, torch, torch_geometric, transformers, datasets, etc. | `emk.setup.installExtra()` — added directly to Embedded Python | MIT / BSD-3 / Apache-2.0 |
-| **Track 2** | Open Babel, MDAnalysis, PyMOL OSS | Requires a separate CPython environment; connect with `emk.setup.useExternal()` | GPLv2 / GPLv2+ / BSD |
-
-### Track 1: Install additional packages into Embedded Python
-
-```matlab
-% Review installation steps and license before installing
-emk.setup.recipe("pubchempy")          % Show installation recipe and license
-emk.setup.installExtra("pubchempy")    % Install into Embedded Python
-emk.setup.installExtra("mordred")      % 1800+ descriptor library
-emk.setup.installExtra("biopython")    % PDB / sequence analysis
-
-% PyTorch + HuggingFace stack (required for R09 / R10)
-emk.setup.installExtra("torch")           % CPU-only, ~800 MB (must be installed first)
-emk.setup.installExtra("torch_geometric") % GNN library (requires torch)
-emk.setup.installExtra("transformers")    % HuggingFace Transformers
-emk.setup.installExtra("datasets")        % HuggingFace Datasets (used with transformers)
-
-% Verify installation
-T = emk.setup.validate()
-```
-
-> For bulk installation of all libraries, see `main_setup_extra.m`.
-
-### Track 2: Libraries that require an external CPython environment
-
-Open Babel, MDAnalysis, and PyMOL require a **separate CPython 3.10+ environment** due to GPL
-licensing or technical constraints. Connect via `emk.setup.useExternal()` — which must be called
-**before Python is loaded** in the MATLAB session.
-
-For step-by-step setup instructions, see [docs/quickstart.md — Track 2](docs/quickstart.md).
-
-## Tutorials & Examples
-
-EasyMolKit provides progressive learning content under `examples/`.
-
-| Layer | Audience | Content | Release |
-|---|---|---|---|
-| **L1 Foundation** | All users | One API concept at a time (6 modules, 5–15 min each) | ✅ v1.0.0 |
-| **L2 Application Stories** | After Foundation | Practical workflows combining multiple features (7 modules, 20–40 min each) | ✅ v1.1.0 |
-| **L3 Analytics** | All users | QSAR, clustering, MS analysis, optimization (A01–A10, 30–60 min each) | ✅ v1.2.0 |
-| **L4 Research** | All users | Research-level applications (R01–R10, 30–90 min each) | ✅ v1.3.0 |
-
-*L1–L3 run entirely on MATLAB Online Basic (free tier).*
-
-For the full per-module listing with Toolbox requirements and platform support,
-see [docs/tutorials.md](docs/tutorials.md).
-
-## Reproducible Research
-
-`repro/` contains MATLAB reproductions of 10 published Chemoinformatics papers,
-each with a locked environment snapshot (RF02) and defined success criteria (RF03).
-
-For the full listing with methods, datasets, and results, see [docs/repro.md](docs/repro.md).
-
-### Fresh-clone reproducibility note
-
-Some reproductions depend on a benchmark dataset that is cached locally under
-`data/benchmark/` (gitignored, not committed) and fetched on demand. For
-example, RP09 fetches its ChEMBL oral-drug snapshot via a one-time
-`RP09_REFRESH_DATASET=true` run, after which Tier 1 and Tier 2 can be rerun
-against that local snapshot on a fresh clone after the standard EasyMolKit
-setup. See [repro/rp09_qed/README.md](repro/rp09_qed/README.md) for the exact
-run steps, expected outputs, and current open work.
-
-## What MATLAB Can Cover
-
-Experiments under `repro/` establish evidence-based boundaries for MATLAB in Chemoinformatics workflows.
-Results are stated as conditions, not verdicts — "MATLAB is X, Python is Y."
-
-| Zone | Task type | Key condition | Outcome |
-|---|---|---|---|
-| **A — MATLAB native** | Statistics, filters, visualization | Default settings | Equivalent to or better than Python alternatives |
-| **B — Conditionally equivalent** | Classical ML (LR, Ridge, RF) and linear SHAP | Solver and regularization configured explicitly | Gap < 1σ (practical tie); SHAP Spearman ρ = 0.915–0.927 |
-| **C — Division of labor** | Full ML / DL / LLM pipeline | RDKit (Python) for feature extraction; MATLAB for model training | Fully functional: GCN Δ = −0.017 < 1σ, ChemBERTa AUC = 0.914 |
-| **D — Python advantage** | Non-linear SHAP (TreeSHAP / KernelSHAP) | Requires `shap` library | `TreeExplainer` / `KernelExplainer` unavailable in MATLAB |
-
-**Zone B — conditions required for practical parity:**
-1. Use the `lbfgs` solver explicitly — the default SGD solver fails on high-dimensional sparse features
-2. Set regularization scale explicitly — `Lambda = 1/n` (MATLAB) ≡ `C ≈ n` (sklearn) give equivalent performance despite opposite conventions
-3. Preprocessing (SMILES → fingerprints) requires RDKit; only the ML training step runs in MATLAB
-
-**Zone C — tested pipelines (RP03, RP04, all RP):**
-- **Descriptor pipeline** (SMILES → features → ML/statistics): Fully functional across all RP — no capability gap
-- **GCN / deep learning** (RP03): MATLAB Deep Learning Toolbox 3-layer GCN achieves AUC = 0.887 ± 0.015 vs Python 0.904 ± 0.020 (Δ = −0.017 < 1σ — practical tie); requires Python for RDKit graph featurization
-- **LLM embedding** (RP04): Python tokenizes → MATLAB runs ONNX inference + logistic regression, AUC = 0.914 ± 0.009 (RF03 PASS); ONNX fidelity confirmed (F1-a and F1-b results match exactly)
-
-## API Overview
+`src/+emk` provides RDKit functionality as standard MATLAB functions to support the reproductions. Results come back as MATLAB `table` / `struct` / `double`.
 
 | Module | Example functions | Description |
 |---|---|---|
-| `emk.setup` | `install()`, `verify()`, `snapshot()`, `verifyLock()` | Python environment deployment, initialization & RF02 version lock |
-| `emk.mol` | `fromSmiles()`, `toSmiles()`, `isValid()`, `hasSubstruct()` | Molecular object creation & conversion |
-| `emk.descriptor` | `molWeight()`, `calculate()`, `qed()`, `saScore()`, `bcut()` | Molecular descriptor calculation |
-| `emk.fingerprint` | `morgan()`, `maccs()`, `toArray()` | Fingerprint generation |
-| `emk.similarity` | `tanimoto()`, `dice()`, `rankBy()`, `matrix()` | Molecular similarity calculation |
-| `emk.scaffold` | `genericMurcko()`, `brics()`, `rgroup()` | Scaffold analysis & fragment decomposition |
-| `emk.dataset` | `esol()`, `freesolv()`, `bbbp()`, `tox21()` | Benchmark dataset loaders with local cache |
+| `emk.db` | `pubchemFetch()`, `searchChembl()` | PubChem and ChEMBL access |
+| `emk.util` | `isOnline()`, `benchmarkBatch()` | Platform detection and timing |
+| `emk.setup` | `install()`, `verify()`, `snapshot()`, `verifyLock()` | Python environment deployment, initialization and version lock |
+| `emk.mol` | `fromSmiles()`, `isValid()`, `hasSubstruct()` | Molecular object creation & conversion |
+| `emk.descriptor` | `calculate()`, `batchCalculate()`, `mordred()` | Molecular descriptor calculation |
+| `emk.fingerprint` | `morgan()`, `toArray()` | Fingerprint generation |
+| `emk.similarity` | `rankBy()`, `matrix()` | Molecular similarity calculation |
+| `emk.scaffold` | `brics()`, `rgroup()` | Scaffold analysis & fragment decomposition |
+| `emk.dataset` | `esol()`, `freesolv()`, `bbbp()`, `tox21()`, `clintox()` | Benchmark dataset loaders with local cache |
 | `emk.filter` | `lipinski()`, `veber()`, `pains()`, `reos()` | Medicinal chemistry filters |
 | `emk.cluster` | `butina()` | Butina sphere-exclusion clustering |
 | `emk.diversity` | `pick()` | MaxMin diverse subset selection |
 | `emk.conformer` | `embed()`, `optimize()` | 3D conformer generation & force-field optimization |
 | `emk.shape` | `compare()` | 3D shape similarity comparison |
-| `emk.repro` | `verify()` | RF03 reproduction success verification |
+| `emk.repro` | `verify()` | Check of a reproduction's success criteria |
 | `emk.io` | `readSdf()`, `writeSdf()`, `readSmilesList()` | SDF / SMILES file I/O |
 | `emk.viz` | `draw2d()` | 2D structure rendering (※) |
 
@@ -209,29 +127,38 @@ Results are stated as conditions, not verdicts — "MATLAB is X, Python is Y."
 
 For full API details, see [docs/function_reference.md](docs/function_reference.md).
 
+## Tutorials (Appendix)
+
+`examples/` holds 27 tutorials in Japanese and English, from single-concept API lessons to QSAR, clustering and research-level applications. They are an appendix for learning to use the toolbox, not the core of the collection.
+
+*The Foundation and Stories tutorials need no additional toolbox. Several Analytics and Research tutorials do; [docs/tutorials.md](docs/tutorials.md) lists them one by one.*
+
+See [docs/tutorials.md](docs/tutorials.md) for the listing and platform support.
+
+## Additional Libraries
+
+Optional libraries (PyTorch, scikit-learn, mordred and others) are added with `emk.setup.installExtra()`. Open Babel, MDAnalysis and PyMOL are copyleft or need a separate CPython environment. See "Track 2" in [docs/quickstart.md](docs/quickstart.md).
+
 ## Directory Structure
 
 ```
 EasyMolKit/
-├─ main_emk.m               # RDKit setup & basic operations (run section by section)
-├─ config/
-│   └─ settings.example.json  # Configuration template
-├─ examples/
-│   ├─ japanese/              # Distribution materials — Japanese (plain-text Live Code)
-│   └─ english/               # Distribution materials — English (comments differ only)
-├─ repro/                     # Reproducible research (RP00–RP09)
-├─ src/
-│   └─ +emk/                  # Main package (15 modules, 76 functions)
-├─ tests/
-│   ├─ unit/                  # matlab.unittest class-based tests
-│   └─ smoke/                 # Smoke tests
-├─ data/                      # Curated sample data
+├─ repro/                     # The reproductions (RP00-RP11; see docs/repro.md)
+├─ src/+emk/                  # Toolbox (17 modules, 74 functions)
+├─ examples/                  # Tutorials (Japanese and English, appendix)
+├─ main_emk.m                 # RDKit setup & basic operations (run section by section)
+├─ main_setup_extra.m         # Advanced: Track 2 libraries and install recipes
+├─ config/                    # Configuration template
+├─ tests/                     # matlab.unittest tests
+├─ data/                      # Sample data and the ChEMBL snapshot
 └─ docs/                      # Documentation
 ```
 
 ## License
 
 EasyMolKit: [MIT License](LICENSE)
+
+The ChEMBL-derived CSV files under `data/` are licensed under CC BY-SA 3.0, not MIT (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
 
 ### Third-party licenses
 
@@ -240,25 +167,25 @@ EasyMolKit: [MIT License](LICENSE)
 | RDKit | BSD-3-Clause | Chemoinformatics core |
 | Python (CPython) | PSF License | Runtime environment |
 
-For details, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [docs/compliance.md](docs/compliance.md).
+For details, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Contributing
 
-Bug reports, feature requests, and pull requests are welcome.
-See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+Bug reports and feature requests are welcome as GitHub Issues. Pull requests are not accepted.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Documents
 
 | File | Description |
 |---|---|
+| [docs/repro.md](docs/repro.md) | The reproductions (numbers, paper comparison, how to read the ratings) |
 | [docs/quickstart.md](docs/quickstart.md) | Setup steps, Track 2 setup & FAQ |
-| [docs/tutorials.md](docs/tutorials.md) | Full tutorial listing (F01–R10, RP00–RP09) |
-| [docs/repro.md](docs/repro.md) | Reproducible research index (RP00–RP09 with methods and results) |
+| [docs/tutorials.md](docs/tutorials.md) | Full tutorial listing (F01–R07) |
 | [docs/function_reference.md](docs/function_reference.md) | Full function signature reference |
-| [docs/function_catalog.md](docs/function_catalog.md) | Compact function catalog (76 functions) |
-| [docs/python_integration.md](docs/python_integration.md) | Python integration architecture |
-| [docs/platform_support.md](docs/platform_support.md) | Desktop / Online platform support |
-| [docs/compliance.md](docs/compliance.md) | License & compliance |
+| [docs/function_catalog.md](docs/function_catalog.md) | Compact function catalog (74 functions) |
+| [docs/test_catalog.md](docs/test_catalog.md) | Test class catalog |
+| [docs/cookbook.md](docs/cookbook.md) | Raw RDKit recipes (Japanese) |
+| [docs/algorithm_guide.md](docs/algorithm_guide.md) | Design notes on the algorithms (Japanese) |
 | [CITATION.cff](CITATION.cff) | Repository citation metadata |
 
 ### Japanese Documents
@@ -266,8 +193,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 | File | Description |
 |---|---|
 | [docs/ja/README.ja.md](docs/ja/README.ja.md) | このリポジトリの概要（日本語版） |
+| [docs/ja/repro.ja.md](docs/ja/repro.ja.md) | 再現集の一覧（日本語版） |
 | [docs/ja/tutorials.ja.md](docs/ja/tutorials.ja.md) | チュートリアル一覧（日本語版） |
 | [docs/ja/quickstart.ja.md](docs/ja/quickstart.ja.md) | セットアップ手順・Track 2・FAQ（日本語版） |
-| [docs/ja/function_catalog.ja.md](docs/ja/function_catalog.ja.md) | コンパクト関数カタログ・76 関数（日本語版） |
+| [docs/ja/function_catalog.ja.md](docs/ja/function_catalog.ja.md) | コンパクト関数カタログ・74 関数（日本語版） |
 | [docs/ja/function_reference.ja.md](docs/ja/function_reference.ja.md) | 関数シグネチャ詳細リファレンス（日本語版） |
 | [docs/ja/test_catalog.ja.md](docs/ja/test_catalog.ja.md) | テストクラスカタログ（日本語版） |

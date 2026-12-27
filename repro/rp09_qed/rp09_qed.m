@@ -29,6 +29,7 @@ end
 cd(fullfile(thisDir, "..", ".."));
 projectRoot = pwd;
 addpath(genpath("src"));
+addpath(thisDir);   % sha256TextFile_ (ADR-021)
 
 logSection("RP09", "Section 0: Setup", "QED ChEMBL Oral Drugs Baseline");
 if usingWhichFallback_
@@ -52,11 +53,14 @@ snap = emk.setup.snapshot();
 logSection("RP09", "Section 1: Load Frozen Dataset", "QED ChEMBL Oral Drugs Baseline");
 
 if RP09_REFRESH_DATASET
+    refreshDir = fullfile(projectRoot, "data", "benchmark", "refresh");
+    datasetPath = fullfile(refreshDir, "chembl_oral_drugs.csv");
     tbl = emk.dataset.chemblOralDrugs( ...
-        "CacheDir", fileparts(FROZEN_DATASET_PATH), ...
+        "CacheDir", refreshDir, ...
         "ForceDownload", true);
     datasetSource = "live_refresh";
 else
+    datasetPath = FROZEN_DATASET_PATH;
     if ~isfile(FROZEN_DATASET_PATH)
         error("emk:rp09:frozenDatasetMissing", ...
             "Frozen dataset not found: %s", FROZEN_DATASET_PATH);
@@ -67,7 +71,7 @@ else
     datasetSource = "frozen_csv";
 end
 
-datasetMeta = buildDatasetMeta_(tbl, FROZEN_DATASET_PATH, datasetSource, lockTemplate);
+datasetMeta = buildDatasetMeta_(tbl, datasetPath, datasetSource, lockTemplate);
 validateDatasetMeta_(datasetMeta);
 logInfo("RP09: loaded %d oral drugs from %s", height(tbl), datasetSource);
 
@@ -268,11 +272,12 @@ function tier1 = runTier1Validation_(coreScript, tier1Criteria)
         end
     end
 
+    qedModule = py.importlib.import_module("rdkit.Chem.QED");
     wrapperQed = nan(numel(validSmiles), 1);
     absDiff = nan(numel(validSmiles), 1);
     for i = 1:numel(validSmiles)
         mol = emk.mol.fromSmiles(validSmiles(i));
-        wrapperQed(i) = emk.descriptor.qed(mol);
+        wrapperQed(i) = double(qedModule.qed(mol));   % direct RDKit call (ADR-017)
         absDiff(i) = abs(wrapperQed(i) - batchQed(i));
     end
 
@@ -293,7 +298,7 @@ function tier1 = runTier1Validation_(coreScript, tier1Criteria)
 end
 
 function datasetMeta = buildDatasetMeta_(tbl, csvPath, datasetSource, lockTemplate)
-    actualHash = sha256File_(csvPath);
+    actualHash = sha256TextFile_(csvPath);   % CRLF-normalized (ADR-021)
     expectedHash = string(lockTemplate.dataset.frozen_csv_sha256);
     datasetMeta = struct( ...
         "source", datasetSource, ...
@@ -438,7 +443,7 @@ function summary = summarizeStatusBias_(tbl, statuses, targetStatus)
     hit = find(mask);
     for i = 1:numel(hit)
         mol = emk.mol.fromSmiles(tbl.SMILES(hit(i)));
-        mw(i) = emk.descriptor.molWeight(mol);
+        mw(i) = emk.descriptor.calculate(mol, "MolWt").MolWt;
     end
     summary.mean_mol_weight = mean(mw, "omitnan");
     summary.median_mol_weight = median(mw, "omitnan");
@@ -505,17 +510,6 @@ function rel = relPath_(absPath)
         rel = extractAfter(rel, strlength(root) + 1);
         rel = strrep(rel, "\", "/");
     end
-end
-
-function hash = sha256File_(filePath)
-    md = java.security.MessageDigest.getInstance("SHA-256");
-    fis = java.io.FileInputStream(java.io.File(char(filePath)));
-    dis = java.security.DigestInputStream(fis, md);
-    while dis.read() ~= -1
-    end
-    dis.close();
-    bytes = typecast(md.digest(), "uint8");
-    hash = lower(reshape(dec2hex(bytes, 2).', 1, []));
 end
 
 function s = statusStr_(tf)

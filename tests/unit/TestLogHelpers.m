@@ -1,4 +1,4 @@
-﻿classdef TestLogHelpers < matlab.unittest.TestCase
+classdef TestLogHelpers < matlab.unittest.TestCase
 % TestLogHelpers  Unit tests for src/util/log*.m helper functions
 %
 % Run with:

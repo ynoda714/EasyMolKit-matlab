@@ -1,4 +1,4 @@
-﻿function result = benchmarkBatch(smilesList, descriptorNames)
+function result = benchmarkBatch(smilesList, descriptorNames)
 % benchmarkBatch  Measure batch descriptor calculation throughput.
 %
 %   result = emk.util.benchmarkBatch(smilesList)

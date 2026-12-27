@@ -6,20 +6,6 @@ This reproduction studies how closely a MATLAB workflow can reproduce SHAP-style
 
 ---
 
-## Overview
-
-| Field | Value |
-|---|---|
-| Paper | Rodriguez-Perez, R. & Bajorath, J. (2020). Interpretation of Machine Learning Models Using Shapley Values: Application to Compound Potency and Multi-target Activity Predictions. *J. Comput.-Aided Mol. Des.* 34:1013-1026. |
-| DOI | [10.1007/s10822-020-00314-0](https://doi.org/10.1007/s10822-020-00314-0) |
-| Task | SHAP-based interpretation for BBBP classification |
-| Model family | Logistic regression and random forest on Morgan ECFP4 fingerprints |
-| Data | BBBP from MoleculeNet / DeepChem (`2039` valid molecules) |
-| Paper context | Rodriguez-Perez & Bajorath study SHAP on ChEMBL/ZINC activity and potency tasks with folded ECFP4 (`1024` bits), analog-series-based train/test separation, and external test evaluation; this RP uses BBBP, `2048`-bit RDKit Morgan ECFP4, and local random splits. The paper applies TreeSHAP to RF/ExtraTrees/GB and KernelSHAP to DNN -- it never applies SHAP to logistic regression |
-| Main result | MATLAB analytical linear-SHAP reaches **Spearman rho = 0.9274** against the matched Python linear-SHAP reference |
-
----
-
 ## Key Takeaway
 
 - The strongest validated result in this directory is the analytical MATLAB reproduction of linear SHAP for logistic regression -- but the paper itself never applies SHAP to logistic regression; it applies TreeSHAP to RF/ExtraTrees/GB and KernelSHAP to DNN. This RP's validated result therefore reproduces a SHAP formula for a model class the paper does not study.
@@ -36,6 +22,36 @@ For this linear-model case, the practical lesson is simple: the analytical formu
 
 ---
 
+## Run It
+
+After [setup](../../docs/quickstart.md), open MATLAB with the project root as the current folder.
+
+```matlab
+run("repro/rp05_shap/rp05_shap.m")
+```
+
+| Item | Details |
+|---|---|
+| Extra libraries | `emk.setup.installExtra("repro")`, run once beforehand |
+| Run time on MATLAB Online (CPU only, 2026-12-26) | 514 s |
+| Main difference from the paper | BBBP data, and logistic regression, to which the paper does not apply SHAP |
+
+---
+
+## Overview
+
+| Field | Value |
+|---|---|
+| Paper | Rodriguez-Perez, R. & Bajorath, J. (2020). Interpretation of Machine Learning Models Using Shapley Values: Application to Compound Potency and Multi-target Activity Predictions. *J. Comput.-Aided Mol. Des.* 34:1013-1026. |
+| DOI | [10.1007/s10822-020-00314-0](https://doi.org/10.1007/s10822-020-00314-0) |
+| Task | SHAP-based interpretation for BBBP classification |
+| Model family | Logistic regression and random forest on Morgan ECFP4 fingerprints |
+| Data | BBBP from MoleculeNet / DeepChem (`2039` valid molecules) |
+| Paper context | Rodriguez-Perez & Bajorath study SHAP on ChEMBL/ZINC activity and potency tasks with folded ECFP4 (`1024` bits), analog-series-based train/test separation, and external test evaluation; this RP uses BBBP, `2048`-bit RDKit Morgan ECFP4, and local random splits. The paper applies TreeSHAP to RF/ExtraTrees/GB and KernelSHAP to DNN -- it never applies SHAP to logistic regression |
+| Main result | MATLAB analytical linear-SHAP reaches **Spearman rho = 0.9274** against the matched Python linear-SHAP reference |
+
+---
+
 ## Scope
 
 This directory contains three related layers:
@@ -46,7 +62,7 @@ This directory contains three related layers:
 | MATLAB analytical linear-SHAP | Main MATLAB-side reproduction against the Python linear reference | Validated |
 | MATLAB `shapley()` tree study | Random-forest feasibility comparison against Python TreeSHAP | Exploratory only |
 
-`F3_spec.md` contains the detailed benchmark design for the exploratory tree-SHAP study. The current code does not run the larger spec-side benchmark grid by default.
+The current code does not run the larger benchmark grid of the exploratory tree-SHAP study by default.
 
 ---
 
@@ -56,9 +72,9 @@ Actual runtime versions are written to a local `lock_snapshot.json` under the ru
 
 | Item | Requirement |
 |---|---|
-| MATLAB | R2025a or later |
+| MATLAB | R2026b (re-run on R2026b, Desktop and MATLAB Online, 2026-12; see [docs/repro.md](../../docs/repro.md)) |
 | Python | EasyMolKit Embedded Python |
-| Python packages | `shap>=0.49.1`, `scikit-learn>=1.7` |
+| Python packages | Installed by `emk.setup.installExtra("repro")` (measured: `shap` 0.54.1, `scikit-learn` 1.10.0) |
 | Libraries | RDKit, NumPy, SciPy, pandas |
 | Toolbox | Statistics and Machine Learning Toolbox |
 
@@ -83,22 +99,7 @@ The script also reports 5-fold cross-validation AUC on the full valid dataset fo
 
 ---
 
-## How to Run
-
-From the project root in MATLAB:
-
-```matlab
-cd repro/rp05_shap
-edit rp05_shap.m
-```
-
-Run the script section by section with Ctrl+Enter.
-
-Prerequisites:
-
-- MATLAB can initialize the configured Python environment
-- That Python environment includes RDKit and `shap`
-- EasyMolKit dataset access works on your machine
+## Script
 
 Main flow:
 
@@ -120,14 +121,13 @@ Main files:
 |---|---|
 | `rp05_shap.m` | Main MATLAB reproduction script |
 | `rp05_shap_core.py` | Python reference workflow and data export helpers |
-| `F3_spec.md` | Detailed tree-SHAP benchmark specification |
 | `lock_template.json` | Runtime metadata template |
 
 ---
 
 ## Expected Result
 
-Representative validated run date: **2026-06-29**.
+Representative validated run date: **2026-12-25** (R2026b, Desktop).
 
 ### Logistic-regression reference path
 
@@ -161,12 +161,14 @@ Representative benchmark outcome:
 | Configured `n_eval` grid | `[1, 2, 4]` |
 | Configured repeats | `1` |
 | Benchmark `n_eval` | `1` |
-| Benchmark runtime | `469.7 s` |
-| Projected total runtime | `54.8 min` |
+| Benchmark runtime | `155.2 s` |
+| Projected total runtime | `18.1 min` |
 | Benchmark rho | `0.5823` |
 | Outcome | Early stop |
 
 This benchmark row is only a runtime guardrail measurement. It is not evidence that a larger tree-SHAP grid was completed.
+
+On the R2026b re-run (Desktop, 2026-12-25) the exploratory grid reached `n_eval` = 1 and 2 before the 600 s budget stopped it (`formal_zone_evaluable` = false). On MATLAB Online (CPU) it stopped at `n_eval` = 1: the projected time of 782.8 s exceeded the 600 s budget.
 
 ---
 
@@ -206,7 +208,7 @@ Interpretation:
 
 - This reproduction is already useful if your goal is to validate a MATLAB-side linear-SHAP workflow against a Python reference.
 - The strongest result here is not that "MATLAB SHAP matches Python everywhere", but that the analytical linear case matches well when the model setup is aligned.
-- The tree-based path remains limited by runtime in the current workflow. `F3_spec.md` contains the broader benchmark design, but the default script path does not complete that larger study.
+- The tree-based path remains limited by runtime in the current workflow. A broader benchmark design exists, but the default script path does not complete that larger study.
 - Rodriguez-Perez & Bajorath (2020) never apply SHAP to logistic regression: their paper covers TreeSHAP on RF/ExtraTrees/GB and KernelSHAP on DNN. This RP's only `Validated` result therefore reproduces a SHAP formula for a model class outside the paper's own scope, while the tree-SHAP path that matches the paper's actual method is still exploratory. This RP should not be read as a validated reproduction of Rodriguez-Perez & Bajorath's own SHAP methodology.
 
 ---
@@ -215,11 +217,10 @@ Interpretation:
 
 | File | Content |
 |---|---|
-| `README.md` | English canonical README |
-| `README.jp.md` | Japanese companion README |
+| `README.md` | This README (English) |
+| `README.jp.md` | Japanese README |
 | `rp05_shap.m` | Main MATLAB reproduction script |
 | `rp05_shap_core.py` | Python reference workflow and export helpers |
-| `F3_spec.md` | Detailed exploratory tree-SHAP specification |
 | `lock_template.json` | Runtime metadata template |
 
 Running the script also creates local runtime outputs such as metrics, plots, and environment snapshots under a run directory.

@@ -40,8 +40,7 @@ function S = matrix(fps, options)
 %     % S is 4x4, symmetric, diagonal = 1.0
 %     imagesc(S); colorbar; axis square;
 %
-%   See also: emk.similarity.tanimoto, emk.similarity.dice,
-%             emk.similarity.rankBy, emk.fingerprint.morgan
+%   See also: emk.similarity.rankBy, emk.fingerprint.morgan
 
     arguments
         fps

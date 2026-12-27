@@ -6,8 +6,8 @@ classdef TestInstallExtra < matlab.unittest.TestCase
 % belong in the smoke test suite.
 %
 % Coverage:
-%   TC1 : Online environment -> notDesktop error
-%   TC1b: notDesktop message guides user with pip install alternative
+%   TC1 : (removed, ADR-020) Online no longer throws notDesktop; it delegates to
+%         installOnline.  Verified manually on MATLAB Online, not in unit tests.
 %   TC2 : Unknown library name -> unknownLibrary error
 %   TC2b: unknownLibrary message contains the bad library name
 %   TC2c: unknownLibrary message mentions supported Track 1 names
@@ -19,24 +19,18 @@ classdef TestInstallExtra < matlab.unittest.TestCase
 %   TC5 : settings.example.json mordred version uses 2.x.x (not date-based)
 %   TC6 : New A-1 names (torch, torch_geometric, transformers) are
 %         recognized -- throw installFailed not unknownLibrary
-%   TC7 : Online guard fires for torch_geometric (notDesktop before system())
+%   TC7 : (removed, ADR-020; see TC1)
+%   TC11: ADR-020 -- pandas, scikit_learn, shap, onnx and the group name repro
+%         are recognized; scikit-learn is accepted as an alias
+%   TC12: ADR-020 -- settings.example.json pins the new libraries; torch is a
+%         version that has a Python 3.14 wheel (>= 2.9)
 %   TC8 : settings.example.json torch version field exists and is semver
 %   TC9 : unknownLibrary message mentions at least one torch-family name
-%   TC10: meeko (A-3) is recognized -- throws installFailed (not unknownLibrary)
-%         on Desktop with absent python_env (no Windows early return for meeko)
-%   TC10b: A-3 library names throw notDesktop on MATLAB Online (Online guard)
-%   TC10c: vina on Windows Desktop returns normally (early return -- no PyPI wheel)
-%   TC10d: pdbfixer on Windows Desktop returns normally (early return -- SAC blocks openmm)
-%   TC10e: vina recognized on non-Windows Desktop -- throws installFailed not unknownLibrary
-%   TC10f: pdbfixer recognized on non-Windows Desktop -- throws installFailed not unknownLibrary
-%   TC11: unknownLibrary message mentions ALL THREE docking library names
-%         (meeko AND vina AND pdbfixer -- checked individually)
-%   TC12: meeko LGPL warning -- function reaches installFailed (not earlier error)
+%   TC10: ADR-014 -- meeko/vina/pdbfixer are removed (unknownLibrary on Desktop;
+%         the message does not list them)
 % Notes:
 %   python_env absence is simulated via EMK_PYTHON_EMBEDDED_DIR env var override,
 %   consistent with TestVerify and TestInitPython (ADR-005).
-%   TC10c/TC10d run only on Windows (ispc()=true).
-%   TC10e/TC10f run only on non-Windows Desktop (ispc()=false).
 %
 % Run with:
 %   addpath(genpath("src")); addpath(genpath("tests"));
@@ -50,34 +44,6 @@ classdef TestInstallExtra < matlab.unittest.TestCase
 
     % ======================================================================
     methods (Test)
-
-        % ------------------------------------------------------------------
-        % TC1: Online guard
-        % ------------------------------------------------------------------
-
-        function test_onlineEnv_throwsNotDesktop(tc)
-        % installExtra() must be refused on MATLAB Online; Embedded Python
-        % is not available there.
-            setenv("MATLAB_ONLINE", "true");
-            tc.addTeardown(@() setenv("MATLAB_ONLINE", ""));
-
-            tc.verifyError(@() emk.setup.installExtra("pubchempy"), ...
-                "emk:setup:installExtra:notDesktop", ...
-                "installExtra() must throw notDesktop on MATLAB Online");
-        end
-
-        function test_onlineEnv_errorMessage_guidesPipInstall(tc)
-        % Error message must tell the user how to install packages on Online
-        % (manual pip install --user).
-            setenv("MATLAB_ONLINE", "true");
-            tc.addTeardown(@() setenv("MATLAB_ONLINE", ""));
-
-            ME = tc.captureError(@() emk.setup.installExtra("pubchempy"));
-            tc.assertNotEmpty(ME, "Expected a notDesktop error");
-            tc.verifyClass(ME, "MException", "Error must be MException");
-            tc.verifySubstring(lower(ME.message), "pip", ...
-                "Error must mention pip install alternative for Online users");
-        end
 
         % ------------------------------------------------------------------
         % TC2: Unknown library name
@@ -190,6 +156,14 @@ classdef TestInstallExtra < matlab.unittest.TestCase
         % TC5: settings.example.json pinned version format
         % ------------------------------------------------------------------
 
+        function test_settingsExample_exists(tc)
+        % TC5 and TC8 skip silently (assumeTrue) when the file is absent, so a
+        % deleted settings.example.json would go unnoticed without this check.
+            projectRoot = fileparts(fileparts(fileparts(mfilename("fullpath"))));
+            tc.verifyTrue(isfile(fullfile(projectRoot, "config", "settings.example.json")), ...
+                "config/settings.example.json must exist");
+        end
+
         function test_settingsExample_mordred_notDateBased(tc)
         % mordredcommunity uses 2.x.x versioning, NOT date-based (2024.x.x).
         % This is a static test that reads settings.example.json without
@@ -239,22 +213,6 @@ classdef TestInstallExtra < matlab.unittest.TestCase
         end
 
         % ------------------------------------------------------------------
-        % TC7: Online guard fires for torch_geometric
-        % ------------------------------------------------------------------
-
-        function test_torchGeometric_onlineEnv_throwsNotDesktop(tc)
-        % torch_geometric must be refused on MATLAB Online.
-        % Ensures the Online guard (STEP 2) fires BEFORE installTorchGeometric_()
-        % executes any system() call, preventing unintended side-effects.
-            setenv("MATLAB_ONLINE", "true");
-            tc.addTeardown(@() setenv("MATLAB_ONLINE", ""));
-
-            tc.verifyError(@() emk.setup.installExtra("torch_geometric"), ...
-                "emk:setup:installExtra:notDesktop", ...
-                "torch_geometric must throw notDesktop on MATLAB Online");
-        end
-
-        % ------------------------------------------------------------------
         % TC8: settings.example.json torch version field
         % ------------------------------------------------------------------
 
@@ -291,6 +249,61 @@ classdef TestInstallExtra < matlab.unittest.TestCase
         end
 
         % ------------------------------------------------------------------
+        % TC11: ADR-020 new names and the repro group
+        % ------------------------------------------------------------------
+
+        function test_adr020Names_areKnown_notUnknownLibraryError(tc)
+        % pandas, scikit_learn, shap, onnx and repro must be recognized.
+        % On Desktop with python_env absent they reach installFailed.
+            tc.assumeFalse(emk.util.isOnline(), ...
+                "Skipped: Desktop-only python_env simulation");
+            setenv("MATLAB_ONLINE", "");
+            tc.addTeardown(@() setenv("MATLAB_ONLINE", ""));
+            setenv("EMK_PYTHON_EMBEDDED_DIR", "nonexistent_for_adr020_test");
+            tc.addTeardown(@() setenv("EMK_PYTHON_EMBEDDED_DIR", ""));
+
+            names = ["pandas", "scikit_learn", "scikit-learn", "shap", "onnx", ...
+                "onnxscript", "repro"];
+            for k = 1:numel(names)
+                nm = names(k);
+                ME = tc.captureError(@() emk.setup.installExtra(nm));
+                tc.assertNotEmpty(ME, nm + ": expected an error");
+                tc.verifyEqual(string(ME.identifier), ...
+                    "emk:setup:installExtra:installFailed", ...
+                    nm + ": must be recognized and reach installFailed");
+            end
+        end
+
+        function test_unknownLibrary_errorMessage_mentionsReproGroup(tc)
+            ME = tc.captureError(@() emk.setup.installExtra("bad_lib"));
+            tc.assertNotEmpty(ME, "Expected unknownLibrary error");
+            tc.verifySubstring(ME.message, "repro", ...
+                "Error message must list the repro group name");
+            tc.verifySubstring(ME.message, "scikit_learn", ...
+                "Error message must list scikit_learn");
+        end
+
+        % ------------------------------------------------------------------
+        % TC12: ADR-020 pins in settings.example.json
+        % ------------------------------------------------------------------
+
+        function test_settingsExample_adr020Pins(tc)
+            projectRoot = fileparts(fileparts(fileparts(mfilename("fullpath"))));
+            examplePath = fullfile(projectRoot, "config", "settings.example.json");
+            tc.assumeTrue(isfile(examplePath), "settings.example.json not found");
+            raw = jsondecode(fileread(examplePath));
+            for nm = ["scipy", "pandas", "scikit_learn", "shap", "onnx", ...
+                    "onnxscript", "torch"]
+                tc.verifyTrue(isfield(raw.extraLibraries, nm), ...
+                    "settings.example.json must pin extraLibraries." + nm);
+            end
+            v = str2double(strsplit(string(raw.extraLibraries.torch), "."));
+            tc.verifyEqual(v(1), 2, "torch major must be 2");
+            tc.verifyGreaterThanOrEqual(v(2), 9, ...
+                "torch must be a version with a Python 3.14 wheel (>= 2.9)");
+        end
+
+        % ------------------------------------------------------------------
         % TC9: unknownLibrary message mentions torch-family names
         % ------------------------------------------------------------------
 
@@ -305,192 +318,32 @@ classdef TestInstallExtra < matlab.unittest.TestCase
         end
 
         % ------------------------------------------------------------------
-        % TC10: meeko (A-3) recognized on Desktop without python_env
+        % ADR-014: docking libraries were removed
         % ------------------------------------------------------------------
 
-        function test_meeko_isKnown_throwsInstallFailed(tc)
-        % meeko added in A-3 must be accepted by resolveLibInfo_().
-        % On Desktop with absent python_env, the function must throw
-        % installFailed (not unknownLibrary).  meeko has no Windows early
-        % return, so this test runs on all Desktop platforms.
-        % Uses verifyEqual to confirm the exact error ID (stricter than
-        % verifyNotEqual).
-            tc.assumeFalse(emk.util.isOnline(), ...
-                "Skipped: Desktop-only python_env simulation");
+        function test_removedDockingNames_throwUnknownLibrary(tc)
+        % meeko / vina / pdbfixer were removed in ADR-014 and must now be
+        % rejected as unknown libraries on Desktop.
+            tc.assumeFalse(emk.util.isOnline(), "Skipped: Desktop-only check");
             setenv("MATLAB_ONLINE", "");
             tc.addTeardown(@() setenv("MATLAB_ONLINE", ""));
-            setenv("EMK_PYTHON_EMBEDDED_DIR", "nonexistent_for_a3_meeko_test");
-            tc.addTeardown(@() setenv("EMK_PYTHON_EMBEDDED_DIR", ""));
-
-            ME = tc.captureError(@() emk.setup.installExtra("meeko"));
-            tc.assertNotEmpty(ME, "meeko: expected installFailed error");
-            tc.verifyEqual(ME.identifier, ...
-                'emk:setup:installExtra:installFailed', ...
-                "meeko must throw exactly installFailed (not unknownLibrary or other)");
-        end
-
-        % ------------------------------------------------------------------
-        % TC10b: A-3 library names throw notDesktop on MATLAB Online
-        % ------------------------------------------------------------------
-
-        function test_dockingLibNames_onlineEnv_throwNotDesktop(tc)
-        % meeko, vina, pdbfixer must all be refused on MATLAB Online.
-        % The Online guard fires BEFORE any ispc() check, so all three
-        % must throw notDesktop regardless of platform.
-            setenv("MATLAB_ONLINE", "true");
-            tc.addTeardown(@() setenv("MATLAB_ONLINE", ""));
-
-            dockingNames = ["meeko", "vina", "pdbfixer"];
-            for k = 1:numel(dockingNames)
-                nm = dockingNames(k);
-                tc.verifyError(@() emk.setup.installExtra(nm), ...
-                    "emk:setup:installExtra:notDesktop", ...
-                    nm + ": must throw notDesktop on MATLAB Online");
+            removed = ["meeko", "vina", "pdbfixer"];
+            for k = 1:numel(removed)
+                tc.verifyError(@() emk.setup.installExtra(removed(k)), ...
+                    "emk:setup:installExtra:unknownLibrary", ...
+                    removed(k) + ": must throw unknownLibrary after ADR-014");
             end
         end
 
-        % ------------------------------------------------------------------
-        % TC10c: vina on Windows Desktop returns normally (early return)
-        % ------------------------------------------------------------------
-
-        function test_vina_windowsDesktop_returnsNormally(tc)
-        % vina has no PyPI wheel on Windows.  installExtra("vina") must
-        % return normally (early return) without throwing any error.
-        % The function logs a warning and calls recipe("docking") instead
-        % of attempting pip, which would fail.
-        % This test runs only on Windows (ispc()=true).
-            tc.assumeFalse(emk.util.isOnline(), ...
-                "Skipped: Desktop-only test");
-            tc.assumeTrue(ispc(), ...
-                "Skipped: Windows-only early return (vina has no PyPI wheel on Windows)");
-            setenv("MATLAB_ONLINE", "");
-            tc.addTeardown(@() setenv("MATLAB_ONLINE", ""));
-
-            ME = tc.captureError(@() emk.setup.installExtra("vina"));
-            tc.verifyEmpty(ME, ...
-                "vina on Windows must return normally (early return, no error). " + ...
-                "No PyPI wheel is available; pip install would fail.");
-        end
-
-        % ------------------------------------------------------------------
-        % TC10d: pdbfixer on Windows Desktop returns normally (early return)
-        % ------------------------------------------------------------------
-
-        function test_pdbfixer_windowsDesktop_returnsNormally(tc)
-        % pdbfixer requires openmm, whose _openmm.pyd is blocked by Windows
-        % Smart App Control (SAC).  installExtra("pdbfixer") must return
-        % normally (early return) without throwing any error.
-        % The function logs a warning and calls recipe("docking").
-        % This test runs only on Windows (ispc()=true).
-            tc.assumeFalse(emk.util.isOnline(), ...
-                "Skipped: Desktop-only test");
-            tc.assumeTrue(ispc(), ...
-                "Skipped: Windows-only early return (pdbfixer/openmm blocked by SAC on Windows)");
-            setenv("MATLAB_ONLINE", "");
-            tc.addTeardown(@() setenv("MATLAB_ONLINE", ""));
-
-            ME = tc.captureError(@() emk.setup.installExtra("pdbfixer"));
-            tc.verifyEmpty(ME, ...
-                "pdbfixer on Windows must return normally (early return, no error). " + ...
-                "openmm .pyd is blocked by Windows Smart App Control.");
-        end
-
-        % ------------------------------------------------------------------
-        % TC10e: vina recognized on non-Windows Desktop (installFailed)
-        % ------------------------------------------------------------------
-
-        function test_vina_nonWindowsDesktop_isKnown_throwsInstallFailed(tc)
-        % On non-Windows Desktop (Linux/macOS), vina has a PyPI wheel so
-        % the ispc() early return does NOT fire.  With absent python_env,
-        % installExtra("vina") must reach python_env check and throw
-        % installFailed (confirming vina is registered in resolveLibInfo_).
-            tc.assumeFalse(emk.util.isOnline(), ...
-                "Skipped: Desktop-only test");
-            tc.assumeFalse(ispc(), ...
-                "Skipped: non-Windows only (Windows has early return for vina)");
-            setenv("MATLAB_ONLINE", "");
-            tc.addTeardown(@() setenv("MATLAB_ONLINE", ""));
-            setenv("EMK_PYTHON_EMBEDDED_DIR", "nonexistent_for_vina_nonwin_test");
-            tc.addTeardown(@() setenv("EMK_PYTHON_EMBEDDED_DIR", ""));
-
-            ME = tc.captureError(@() emk.setup.installExtra("vina"));
-            tc.assertNotEmpty(ME, "vina on non-Windows: expected installFailed");
-            tc.verifyEqual(ME.identifier, ...
-                'emk:setup:installExtra:installFailed', ...
-                "vina on non-Windows must throw installFailed (registered in resolveLibInfo_)");
-        end
-
-        % ------------------------------------------------------------------
-        % TC10f: pdbfixer recognized on non-Windows Desktop (installFailed)
-        % ------------------------------------------------------------------
-
-        function test_pdbfixer_nonWindowsDesktop_isKnown_throwsInstallFailed(tc)
-        % On non-Windows Desktop, pdbfixer openmm is NOT blocked by SAC
-        % so the ispc() early return does NOT fire.  With absent python_env,
-        % installExtra("pdbfixer") must reach python_env check and throw
-        % installFailed.
-            tc.assumeFalse(emk.util.isOnline(), ...
-                "Skipped: Desktop-only test");
-            tc.assumeFalse(ispc(), ...
-                "Skipped: non-Windows only (Windows has early return for pdbfixer)");
-            setenv("MATLAB_ONLINE", "");
-            tc.addTeardown(@() setenv("MATLAB_ONLINE", ""));
-            setenv("EMK_PYTHON_EMBEDDED_DIR", "nonexistent_for_pdbfixer_nonwin_test");
-            tc.addTeardown(@() setenv("EMK_PYTHON_EMBEDDED_DIR", ""));
-
-            ME = tc.captureError(@() emk.setup.installExtra("pdbfixer"));
-            tc.assertNotEmpty(ME, "pdbfixer on non-Windows: expected installFailed");
-            tc.verifyEqual(ME.identifier, ...
-                'emk:setup:installExtra:installFailed', ...
-                "pdbfixer on non-Windows must throw installFailed (registered in resolveLibInfo_)");
-        end
-
-        % ------------------------------------------------------------------
-        % TC11: unknownLibrary message mentions docking library names
-        % ------------------------------------------------------------------
-
-        function test_unknownLibrary_errorMessage_mentionsDockingName(tc)
-        % After A-3, the unknownLibrary error message must list ALL THREE
-        % docking library names (meeko AND vina AND pdbfixer).
-        % Uses individual verifyTrue per name so the failure message
-        % identifies exactly which name is missing.
+        function test_unknownLibrary_errorMessage_doesNotListRemovedNames(tc)
+        % The unknownLibrary message must not advertise removed libraries.
             ME = tc.captureError(@() emk.setup.installExtra("bad_lib"));
             tc.assertNotEmpty(ME, "Expected unknownLibrary error");
-            tc.verifyTrue(contains(ME.message, "meeko"), ...
-                "unknownLibrary message must mention 'meeko'");
-            tc.verifyTrue(contains(ME.message, "vina"), ...
-                "unknownLibrary message must mention 'vina'");
-            tc.verifyTrue(contains(ME.message, "pdbfixer"), ...
-                "unknownLibrary message must mention 'pdbfixer'");
-        end
-
-        % ------------------------------------------------------------------
-        % TC12: meeko LGPL warning log
-        % ------------------------------------------------------------------
-
-        function test_meeko_lgplWarning_loggedBeforeInstall(tc)
-        % installExtra("meeko") must emit a logWarn about LGPL-2.1 BEFORE
-        % calling pip, so users are informed of the license.
-        % Verified indirectly: on Desktop with missing python_env, the
-        % installFailed error should still be thrown (warning logged before
-        % the pip step that triggers the error).
-        % This test primarily guards against the warning being removed
-        % (regression) by confirming the function reaches installFailed,
-        % not some earlier error.
-            tc.assumeFalse(emk.util.isOnline(), ...
-                "Skipped: Desktop-only check");
-            setenv("MATLAB_ONLINE", "");
-            tc.addTeardown(@() setenv("MATLAB_ONLINE", ""));
-            setenv("EMK_PYTHON_EMBEDDED_DIR", "nonexistent_for_meeko_warn_test");
-            tc.addTeardown(@() setenv("EMK_PYTHON_EMBEDDED_DIR", ""));
-
-            % Must reach installFailed (not unknownLibrary), confirming
-            % meeko passed resolveLibInfo_() and reached the warning+pip steps.
-            ME = tc.captureError(@() emk.setup.installExtra("meeko"));
-            tc.assertNotEmpty(ME, "Expected installFailed error for meeko");
-            tc.verifyEqual(ME.identifier, ...
-                'emk:setup:installExtra:installFailed', ...
-                "meeko must reach installFailed (LGPL warning is logged before pip step)");
+            removed = ["meeko", "vina", "pdbfixer"];
+            for k = 1:numel(removed)
+                tc.verifyFalse(contains(ME.message, removed(k)), ...
+                    "unknownLibrary message must not list removed name: " + removed(k));
+            end
         end
 
     end

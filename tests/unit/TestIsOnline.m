@@ -1,4 +1,4 @@
-﻿classdef TestIsOnline < matlab.unittest.TestCase
+classdef TestIsOnline < matlab.unittest.TestCase
 % TestIsOnline  Unit tests for src/+emk/+util/isOnline.m
 %
 % Run with:

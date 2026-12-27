@@ -1,14 +1,14 @@
 classdef TestDataset < matlab.unittest.TestCase
 % TestDataset  Unit tests for emk.dataset.* (L07).
 %
-%   Covers: esol, freesolv, bbbp, tox21
+%   Covers: esol, freesolv, bbbp, bace, tox21, clintox, chemblOralDrugs
 %   These tests verify argument validation (RDKit-free) and, where
 %   network access is available, the schema of downloaded tables.
 %
-%   Network tests are tagged with "network" and can be excluded:
-%     suite = testsuite("tests/unit/TestDataset");
-%     % To skip network tests: (no built-in filter in basic runner)
-%     results = runner.run(suite);
+%   Network tests carry TestTags "Network" (ADR-011) and are excluded from
+%   the default run:
+%     s = testsuite("tests/unit/TestDataset");
+%     s = s.selectIf(~matlab.unittest.selectors.HasTag("Network"));
 
     properties (Access = private)
         % Temporary cache directory for isolated test downloads
@@ -64,13 +64,43 @@ classdef TestDataset < matlab.unittest.TestCase
                 @() emk.dataset.tox21("Bogus", 1), ...
                 "emk:dataset:tox21:invalidInput");
         end
+
+        function test_bace_unknownOption_throwsInvalidInput(tc)
+            tc.verifyError( ...
+                @() emk.dataset.bace("Bogus", 1), ...
+                "emk:dataset:bace:invalidInput");
+        end
+
+        function test_clintox_unknownOption_throwsInvalidInput(tc)
+            tc.verifyError( ...
+                @() emk.dataset.clintox("Bogus", 1), ...
+                "emk:dataset:clintox:invalidInput");
+        end
+
+        function test_bace_oddArgs_throwsInvalidInput(tc)
+            tc.verifyError( ...
+                @() emk.dataset.bace("CacheDir"), ...
+                "emk:dataset:bace:invalidInput");
+        end
+
+        function test_chemblOralDrugs_unknownOption_throwsInvalidInput(tc)
+            tc.verifyError( ...
+                @() emk.dataset.chemblOralDrugs("Bogus", 1), ...
+                "emk:dataset:chemblOralDrugs:invalidInput");
+        end
+
+        function test_chemblOralDrugs_oddArgs_throwsInvalidInput(tc)
+            tc.verifyError( ...
+                @() emk.dataset.chemblOralDrugs("CacheDir"), ...
+                "emk:dataset:chemblOralDrugs:invalidInput");
+        end
     end
 
     % ======================================================================
     % TC-2: Network tests -- ESOL download and schema
     % These tests require internet access; skip gracefully if unavailable.
     % ======================================================================
-    methods (Test)
+    methods (Test, TestTags = {'Network'})
         function test_esol_returnsTable(tc)
             tbl = tc.downloadWithFallback( ...
                 @() emk.dataset.esol("CacheDir", tc.tmpCacheDir));
@@ -184,6 +214,192 @@ classdef TestDataset < matlab.unittest.TestCase
                 tc.verifyTrue(all(ismember(uniqueVals, [0, 1])), ...
                     sprintf("Endpoint %s must contain only 0, 1, or NaN", col));
             end
+        end
+
+        % --- ClinTox schema ---
+        function test_clintox_hasRequiredColumns(tc)
+            tbl = tc.downloadWithFallback( ...
+                @() emk.dataset.clintox("CacheDir", tc.tmpCacheDir));
+            if isempty(tbl), return; end
+            required = ["SMILES", "FDA_APPROVED", "CT_TOX"];
+            for col = required
+                tc.verifyTrue(ismember(col, tbl.Properties.VariableNames), ...
+                    sprintf("clintox table must have column '%s'", col));
+            end
+        end
+
+        function test_clintox_labelColumns_areLogical(tc)
+            tbl = tc.downloadWithFallback( ...
+                @() emk.dataset.clintox("CacheDir", tc.tmpCacheDir));
+            if isempty(tbl), return; end
+            tc.verifyClass(tbl.FDA_APPROVED, "logical");
+            tc.verifyClass(tbl.CT_TOX, "logical");
+        end
+
+        function test_clintox_rowCount_around1484(tc)
+            tbl = tc.downloadWithFallback( ...
+                @() emk.dataset.clintox("CacheDir", tc.tmpCacheDir));
+            if isempty(tbl), return; end
+            tc.verifyGreaterThan(height(tbl), 1400);
+            tc.verifyLessThan(height(tbl), 1600);
+        end
+
+        function test_clintox_cache_prevents_redownload(tc)
+            tbl1 = tc.downloadWithFallback( ...
+                @() emk.dataset.clintox("CacheDir", tc.tmpCacheDir));
+            if isempty(tbl1), return; end
+            tbl2 = emk.dataset.clintox("CacheDir", tc.tmpCacheDir);
+            tc.verifyEqual(height(tbl1), height(tbl2), ...
+                "Cached and fresh tables must have same row count");
+        end
+
+        % --- BACE schema and content ---
+        function test_bace_returnsTable(tc)
+            tbl = tc.downloadWithFallback( ...
+                @() emk.dataset.bace("CacheDir", tc.tmpCacheDir));
+            if isempty(tbl), return; end
+            tc.verifyClass(tbl, "table", "bace must return a table");
+        end
+
+        function test_bace_hasRequiredColumns(tc)
+            tbl = tc.downloadWithFallback( ...
+                @() emk.dataset.bace("CacheDir", tc.tmpCacheDir));
+            if isempty(tbl), return; end
+            required = ["SMILES", "Class", "Model"];
+            for col = required
+                tc.verifyTrue(ismember(col, tbl.Properties.VariableNames), ...
+                    sprintf("bace table must have column '%s'", col));
+            end
+        end
+
+        function test_bace_classIsLogical(tc)
+            tbl = tc.downloadWithFallback( ...
+                @() emk.dataset.bace("CacheDir", tc.tmpCacheDir));
+            if isempty(tbl), return; end
+            tc.verifyClass(tbl.Class, "logical", "Class column must be logical");
+        end
+
+        function test_bace_smilesIsString(tc)
+            tbl = tc.downloadWithFallback( ...
+                @() emk.dataset.bace("CacheDir", tc.tmpCacheDir));
+            if isempty(tbl), return; end
+            tc.verifyClass(tbl.SMILES, "string", "SMILES column must be string");
+        end
+
+        function test_bace_modelIsString(tc)
+            tbl = tc.downloadWithFallback( ...
+                @() emk.dataset.bace("CacheDir", tc.tmpCacheDir));
+            if isempty(tbl), return; end
+            tc.verifyClass(tbl.Model, "string", "Model column must be string");
+        end
+
+        function test_bace_rowCount_1513(tc)
+            tbl = tc.downloadWithFallback( ...
+                @() emk.dataset.bace("CacheDir", tc.tmpCacheDir));
+            if isempty(tbl), return; end
+            tc.verifyGreaterThan(height(tbl), 1400, ...
+                "BACE should have > 1400 molecules");
+            tc.verifyLessThan(height(tbl), 1600, ...
+                "BACE should have < 1600 molecules");
+        end
+
+        function test_bace_modelValues_inSet(tc)
+            % Model column must contain only MoleculeNet scaffold split tags
+            tbl = tc.downloadWithFallback( ...
+                @() emk.dataset.bace("CacheDir", tc.tmpCacheDir));
+            if isempty(tbl), return; end
+            validModels = ["train", "valid", "test"];
+            uniqueModels = unique(tbl.Model);
+            for k = 1:numel(uniqueModels)
+                tc.verifyTrue(ismember(uniqueModels(k), validModels), ...
+                    sprintf("Model column has unexpected value: '%s'", uniqueModels(k)));
+            end
+        end
+
+        function test_bace_classBalance_activeMinority(tc)
+            % RP08 confirmed: active=691 (45.7%), inactive=822 (54.3%)
+            % Verify inactive > active and both counts are in plausible range
+            tbl = tc.downloadWithFallback( ...
+                @() emk.dataset.bace("CacheDir", tc.tmpCacheDir));
+            if isempty(tbl), return; end
+            nActive   = sum(tbl.Class);
+            nInactive = sum(~tbl.Class);
+            tc.verifyGreaterThan(nActive,   600, "Active count should be > 600");
+            tc.verifyLessThan(nActive,      800, "Active count should be < 800");
+            tc.verifyGreaterThan(nInactive, 700, "Inactive count should be > 700");
+            tc.verifyGreaterThan(nInactive, nActive, ...
+                "BACE dataset is inactive-majority (54.3%); inactive must exceed active");
+        end
+
+        function test_bace_cache_prevents_redownload(tc)
+            tbl1 = tc.downloadWithFallback( ...
+                @() emk.dataset.bace("CacheDir", tc.tmpCacheDir));
+            if isempty(tbl1), return; end
+            tbl2 = emk.dataset.bace("CacheDir", tc.tmpCacheDir);
+            tc.verifyEqual(height(tbl1), height(tbl2), ...
+                "Cached and fresh tables must have same row count");
+        end
+
+        % --- chemblOralDrugs schema ---
+        function test_chemblOralDrugs_returnsTable(tc)
+            tbl = tc.downloadWithFallback( ...
+                @() emk.dataset.chemblOralDrugs("CacheDir", tc.tmpCacheDir));
+            if isempty(tbl), return; end
+            tc.verifyClass(tbl, "table", "chemblOralDrugs must return a table");
+        end
+
+        function test_chemblOralDrugs_hasRequiredColumns(tc)
+            tbl = tc.downloadWithFallback( ...
+                @() emk.dataset.chemblOralDrugs("CacheDir", tc.tmpCacheDir));
+            if isempty(tbl), return; end
+            required = ["SMILES", "ChemblID", "PrefName"];
+            for col = required
+                tc.verifyTrue(ismember(col, tbl.Properties.VariableNames), ...
+                    sprintf("chemblOralDrugs table must have column '%s'", col));
+            end
+        end
+
+        function test_chemblOralDrugs_smilesIsString(tc)
+            tbl = tc.downloadWithFallback( ...
+                @() emk.dataset.chemblOralDrugs("CacheDir", tc.tmpCacheDir));
+            if isempty(tbl), return; end
+            tc.verifyClass(tbl.SMILES,   "string", "SMILES column must be string");
+            tc.verifyClass(tbl.ChemblID, "string", "ChemblID column must be string");
+            tc.verifyClass(tbl.PrefName, "string", "PrefName column must be string");
+        end
+
+        function test_chemblOralDrugs_rowCount_atLeast500(tc)
+            tbl = tc.downloadWithFallback( ...
+                @() emk.dataset.chemblOralDrugs("CacheDir", tc.tmpCacheDir));
+            if isempty(tbl), return; end
+            tc.verifyGreaterThan(height(tbl), 500, ...
+                "chemblOralDrugs should return > 500 molecules with SMILES");
+        end
+
+        function test_chemblOralDrugs_smiles_nonEmpty(tc)
+            tbl = tc.downloadWithFallback( ...
+                @() emk.dataset.chemblOralDrugs("CacheDir", tc.tmpCacheDir));
+            if isempty(tbl), return; end
+            tc.verifyTrue(all(strlength(tbl.SMILES) > 0), ...
+                "All returned SMILES must be non-empty (empty SMILES are filtered)");
+        end
+
+        function test_chemblOralDrugs_chemblId_format(tc)
+            tbl = tc.downloadWithFallback( ...
+                @() emk.dataset.chemblOralDrugs("CacheDir", tc.tmpCacheDir));
+            if isempty(tbl), return; end
+            % ChEMBL IDs start with "CHEMBL"
+            tc.verifyTrue(all(startsWith(tbl.ChemblID, "CHEMBL")), ...
+                "All ChemblID values must start with 'CHEMBL'");
+        end
+
+        function test_chemblOralDrugs_cache_prevents_redownload(tc)
+            tbl1 = tc.downloadWithFallback( ...
+                @() emk.dataset.chemblOralDrugs("CacheDir", tc.tmpCacheDir));
+            if isempty(tbl1), return; end
+            tbl2 = emk.dataset.chemblOralDrugs("CacheDir", tc.tmpCacheDir);
+            tc.verifyEqual(height(tbl1), height(tbl2), ...
+                "Cached and fresh tables must have same row count");
         end
     end
 

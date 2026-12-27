@@ -8,9 +8,26 @@
 
 ## Key Takeaway
 
-- GCN は ROC-AUC CV `0.9038 +/- 0.0203` に達しますが、これは RP02 の fingerprint + ロジスティック回帰ベースライン（`0.9143`）に近い水準であり、明確に上回るものではありません。このデータ規模では、単純な fingerprint ベースラインが graph learning と十分競合します。
+- GCN は ROC-AUC CV `0.8985 +/- 0.0172` に達しますが、これは RP02 の fingerprint + ロジスティック回帰ベースライン（`0.9143`）に近い水準であり、明確に上回るものではありません。このデータ規模では、単純な fingerprint ベースラインが graph learning と十分競合します。
 - 2 つの独立実装をクロス確認しています: Python (PyTorch Geometric) 参照実装と MATLAB Deep Learning Toolbox 実装です。MATLAB 実装は `0.8872 +/- 0.0151` に達し、Python 実装の結果とおおむね 1 標準偏差以内です。
-- 実装上の教訓: MATLAB 実装の初期版には batch normalization のバグがあり、最初の複数回の学習 run が無効になりました。MATLAB 側の参照値として使えるのは、修正後（`2026-06-27` に妥当性確認済み）の実装のみです。GCN に batch normalization を新しいフレームワークへ移植する際は、学習結果を信頼する前に正規化統計量を独立に検証することを推奨します。
+- 実装上の教訓: batch normalization の誤りは、気づかないまま学習結果を無効にします。GCN を別のフレームワークへ移植するときは、正規化統計量を独立に確認してください。妥当性を確認した MATLAB の構成は `UseBN=false` です。
+
+---
+
+## Run It
+
+[セットアップ](../../docs/ja/quickstart.ja.md)の後、プロジェクトルートをカレントフォルダーにして MATLAB を開きます。
+
+```matlab
+run("repro/rp03_gnn/rp03_gnn.m")
+run("repro/rp03_gnn/rp03_gnn_matlab.m")
+```
+
+| 項目 | 内容 |
+|---|---|
+| 追加ライブラリ | 事前に一度 `emk.setup.installExtra("repro")` を実行 |
+| MATLAB Online（CPU のみ、2026-12-26）の実行時間 | Python は `98 s`、MATLAB は `653 s`（RTX 3060 の Desktop では `432 s`） |
+| 論文との主な違い | directed MPNN ではなく 3 層 GCN。scaffold split ではなく random 5-fold CV |
 
 ---
 
@@ -34,10 +51,10 @@
 
 | 実装 | 役割 | 結果 | 状態 |
 |---|---|---|---|
-| Python GCN (`rp03_gnn.m`) | 主再現・受入判定 | ROC-AUC CV = **0.9038 +/- 0.0203** | Validated |
+| Python GCN (`rp03_gnn.m`) | 主再現・受入判定 | ROC-AUC CV = **0.8985 +/- 0.0172** | Validated |
 | MATLAB DLT GCN (`rp03_gnn_matlab.m`) | Python 参照実装とのクロス実装確認 | ROC-AUC CV = **0.8872 +/- 0.0151** | Validated |
 
-README には、安定した実行案内と妥当性確認済みの要約値のみを残しています。前述の batch normalization バグの影響を受けた run を含む診断履歴は、社内の開発記録として保持しており、この公開サマリーには含めていません。
+ここには妥当性を確認した要約値だけを載せています。
 
 ---
 
@@ -49,22 +66,22 @@ README には、安定した実行案内と妥当性確認済みの要約値の�
 
 | 項目 | 要件 |
 |---|---|
-| MATLAB | R2025a 以降 |
-| Python | 3.10（EasyMolKit Embedded Python） |
-| RDKit | 2022.03 以降 |
-| PyTorch | 2.0 以降 |
-| torch_geometric | 2.0 以降 |
+| MATLAB | R2026b（R2026b の Desktop と MATLAB Online で主スクリプトを再実行（診断スクリプトは未再実行）、2026-12。[docs/ja/repro.ja.md](../../docs/ja/repro.ja.md) 参照） |
+| Python | 3.14（EasyMolKit Embedded Python） |
+| RDKit | 2026.09.3（EasyMolKit がセットアップする版。実測に使用） |
+| PyTorch | 2.15.0、CPU 版（`emk.setup.installExtra("repro")` で導入。2.16.0 は torch_geometric が動かない） |
+| torch_geometric | 2.8.1（scatter / sparse / cluster の補助パッケージなしで動く） |
 | Toolbox | 学習自体には不要。MATLAB から `pyrun` で Python を呼び出す |
 
 ### MATLAB DLT GCN (`rp03_gnn_matlab.m`)
 
 | 項目 | 要件 |
 |---|---|
-| MATLAB | R2025a 以降 |
+| MATLAB | R2026b（R2026b の Desktop と MATLAB Online で主スクリプトを再実行（診断スクリプトは未再実行）、2026-12。[docs/ja/repro.ja.md](../../docs/ja/repro.ja.md) 参照） |
 | Toolbox | Deep Learning Toolbox |
-| Python | 特徴量化のために 3.10 を使用 |
-| RDKit | 2022.03 以降 |
-| GPU | 5-fold 全実行では推奨。CPU でも実行可能だが遅い |
+| Python | 特徴量化のために 3.14 を使用 |
+| RDKit | 2026.09.3（EasyMolKit がセットアップする版。実測に使用） |
+| GPU | 任意。5-fold の実行は、Desktop（RTX 3060）で `432 s`、MATLAB Online（CPU のみ）で `653 s` でした |
 
 ### 特徴量定義
 
@@ -80,7 +97,7 @@ README には、安定した実行案内と妥当性確認済みの要約値の�
 
 - **ソース**: DeepChem 配布の MoleculeNet BBBP。RP02 と同一ソース
 - **URL**: `https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/BBBP.csv`
-- **ライセンス**: MoleculeNet ベンチマークデータ（研究・教育用途）
+- **ライセンス**: MoleculeNet としての配布は MIT。原論文データの利用条件は未確認。[THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) を参照
 - **キャッシュ先**: `data/benchmark/bbbp.csv`
 - **件数**: 元データ 2,050 行、解析対象 2,039 valid SMILES
 - **データハッシュ**: ローカル成果物 `result/runs/<ts>/lock_snapshot.json` の `dataset_sha256`
@@ -95,8 +112,6 @@ repro/rp03_gnn/rp03_gnn_core.py
 repro/rp03_gnn/rp03_gnn_matlab.m
 repro/rp03_gnn/rp03_gnn_matlab_core.m
 ```
-
-MATLAB で project root を CWD にし、section ごとに実行します。
 
 ### Python 系 (`rp03_gnn.m`)
 
@@ -127,13 +142,13 @@ MATLAB で project root を CWD にし、section ごとに実行します。
 
 ---
 
-## Current Status (validated 2026-06-27)
+## Current Status (R2026b re-run, 2026-12-25)
 
 ### 妥当性確認済みの要約
 
 | 実装 | 指標 | 値 | 役割 |
 |---|---|---|---|
-| Python GCN | ROC-AUC CV (5-fold) | **0.9038 +/- 0.0203** | RP03 の主参照値 |
+| Python GCN | ROC-AUC CV (5-fold) | **0.8985 +/- 0.0172** | RP03 の主参照値 |
 | MATLAB DLT GCN | ROC-AUC CV (5-fold) | **0.8872 +/- 0.0151** | クロス実装確認 |
 
 ### Provenance
@@ -141,10 +156,10 @@ MATLAB で project root を CWD にし、section ごとに実行します。
 | 項目 | 出所 |
 |---|---|
 | Python 参照値 | `seed=42`, `batch_size=64`, `dropout=0.3`, `StepLR`, `n_epochs=150` |
-| MATLAB 参照値 | 前述の batch normalization 修正後に記録した結果。`metrics_matlab.json` に出力 |
+| MATLAB 参照値 | `UseBN=false`。`metrics_matlab.json` に出力 |
 | MATLAB per-fold test AUC | `0.8994 / 0.8641 / 0.8796 / 0.8962 / 0.8967` |
 
-Python 側の参照値は意図的に固定しています。後日の ad hoc rerun で近い値が出ても、この README の参照値を無条件に置き換えてはいけません。
+Python の値は R2026b の再実行（`seed=42`、torch 2.15.0、torch_geometric 2.8.1）のものです。MATLAB Online（CPU）で同じスクリプトを実行すると、Python は `0.8990 +/- 0.0170`、MATLAB は `0.8873 +/- 0.0146` でした。以前の記録（古い版のライブラリ）は `0.9038 +/- 0.0203` で、差の `-0.0053` は 1 標準偏差以内です。原因（ライブラリの版）は未確認です。
 
 ---
 
@@ -158,14 +173,14 @@ Python 側の参照値は意図的に固定しています。後日の ad hoc re
 |---|---|---|
 | ROC-AUC CV | `>= 0.85` | RP02 と同系統のデータ・split 条件を使いつつ、論文の directed MPNN との差異を見込んだ保守的閾値 |
 
-**結果**: Python GCN `0.9038`、MATLAB DLT GCN `0.8872` はともに通過。
+**結果**: Python GCN `0.8985`、MATLAB DLT GCN `0.8872` はともに通過。
 
 ### 文脈比較（reference only）
 
 | 比較 | 差分 | 解釈 |
 |---|---|---|
-| Python GCN vs RP02 LR | `-0.0105` | BBBP random 5-fold CV では実用上ほぼ同等 |
-| MATLAB DLT GCN vs Python GCN | `-0.0166` | Python 参照値の 1 標準偏差以内 |
+| Python GCN vs RP02 LR | `-0.0158` | BBBP random 5-fold CV では実用上ほぼ同等 |
+| MATLAB DLT GCN vs Python GCN | `-0.0113` | Python 参照値の 1 標準偏差以内 |
 
 ### 許容理由
 
@@ -189,7 +204,6 @@ Python 側の参照値は意図的に固定しています。後日の ad hoc re
 
 - RP03 は BBBP 上の強い GNN ベースラインを再現していますが、この random-CV 条件では「graph learning が RP02 fingerprint baseline を明確に上回る」とまでは言えません。
 - MATLAB 実装は Python 参照実装に十分近く、二つのスタック間での実装再現性は支持されます。
-- batch normalization 修正前（`2026-06-27` より前）の MATLAB run は受入根拠としては無効です。修正後の結果のみを比較に使用してください。
 
 ---
 
@@ -197,15 +211,17 @@ Python 側の参照値は意図的に固定しています。後日の ad hoc re
 
 | ファイル | 内容 |
 |---|---|
-| `README.md` | 英語版 canonical README |
-| `README.jp.md` | 日本語 companion README |
+| `README.md` | 英語版 README |
+| `README.jp.md` | この README（日本語） |
 | `rp03_gnn.m` | Python 系 orchestration |
 | `rp03_gnn_core.py` | Python GCN core |
 | `rp03_gnn_matlab.m` | MATLAB 系 orchestration |
 | `rp03_gnn_matlab_core.m` | MATLAB GCN core |
-| `diag1_matlab_forward.m` | 単分子 MATLAB forward 診断 |
-| `diag1_python_forward.py` | diag1 の Python 側 |
-| `diag3_weight_transfer.py` | batch normalization 修正の確認に使った診断 |
+| `diag1_matlab_forward.m` | 層ごとの順伝播の出力。診断用・R2026b では未再実行 |
+| `diag1_python_forward.py` | 順伝播の Python 側との比較。診断用・R2026b では未再実行 |
+| `diag3_weight_transfer.py` | MATLAB の重みを Python で推論。診断用・R2026b では未再実行 |
+| `rp03_gnn_matlab_smoke.m` | MATLAB 版の小規模な動作確認。診断用・R2026b では未再実行 |
+| `KNOWN_ISSUE.md` | MATLAB 版の既知の問題（英語） |
 | `lock_template.json` | Python 参照実装の lock schema |
 | `result/runs/<ts>/metrics.json` | Python 系 metrics（ローカル実行時出力） |
 | `result/runs/<ts>/metrics_matlab.json` | MATLAB 系 metrics（ローカル実行時出力） |

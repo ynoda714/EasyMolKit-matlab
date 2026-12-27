@@ -1,4 +1,4 @@
-﻿classdef TestIo < matlab.unittest.TestCase
+classdef TestIo < matlab.unittest.TestCase
 % TestIo  Unit tests for emk.io (readSdf, writeSdf, readSmilesList).
 %
 % Run with:
@@ -57,7 +57,7 @@
 %   writeSdf + readSdf round-trip is the primary integration test.
 %   Canonical SMILES comparison guards against atom reordering / sanitization
 %   side effects.  RDKit may re-order atoms during SDF read, so we compare
-%   via emk.mol.toSmiles() which returns canonical SMILES.
+%   via string(py.rdkit.Chem.MolToSmiles()) which returns canonical SMILES.
 %
 % ======================================================================
 
@@ -222,8 +222,8 @@
             result = emk.io.readSdf(sdfPath);
             tc.verifyEqual(numel(result), 1, "Expected 1 molecule");
             origMol   = emk.mol.fromSmiles("CCO");
-            origSmiles = emk.mol.toSmiles(origMol);
-            rtSmiles   = emk.mol.toSmiles(result{1});
+            origSmiles = string(py.rdkit.Chem.MolToSmiles(origMol));
+            rtSmiles   = string(py.rdkit.Chem.MolToSmiles(result{1}));
             tc.verifyEqual(rtSmiles, origSmiles, ...
                 "Round-trip canonical SMILES must match original (ethanol)");
         end
@@ -235,8 +235,8 @@
             result = emk.io.readSdf(sdfPath);
             tc.verifyEqual(numel(result), 1, "Expected 1 molecule");
             origMol    = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-            origSmiles  = emk.mol.toSmiles(origMol);
-            rtSmiles    = emk.mol.toSmiles(result{1});
+            origSmiles  = string(py.rdkit.Chem.MolToSmiles(origMol));
+            rtSmiles    = string(py.rdkit.Chem.MolToSmiles(result{1}));
             tc.verifyEqual(rtSmiles, origSmiles, ...
                 "Round-trip canonical SMILES must match original (aspirin)");
         end
@@ -249,8 +249,8 @@
             result = emk.io.readSdf(sdfPath);
             tc.verifyEqual(numel(result), 3, "Expected 3 molecules");
             for i = 1:3
-                orig = emk.mol.toSmiles(emk.mol.fromSmiles(origSmiles{i}));
-                rt   = emk.mol.toSmiles(result{i});
+                orig = string(py.rdkit.Chem.MolToSmiles(emk.mol.fromSmiles(origSmiles{i})));
+                rt   = string(py.rdkit.Chem.MolToSmiles(result{i}));
                 tc.verifyEqual(rt, orig, ...
                     sprintf("Round-trip SMILES must match for molecule %d", i));
             end
@@ -571,8 +571,8 @@
             txtPath  = tc.writeSmilesFile_({"CCO"});
             result   = emk.io.readSmilesList(txtPath);
             tc.verifyEqual(numel(result), 1, "Expected 1 molecule");
-            expected = emk.mol.toSmiles(emk.mol.fromSmiles("CCO"));
-            actual   = emk.mol.toSmiles(result{1});
+            expected = string(py.rdkit.Chem.MolToSmiles(emk.mol.fromSmiles("CCO")));
+            actual   = string(py.rdkit.Chem.MolToSmiles(result{1}));
             tc.verifyEqual(actual, expected, ...
                 "Canonical SMILES for ethanol must be preserved");
         end
@@ -584,8 +584,8 @@
             txtPath  = tc.writeSmilesFile_({smi});
             result   = emk.io.readSmilesList(txtPath);
             tc.verifyEqual(numel(result), 1, "Expected 1 molecule");
-            expected = emk.mol.toSmiles(emk.mol.fromSmiles(smi));
-            actual   = emk.mol.toSmiles(result{1});
+            expected = string(py.rdkit.Chem.MolToSmiles(emk.mol.fromSmiles(smi)));
+            actual   = string(py.rdkit.Chem.MolToSmiles(result{1}));
             tc.verifyEqual(actual, expected, ...
                 "Canonical SMILES for aspirin must be preserved");
         end
@@ -602,8 +602,8 @@
             result  = emk.io.readSmilesList(txtPath);
             tc.verifyEqual(numel(result), 1, ...
                 "Tab-separated name column: must parse 1 molecule");
-            expected = emk.mol.toSmiles(emk.mol.fromSmiles("CCO"));
-            actual   = emk.mol.toSmiles(result{1});
+            expected = string(py.rdkit.Chem.MolToSmiles(emk.mol.fromSmiles("CCO")));
+            actual   = string(py.rdkit.Chem.MolToSmiles(result{1}));
             tc.verifyEqual(actual, expected, ...
                 "Mol from SMILES+name line must match plain SMILES");
         end

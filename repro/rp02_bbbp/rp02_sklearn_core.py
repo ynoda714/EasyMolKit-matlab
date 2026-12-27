@@ -1,4 +1,4 @@
-"""rp02_sklearn_core.py  RP02-rev: sklearn LR baseline for BBBP (M-REPRO-AUDIT A1)
+"""rp02_sklearn_core.py  RP02-rev: sklearn LR baseline for BBBP (A1 audit)
 
 Replaces MATLAB fitclinear with sklearn LogisticRegression + nested CV.
 Motivation: A1 diagnosis showed fitclinear yields AUC ~0.019 below sklearn lbfgs
@@ -72,7 +72,7 @@ def _load_ecfp4(csv_path, radius=2, n_bits=2048):
 
 
 def _lr(C):
-    return LogisticRegression(C=C, penalty="l2", solver="lbfgs", max_iter=2000)
+    return LogisticRegression(C=C, solver="lbfgs", max_iter=2000)
 
 
 def run_rp02_sklearn(csv_path, outer_seed=42, inner_seed=7,
@@ -83,7 +83,7 @@ def run_rp02_sklearn(csv_path, outer_seed=42, inner_seed=7,
 
     Note (M1): outer_seed=42, inner_seed=7 (different values) to prevent
     correlated fold structures between the outer evaluation loop and inner C
-    selection. The historical certified run (M-REPRO-AUDIT A1, 2026-06-21)
+    selection. The historical certified run (A1 audit, 2026-06-21)
     used inner_seed=42; documented results (AUC=0.9118) reflect that run.
     New executions with inner_seed=7 will produce slightly different values.
 
@@ -191,7 +191,7 @@ def run_rp02_sklearn(csv_path, outer_seed=42, inner_seed=7,
 
 
 # ---------------------------------------------------------------------------
-# C task (M-REPRO-REFINE Phase 2): Scaffold 5-fold nested CV
+# C task (refinement phase 2): Scaffold 5-fold nested CV
 # ---------------------------------------------------------------------------
 
 def _murcko_scaffold(smi):
@@ -360,6 +360,98 @@ def run_rp02_scaffold(csv_path, n_outer=5, n_inner=3, c_grid=None):
         }, indent=2)
 
     except Exception as exc:  # H2
+        return json.dumps({
+            "success":   False,
+            "error":     str(exc),
+            "traceback": traceback.format_exc(),
+        }, indent=2)
+
+
+# ---------------------------------------------------------------------------
+# Fixed scaffold 80/10/10 split (ADR-022): the split scheme used by the
+# MoleculeNet benchmark for BBBP (DeepChem ScaffoldSplitter). Same allocation
+# as deepchem_like_scaffold_train_valid_test_split in rp08_bace_core.py.
+# ---------------------------------------------------------------------------
+
+def deepchem_like_scaffold_split(group_keys, frac_train=0.8, frac_valid=0.1):
+    """DeepChem ScaffoldSplitter allocation. Returns {"train","valid","test"}: index lists.
+
+    Scaffold sets are sorted by (size, first index) descending and filled
+    sequentially: train until it would exceed frac_train * n, then valid until
+    it would exceed (frac_train + frac_valid) * n, and the rest goes to test.
+    A scaffold set is never split across the three parts.
+    """
+    sets = {}
+    for idx, key in enumerate(group_keys):
+        sets.setdefault(key, []).append(int(idx))
+    ordered = sorted(sets.values(), key=lambda s: (len(s), s[0]), reverse=True)
+    n = len(group_keys)
+    train_cut = frac_train * n
+    valid_cut = (frac_train + frac_valid) * n
+    out = {"train": [], "valid": [], "test": []}
+    for s in ordered:
+        if len(out["train"]) + len(s) > train_cut:
+            if len(out["train"]) + len(out["valid"]) + len(s) > valid_cut:
+                out["test"] += s
+            else:
+                out["valid"] += s
+        else:
+            out["train"] += s
+    return out
+
+
+def run_rp02_fixed_scaffold_split(csv_path, c_grid=None):
+    """Evaluate the LR baseline on the fixed scaffold 80/10/10 split.
+
+    C is chosen by AUC on the valid part. Returns the test AUC of the model
+    trained on train only and of the model refit on train+valid.
+    Python exceptions are returned as JSON {success: false} (same as the other
+    entry points in this file).
+    """
+    try:
+        if c_grid is None:
+            c_grid = _C_GRID
+        X, y, groups, n_scaffold_errors, n_unique_scaffolds = _load_ecfp4_scaffold(csv_path)
+        split = deepchem_like_scaffold_split(list(groups))
+        tr = np.array(split["train"])
+        va = np.array(split["valid"])
+        te = np.array(split["test"])
+        for name, idx in (("valid", va), ("test", te)):
+            if len(np.unique(y[idx])) < 2:
+                raise ValueError("%s part has a single class; AUC is undefined" % name)
+
+        grid, best_c, best_valid = [], None, -1.0
+        for C in c_grid:
+            with warnings.catch_warnings():
+                warnings.filterwarnings("ignore", category=ConvergenceWarning)
+                model = _lr(C).fit(X[tr], y[tr])
+            auc_v = float(roc_auc_score(y[va], model.predict_proba(X[va])[:, 1]))
+            grid.append({"C": C, "valid_auc": auc_v})
+            if auc_v > best_valid:
+                best_valid, best_c = auc_v, C
+
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", category=ConvergenceWarning)
+            m_tr = _lr(best_c).fit(X[tr], y[tr])
+            trva = np.concatenate([tr, va])
+            m_all = _lr(best_c).fit(X[trva], y[trva])
+        auc_train_only = float(roc_auc_score(y[te], m_tr.predict_proba(X[te])[:, 1]))
+        auc_refit = float(roc_auc_score(y[te], m_all.predict_proba(X[te])[:, 1]))
+
+        return json.dumps({
+            "success":                    True,
+            "n_valid":                    int(len(y)),
+            "n_unique_scaffolds":         n_unique_scaffolds,
+            "n_scaffold_errors":          n_scaffold_errors,
+            "split_sizes":                {"train": int(len(tr)), "valid": int(len(va)), "test": int(len(te))},
+            "split_pos_fraction":         {"train": float(y[tr].mean()), "valid": float(y[va].mean()), "test": float(y[te].mean())},
+            "selected_C":                 float(best_c),
+            "selected_valid_auc":         float(best_valid),
+            "valid_grid":                 grid,
+            "test_auc_train_only":        auc_train_only,
+            "test_auc_refit_train_valid": auc_refit,
+        }, indent=2)
+    except Exception as exc:
         return json.dumps({
             "success":   False,
             "error":     str(exc),

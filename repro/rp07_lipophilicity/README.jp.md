@@ -12,14 +12,21 @@
 - 代表的な検証済み run では `RMSE CV = 0.8464` で、現在の受け入れ閾値 `<= 0.90` を満たします。
 - cross-language comparison や primary-source audit は解釈には有用ですが、Wu et al. の Lipophilicity benchmark 値の歴史的コード経路を RP07 が完全に証明したとは扱いません。
 
-### Minimal Code Example
+---
+
+## Run It
+
+[セットアップ](../../docs/ja/quickstart.ja.md)の後、プロジェクトルートをカレントフォルダーにして MATLAB を開きます。
 
 ```matlab
-mdl = TreeBagger(100, XTrain, yTrain, ...
-    "Method", "regression", ...
-    "NumPredictorsToSample", round(size(XTrain, 2) / 3), ...
-    "MinLeafSize", 5);
+run("repro/rp07_lipophilicity/rp07_lipophilicity.m")
 ```
+
+| 項目 | 内容 |
+|---|---|
+| 追加ライブラリ | 基本セットアップ以外は不要 |
+| MATLAB Online（CPU のみ、2026-12-26）の実行時間 | 229 s |
+| 論文との主な違い | Random Forest と 5-fold CV。論文の最良値は XGBoost とグラフモデルのもの |
 
 ---
 
@@ -59,13 +66,13 @@ canonical スクリプトは、MoleculeNet 系の lipophilicity 基準線を次�
 
 ## Environment
 
-実行後、スクリプトは `result/runs/<timestamp>/lock_snapshot.json` にローカル環境スナップショットを書き出します。この README に出てくる `result/runs/...` は、この workspace 上のローカル実行成果物パスであり、公開リポジトリ上の固定リンクを前提にしたものではありません。
+実行後、スクリプトは `result/runs/<timestamp>/lock_snapshot.json` にローカル環境スナップショットを書き出します。`result/runs/...` はスクリプトを実行すると手元に作られる出力で、リポジトリには含まれません。
 
 | 項目 | 要件 |
 |---|---|
-| MATLAB | R2025a 以降。最新検証 run は R2026a |
-| Python | 3.10 (EasyMolKit Embedded Python) |
-| RDKit | 2022.03 以降。最新検証 run は 2024.03.6 |
+| MATLAB | R2026b（R2026b の Desktop と MATLAB Online で主スクリプトを再実行（診断スクリプトは未再実行）、2026-12。[docs/ja/repro.ja.md](../../docs/ja/repro.ja.md) 参照） |
+| Python | 3.14 (EasyMolKit Embedded Python) |
+| RDKit | 2026.09.3（EasyMolKit がセットアップする版。実測に使用） |
 | Toolbox | Statistics and Machine Learning Toolbox |
 
 ### Feature Definition
@@ -139,16 +146,14 @@ repro/rp07_lipophilicity/rp07_lipophilicity.m
 - `A -> B -> C -> D -> E` を multiple-comparison family とし、`A vs E` は endpoint summary のみとして扱います
 - seed panel には、以前の `42:51` とは別の `142:151` を使います
 
-2026-07-04 の staging refactor 後は、保存済み A-E summary を current とみなす前に `rp07_primary_source_check` の fresh rerun が必要です。
-
 ---
 
 ## Result
 
 代表的な検証済み canonical run (`2026-07-03`):
 
-- `result/runs/20260703_142150_rp07_lipophilicity/metrics.json`
-- `result/runs/20260703_142150_rp07_lipophilicity/lock_snapshot.json`
+- `result/runs/<timestamp>_rp07_lipophilicity/metrics.json`
+- `result/runs/<timestamp>_rp07_lipophilicity/lock_snapshot.json`
 
 | 指標 | 値 | 注記 |
 |---|---|---|
@@ -164,10 +169,9 @@ repro/rp07_lipophilicity/rp07_lipophilicity.m
 解釈:
 
 - canonical MATLAB 経路は、現在の RMSE ベース受け入れゲートを余裕を持って満たします。
-- この validated run は historical `R^2` gate 廃止前のものですが、現在の受け入れに使う pooled OOF RMSE 自体は変わっていません。
 - `R^2` はモデル挙動の文脈としては有用ですが、PASS/FAIL 判定には使いません。
 
-その run の検証済み実行時情報:
+2026-12 の R2026b 再実行では pooled OOF RMSE `0.846` でした（[docs/ja/repro.ja.md](../../docs/ja/repro.ja.md)）。以下の実行時情報は 2026-07-03 の run のものです:
 
 | 項目 | 値 |
 |---|---|
@@ -175,7 +179,6 @@ repro/rp07_lipophilicity/rp07_lipophilicity.m
 | MATLAB | `R2026a` |
 | Python | `3.10` |
 | RDKit | `2024.03.6` |
-| Commit | `5ad5573` |
 
 ---
 
@@ -197,8 +200,7 @@ repro/rp07_lipophilicity/rp07_lipophilicity.m
 Notes:
 
 - `R^2` は二次診断として残し、PASS/FAIL には使いません。
-- 以前の post-hoc `R^2 >= 0.45` gate は canonical acceptance から削除済みです。
-- canonical script の dataset hashing は fail-closed です。
+- スクリプトはデータセットの SHA-256 を記録し、計算できなければ停止します。基準値との照合はしません。
 
 ---
 
@@ -238,8 +240,8 @@ Notes:
 
 | ファイル | 内容 |
 |---|---|
-| `README.md` | 英語 canonical README |
-| `README.jp.md` | 日本語 companion README |
+| `README.md` | 英語版 README |
+| `README.jp.md` | この README（日本語） |
 | `rp07_lipophilicity.m` | 主再現スクリプト |
 | `r3_sklearn_rf.m` / `r3_sklearn_rf.py` | cross-language comparison diagnostic |
 | `rp07_multiseed_check.m` | multiseed robustness check |

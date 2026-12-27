@@ -1,4 +1,4 @@
-﻿function tf = hasSubstruct(mol, query)
+function tf = hasSubstruct(mol, query)
 % hasSubstruct  Test whether molecule(s) contain a substructure.
 %
 %   tf = emk.mol.hasSubstruct(mol, query)

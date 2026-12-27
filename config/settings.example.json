@@ -1,10 +1,10 @@
 {
     "_comment": "Copy this file to config/settings.json and edit as needed.",
     "_priority": "Environment variables > config/settings.json > defaults",
-    "_env_naming": "ECHEM_<SECTION>_<KEY> (e.g., ECHEM_PYTHON_VERSION=3.10)",
+    "_env_naming": "EMK_<SECTION>_<KEY> (e.g., EMK_PYTHON_EXECUTION_MODE=OutOfProcess)",
+    "_versions": "Python and RDKit versions are pinned in config/compat.json and cannot be set here",
 
     "python": {
-        "version": "3.10",
         "embedded_dir": "python_env",
         "execution_mode": "OutOfProcess",
         "proxy": "",
@@ -12,7 +12,6 @@
     },
 
     "rdkit": {
-        "version": "2024.3.6",
         "auto_init": true
     },
 
@@ -32,9 +31,15 @@
 
     "extraLibraries": {
         "_comment": "Pinned versions for Track 1 optional libraries installed via installExtra().",
-        "pubchempy": "1.0.4",
+        "pubchempy": "1.0.5",
         "mordred": "2.0.7",
-        "biopython": "1.84",
-        "torch": "2.5.0"
+        "biopython": "1.89",
+        "scipy": "1.18.1",
+        "pandas": "3.1.2",
+        "scikit_learn": "1.10.0",
+        "shap": "0.54.1",
+        "onnx": "1.24.0",
+        "onnxscript": "0.7.2",
+        "torch": "2.15.0"
     }
 }

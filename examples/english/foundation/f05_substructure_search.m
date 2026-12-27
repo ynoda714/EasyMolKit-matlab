@@ -1,244 +1,249 @@
-%[text] # F05: Substructure Search and SMARTS Patterns
-%[text] EasyMolKit Basic Tutorial — Layer 1
-%[text] 
-%[text] Wouldn't it be convenient if you could specify the structural features of a molecule directly as a search condition (query) when you want to "extract all drugs that contain carboxylic acids" or "screen only molecules that contain a benzene ring"? The language that elegantly achieves this with a single line of string is called "SMARTS." While SMILES accurately represents a specific molecule, SMARTS can describe a 'common feature or class' of molecules, such as "a group of molecules that contain carboxylic acids." Because it encodes chemists' intuition — such as benzene rings and amide bonds — directly as search queries, it is routinely used in drug discovery as a powerful filter for bulk screening of compounds with specific functional groups or for eliminating problematic structures (assay-interfering structures) that cause issues in experiments. In this script, let's explore the basics of substructure searching using SMARTS and the workflow of "PAINS filtering," which is essential in practice.
-%[text] **Learning Objectives**
-%[text] - Understand SMARTS (an extended pattern language for molecular queries)
-%[text] - Confirm if a molecule contains a substructure using `emk.mol.hasSubstruct`
-%[text] - Apply SMARTS filters to molecular datasets
-%[text] - Recognize commonly used functional group patterns \
-%[text] **Prerequisites**
-%[text] - RDKit installed (run `emk.setup.install()` once)
-%[text] - F01 to F04
-%[text] - No additional Toolbox required (works with MATLAB only) \
-%[text] Estimated time: 10–15 minutes | How to run: Execute sections one by one with Ctrl+Enter
+%[text] # F05: Find substructures -- SMARTS and PAINS
+%[text] **The question in chemistry:** "Pull out every drug that has a carboxylic acid." "Remove compounds containing structures that disturb assays." A chemist decides by looking at the structure whether a functional group is present. How can this be done automatically for thousands of compounds?
+%[text] **Computer representation:** SMARTS: a pattern language that writes a "class" of molecules. Where SMILES writes one molecule, SMARTS writes a condition such as "an oxygen carrying one hydrogen". The pattern is matched against parts of the molecular graph.
+%[text] **The idea of the check:** A pattern only tells whether it "matched"; it does not guarantee the functional group you meant. A short SMARTS also matches other, similar groups. So we (1) compare every entry with a table of answers written by a chemist, (2) cross-check with another definition (the RDKit Fragments), and (3) confirm that known PAINS structures are detected.
+%[text] **Prerequisite:** F01 completed; no extra toolbox (MATLAB only)
+%[text] **Raw RDKit calls used:** `py.rdkit.Chem.Fragments.fr_`\* (counts of functional groups as defined by RDKit; used as a check)
 %%
 %[text] ## Section 0: Setup
-%[text] Initialize the path and Python environment.
-%[text] **Always run this section first.**
-% Resolve project root (works for Desktop, MCP, and MATLAB Online)
-sDir = fileparts(mfilename('fullpath'));
-if strlength(sDir) > 0
-    addpath(genpath(fullfile(sDir, '..', '..', '..', 'src')));
-elseif ~isempty(which("logInfo"))
-    addpath(genpath(fileparts(fileparts(which("logInfo")))));
+%[text] Find the EasyMolKit root folder and move there, so the lesson runs from any folder.
+emkStarts = string({pwd, fileparts(which("logInfo"))});
+if matlab.desktop.editor.isEditorAvailable, emkStarts(end+1) = fileparts(matlab.desktop.editor.getActiveFilename); end
+for d = emkStarts
+    while ~isfolder(fullfile(d, "src", "+emk")) && d ~= fileparts(d), d = fileparts(d); end
+    if isfolder(fullfile(d, "src", "+emk")), cd(d); break; end
 end
-projectRoot = resolveProjectRoot();
-addpath(genpath(fullfile(projectRoot, 'src')));
-emk.setup.initPython(); %[output:444a3b00]
-%[text] Warm up Python/RDKit process
-mol_warmup = emk.mol.fromSmiles("C");   % Methane -- lightweight
-clear mol_warmup;
-logInfo("F05: Setup complete"); %[output:186a4c5b]
+addpath(genpath("src"));
+logSection("F05", "Section 0: Setup", "Foundation L1"); %[output:3f9c9549]
+emk.setup.initPython(); %[output:21b2db7b]
+logInfo("F05: setup complete"); %[output:45fea2a4]
 %%
-%[text] ## Section 1: What is SMARTS?
-%[text] ### **Referring to "one molecule" or "common features"**
-%[text] At first glance, both SMILES and SMARTS appear to be strings of the same alphabet, which can confuse beginners, but their roles are fundamentally different. To illustrate, SMILES is an 'address' that points to a specific house (molecule), such as "123 Main Street, Springfield." In contrast, SMARTS serves as a 'search condition' that captures all properties that match the criteria, such as "a house with a red roof, two stories, and a garden."
-%[text] For example, writing `"C"` in SMILES represents the specific molecule known as "methane," while writing `[#6]` in SMARTS means that it matches any molecule containing at least one carbon atom (atomic number 6), whether it be methane, aspirin, or DNA. This powerful pattern matching mechanism allows us to find "specific frameworks" like a puzzle within complex structures.
-%[text] **Main differences from SMILES:**
-%[text] - Wildcards are usable: `[#6]` = any carbon, `[*]` = any atom
-%[text] - Bond types can be specified: `-` single bond, `=` double bond, `:` aromatic bond
-%[text] - Logical operators: `[#6,#7]` = carbon OR nitrogen \
-%[text] **Commonly used SMARTS patterns:**
-%[text] - `c1ccccc1` — Aromatic benzene ring
-%[text] - `[OH]` — Hydroxyl group (-OH)
-%[text] - `[NH2]` — Primary amine
-%[text] - `C(=O)[OH]` — Carboxylic acid
-%[text] - `C(=O)[O]` — Ester or acid
-%[text] - `C(=O)[N]` — Amide
-%[text] - `[F,Cl,Br,I]` — Any halogen \
-%%
-%[text] ## Section 2: Basic Substructure Check
-%[text] ### **Check if "that framework" is hidden within the molecule**
-%[text] The core function for performing substructure searches in EasyMolKit is `emk.mol.hasSubstruct`. Its usage is very intuitive; you simply pass the molecule (or an array of multiple molecules) you want to investigate and the SMARTS string that serves as the condition to this function. If it matches the condition, it returns `true` (1), and if not, it returns `false` (0). First, let's have the computer determine whether the familiar aspirin contains a "benzene ring (SMARTS: `c1ccccc1`)."
-%[text] Using `emk.mol.hasSubstruct(mol, query)`, you can check if the molecule contains the query substructure with `true`/`false`. The query can be specified as a SMARTS string or a SMILES string.
-mol_aspirin     = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-mol_benzene     = emk.mol.fromSmiles("c1ccccc1");
-mol_ethanol     = emk.mol.fromSmiles("CCO");
-mol_caffeine    = emk.mol.fromSmiles("CN1C=NC2=C1C(=O)N(C(=O)N2C)C");
-mol_acetaminophen = emk.mol.fromSmiles("CC(=O)NC1=CC=C(C=C1)O");
-%[text] Does aspirin contain a benzene ring?
-has_ring = emk.mol.hasSubstruct(mol_aspirin, "c1ccccc1");
-logInfo("Aspirin contains a benzene ring: %d", has_ring); %[output:42b5f0c9]
-%[text] Does ethanol contain a benzene ring?
-no_ring = emk.mol.hasSubstruct(mol_ethanol, "c1ccccc1");
-logInfo("Ethanol contains a benzene ring: %d", no_ring); %[output:65242d3e]
-%[text] Does aspirin have a carboxylic acid?
-has_cooh = emk.mol.hasSubstruct(mol_aspirin, "C(=O)[OH]");
-logInfo("Aspirin contains -COOH: %d", has_cooh); %[output:8b36612b]
-%[text] Does acetaminophen have an amide?
-has_amide = emk.mol.hasSubstruct(mol_acetaminophen, "C(=O)[NH]");
-logInfo("Acetaminophen contains an amide: %d", has_amide); %[output:50c7289a]
-%[text] 
-%[text] **✏️ Try It 1 — Test SMARTS with caffeine**
-%[text] Let's check if caffeine (`"CN1C=NC2=C1C(=O)N(C(=O)N2C)C"`) contains the following substructures.
-%[text] - (a) Any nitrogen atom: `"[#7]"`
-%[text] - (b) Ketone group: `"[C](=O)[#6]"`
-%[text] - (c) Hydroxyl group: `"[OH]"` \
-%[text] (a) will be `true`, while (b) and (c) will be `false`. Let's think about why (b) is `false`.
-%[text] Hint: The C=O group in caffeine is an amide/imide carbonyl, bonded to nitrogen (N) rather than carbon. Try `"[C](=O)[N]"`.
-% ... (let's write code here)
-%%
-%[text] ## Section 3: Batch Substructure Screening
-%[text] ### **Extract target molecules from accumulated data**
-%[text] The great thing about `emk.mol.hasSubstruct` is that it can take not just a single molecule but an entire "cell array" containing multiple molecules (batch processing). When you pass a list of molecules to the function, it returns the results of whether each molecule meets the condition as a logical array in MATLAB in one go.
-%[text] Using this, you can automatically filter out only those compounds that have hydroxyl groups (`[OH]`) from "the 10 compounds at hand" without writing a loop (for loop). By using the returned logical array directly as MATLAB indices (logical indices), you can write clean code to extract only the molecules that match the condition.
-%[text] By passing a cell array of Mol objects to `emk.mol.hasSubstruct`, you can scan the entire dataset in a single call. The result is returned as a logical row vector indicating where the substructure exists as `true`.
-mols  = {mol_aspirin, mol_benzene, mol_ethanol, mol_caffeine, mol_acetaminophen};
-names = {"Aspirin", "Benzene", "Ethanol", "Caffeine", "Acetaminophen"};
-
-% Note: "c1ccccc1" matches benzene (6-membered all-carbon aromatic ring) only.
-% Heterocyclic aromatics (pyridine, imidazole...) are NOT detected by this SMARTS.
-% Caffeine has imidazole/pyrimidine rings so its benzene ring result is false -- expected.
-patterns = struct( ...
-    "description", {"Benzene ring", "Carboxylic acid", "Hydroxyl (-OH)", ...
-                    "Amide (-CONH)", "Nitrogen atom"}, ...
-    "smarts",      {"c1ccccc1", "C(=O)[OH]", "[OH]", "C(=O)[N]", "[#7]"} ...
-);
-
-hit_mat   = false(numel(patterns), numel(mols));
-for i = 1:numel(patterns)
-    hit_mat(i, :) = emk.mol.hasSubstruct(mols, patterns(i).smarts);
+%[text] ## Section 1: Find functional groups with SMARTS and compare with answers written by hand
+logSection("F05", "Section 1: SMARTS and hand-written answers", "Foundation L1"); %[output:47e4a4f2]
+%[text] **Meaning in chemistry:** alcohol, phenol, carboxylic acid, amide, amine. A person can tell them apart from the structure.
+%[text] **Computer representation:** SMARTS. \[CX4\] means "a carbon with 4 connections", \[OX2H\] "an oxygen with 2 connections, one of them a hydrogen", and \[NX3;H2,H1;!\\$(NC=O)\] "a nitrogen with 3 connections and one or two hydrogens that is not attached to a carbonyl". `emk.mol.hasSubstruct`(molecule, pattern) returns true if the molecule contains it. Pass a cell array of molecules to test them all at once.
+%[text] **Check:** compare every entry of the 5 molecules x 6 patterns table with answers written by hand from the structures.
+names = ["ethanol", "benzene", "aspirin", "caffeine", "acetaminophen"];
+smiles = ["CCO", "c1ccccc1", "CC(=O)Oc1ccccc1C(=O)O", "CN1C=NC2=C1C(=O)N(C(=O)N2C)C", "CC(=O)Nc1ccc(O)cc1"];
+nMol = numel(names);
+mols = cell(1, nMol);
+for i = 1:nMol
+    mols{i} = emk.mol.fromSmiles(smiles(i));
 end
-col_names = ["Aspirin", "Benzene", "Ethanol", "Caffeine", "Acetaminophen"];
-row_names = string({patterns.description})';
-fg_tbl    = array2table(hit_mat, "VariableNames", col_names, "RowNames", row_names);
-logInfo("Functional group screening results:"); %[output:24f38584]
-disp(fg_tbl); %[output:08a7c914]
-%%
-%[text] ## Section 4: PAINS Filtering
-%[text] ### **Detecting Problematic Compounds with PAINS SMARTS Filters**
-%[text] Throughout the history of drug discovery, many compounds appeared highly active in cell-based assays only to turn out as false positives — not because they were truly effective, but because they interfered with assay signals or measurement instruments. These problematic substructures are referred to as **PAINS (Pan-Assay Interference Compounds)**.
-%[text] In actual drug discovery projects, to avoid wasting experimental resources, it has become standard practice to apply a "PAINS SMARTS filter" early in the workflow, discarding these compounds before they reach costly in vitro testing. The following code identifies whether the compounds at hand are likely to cause assay interference using SMARTS patterns that capture representative problematic scaffolds such as "quinone frameworks" and "azo dye structures."
-%[text] The true value of the SMARTS language lies not just in stringing together element symbols but in its advanced expressiveness that allows for precise specification of the "state" of atoms. For example, `[OH]` strictly refers to a "hydroxyl group" where hydrogen is directly attached to oxygen, and writing `C(=O)[OH]` can target the clean structure of a "carboxylic acid."
-%[text] Furthermore, using a comma `,` within square brackets means "or (OR)." For example, writing `[F,Cl,Br,I]` means a query for "any of fluorine, chlorine, bromine, or iodine (i.e., any halogen)." Additionally, by using a sharp symbol and atomic number like `#7` instead of element symbols, you can specify "all nitrogen atoms" regardless of whether they are aromatic (lowercase `n`) or aliphatic (uppercase `N`). By combining these symbols, you can pinpoint even the most complex blends of functional groups.
-%[text] The accompanying `pains.csv` contains SMARTS patterns from Baell & Holloway 2010.
-% NOTE: NumHeaderLines=1, VariableNamesLine=1 must be specified explicitly because
-% SMARTS patterns contain commas inside quoted fields which confuse MATLAB's
-% auto-detection (detectImportOptions infers 13 columns instead of 4).
-pains_data = readtable("data/list/pains.csv", TextType="string", ...
-    Delimiter=",", NumHeaderLines=1, VariableNamesLine=1);
-logInfo("Loaded %d PAINS SMARTS patterns", height(pains_data)); %[output:48b4b33e]
-pains_smarts = pains_data.SMARTS;   % SMARTS column by name (robust vs column-index)
-
-%[text] Test molecules
-test_smiles = ["CCO",                             % Ethanol -- clean
-               "CC(=O)Oc1ccccc1C(=O)O",          % Aspirin -- clean
-               "O=C1C=C(O)C(=CC1=O)c1ccccc1",    % Quinone (known PAINS)
-               "c1ccc(cc1)N=Nc2ccccc2"];          % Azo dye (known PAINS)
-test_names  = ["Ethanol", "Aspirin", "Quinone", "Azo dye"];
-
-%[text] **Note (Performance)**: This loop makes `numel(test_smiles) × n_patterns` individual IPC calls. The total of 480 patterns × 4 molecules = about 60 seconds (due to Python IPC overhead). For large-scale PAINS filtering, consider using cell array batch calls or SMARTS OR combinations for speedup.
-logInfo("--- PAINS Screening (Total %d Patterns) ---", height(pains_data)); %[output:65443a13]
-n_patterns = height(pains_data);   % Use all 480 patterns (quinone matches row 205, azo matches row 469)
-
-for i = 1:numel(test_smiles) %[output:group:84d44a38]
-    if ~emk.mol.isValid(test_smiles(i)); continue; end
-    mol  = emk.mol.fromSmiles(test_smiles(i));
-    hits = 0;
-    for p = 1:n_patterns
-        if emk.mol.hasSubstruct(mol, pains_smarts(p))
-            hits = hits + 1;
-        end
-    end
-    status = "Clean";
-    if hits > 0; status = sprintf("PAINS (%d hits)", hits); end
-    logInfo("  %-14s  %s", test_names(i), status); %[output:2f7f2809]
-end %[output:group:84d44a38]
-%%
-%[text] ## Section 5: Build Custom Functional Group Table
-%[text] ### **Building a Custom Functional Group Detection Table**
-%[text] The SMARTS-based approach demonstrated above can be applied to any molecular dataset. Here, we scan the `everyday_chemicals` dataset against five common functional group patterns to produce a presence/absence table. This structural summary is useful for exploratory analysis and for quickly characterizing the chemical diversity of a compound collection.
-data = readtable("data/list/everyday_chemicals.csv", TextType="string");
-fg_patterns = {"c1ccccc1", "[OH]", "C(=O)[OH]", "[NH,NH2]", "[C](=O)[N]"};
-fg_names    = ["Benzene ring", "Hydroxyl", "Carboxylic acid", "Amine", "Amide"];
-
-n = height(data);
-fg_matrix = false(n, numel(fg_patterns));
-
-for i = 1:n    if ~emk.mol.isValid(data.SMILES(i)); continue; end
-    mol = emk.mol.fromSmiles(data.SMILES(i));
-    for p = 1:numel(fg_patterns)
-        fg_matrix(i, p) = emk.mol.hasSubstruct(mol, fg_patterns{p});
-    end
+patNames = ["ring", "alcohol", "phenol", "acid", "amide", "amine"];
+patSmarts = ["c1ccccc1", "[CX4][OX2H]", "c[OX2H]", "[CX3](=O)[OX2H]", "[CX3](=O)[NX3]", "[NX3;H2,H1;!$(NC=O)]"];
+%[text] Hand-written answers (rows: patterns; columns: ethanol, benzene, aspirin, caffeine, acetaminophen)
+expected = logical([ ...
+    0 1 1 0 1; ...   % benzene ring
+    1 0 0 0 0; ...   % alcoholic OH (ethanol)
+    0 0 0 0 1; ...   % phenolic OH (acetaminophen)
+    0 0 1 0 0; ...   % carboxylic acid (aspirin)
+    0 0 0 0 1; ...   % amide (acetaminophen; the ring carbonyls of caffeine are aromatic, so uppercase C does not match)
+    0 0 0 0 0]);     % primary or secondary amine (none)
+hit = false(numel(patSmarts), nMol);
+for p = 1:numel(patSmarts)
+    hit(p, :) = emk.mol.hasSubstruct(mols, patSmarts(p));
 end
-
-fg_tbl = array2table(fg_matrix, "VariableNames", fg_names);
-fg_tbl.Name = data.CommonName;
-fg_tbl = movevars(fg_tbl, "Name", "Before", "Benzene ring");
-disp(fg_tbl); %[output:18f19cfe]
-%[text] **✏️ Try It 2 — Add a Halogen Column**
-%[text] Use the SMARTS `"[F,Cl,Br,I]"` to add a `"Halogen"` column to `fg_tbl`.
-%[text] Which everyday chemicals contain halogen atoms?
-%[text] Hint: Add a new entry to `fg_patterns` and `fg_names`, then rerun Section 5 from the top.
-% ... (Let's write code here)
+disp(array2table(hit, VariableNames=names, RowNames=patNames)); %[output:59e3f6d3]
+if ~isequal(hit, expected)
+    error("f05:handTable", "The SMARTS results differ from the hand-written answers");
+end
+logInfo("Check 1: the results for 6 patterns x %d molecules all match the hand-written answers", nMol); %[output:07dae690]
+%%
+%[text] ## Section 2: The pitfall of short SMARTS
+logSection("F05", "Section 2: The pitfall of short SMARTS", "Foundation L1"); %[output:5c88d013]
+%[text] The short patterns often printed in textbooks also match groups you did not intend. "\[OH\]": meant to find hydroxyl groups, it also matches the OH of a carboxylic acid. "\[NH,NH2\]": meant to find amines, it also matches the N-H of an amide.
+%[text] The precise patterns above avoid this by adding conditions such as "the type of carbon" and "not attached to a carbonyl".
+naiveSmarts = ["[OH]", "[NH,NH2]"];
+naiveHit = false(numel(naiveSmarts), nMol);
+for p = 1:numel(naiveSmarts)
+    naiveHit(p, :) = emk.mol.hasSubstruct(mols, naiveSmarts(p));
+end
+disp(array2table(naiveHit, VariableNames=names, RowNames=naiveSmarts)); %[output:44cdab99]
+aspirinIdx = find(names == "aspirin");
+acetIdx = find(names == "acetaminophen");
+if ~(naiveHit(1, aspirinIdx) && naiveHit(2, acetIdx))
+    error("f05:pitfall", "The expected pitfall was not reproduced");
+end
+logInfo("Check 2: [OH] matches aspirin (an acid) and [NH,NH2] matches acetaminophen (an amide). The precise patterns do not"); %[output:6b10808f]
+%%
+%[text] ## Section 3: Cross-check with another definition
+logSection("F05", "Section 3: Cross-check with the RDKit Fragments", "Foundation L1"); %[output:704b74b4]
+%[text] The hand-written answers cover only 5 molecules. To check on more molecules, compare with another definition.
+%[text] Fragments.fr\_\* of RDKit returns the number of functional groups as RDKit itself defines them (cookbook section 9).
+%[text] For the 30 everyday chemicals and the 200 FDA-approved drugs, count how often a pattern match agrees with "fr\_\* is 1 or more".
+%[text] Rows that disagree reflect a difference in definition. Look at the names and judge for yourself which is closer to what you meant.
+ev = readtable("data/list/everyday_chemicals.csv", TextType="string");
+fda = readtable("data/list/fda_drugs.csv", TextType="string");
+allNames = [ev.CommonName; fda.Name]';
+allSmiles = [ev.SMILES; fda.SMILES]';
+nAll = numel(allSmiles);
+allMols = cell(1, nAll);
+for i = 1:nAll
+    allMols{i} = emk.mol.fromSmiles(allSmiles(i));
+end
+logInfo("Read %d everyday chemicals and %d FDA-approved drugs, %d molecules in total", height(ev), height(fda), nAll); %[output:8b3e3cd0]
+frCount = { ...
+    @(m) double(py.rdkit.Chem.Fragments.fr_Al_OH(m)), ...
+    @(m) double(py.rdkit.Chem.Fragments.fr_Ar_OH(m)), ...
+    @(m) double(py.rdkit.Chem.Fragments.fr_COO(m)), ...
+    @(m) double(py.rdkit.Chem.Fragments.fr_amide(m))};
+cmpIdx = [2 3 4 5];   % alcohol, phenol, carboxylic acid, amide
+cmpNames = ["alcohol", "phenol", "acid", "amide"];
+nDisagree = zeros(1, numel(cmpIdx));
+for k = 1:numel(cmpIdx) %[output:group:3f683c1f]
+    mine = emk.mol.hasSubstruct(allMols, patSmarts(cmpIdx(k)));
+    ref = cellfun(frCount{k}, allMols) > 0;
+    nDisagree(k) = sum(mine ~= ref);
+    logInfo("  %-8s  agree %d / %d, disagree %d: %s", cmpNames(k), sum(mine == ref), nAll, nDisagree(k), ... %[output:1888f416]
+        strjoin(allNames(mine ~= ref), ", ")); %[output:1888f416]
+end %[output:group:3f683c1f]
+if any(nDisagree > 0.02 * nAll)
+    error("f05:fragmentsMatch", "Too many disagreements with the RDKit definitions");
+end
+logInfo("Check 3: for 4 functional groups the results agree with the RDKit Fragments at 98%% or more"); %[output:785a2269]
+naiveOh = emk.mol.hasSubstruct(allMols, "[OH]");
+refinedOh = emk.mol.hasSubstruct(allMols, patSmarts(2)) | emk.mol.hasSubstruct(allMols, patSmarts(3));
+logInfo("Molecules containing a hydroxyl group: %d with [OH], %d limited to alcohols and phenols (the difference is OH of carboxylic acids and others)", ... %[output:group:5766e1fc] %[output:814da6c5]
+    sum(naiveOh), sum(refinedOh)); %[output:group:5766e1fc] %[output:814da6c5]
+if sum(refinedOh) > sum(naiveOh)
+    error("f05:refinedBound", "The precise patterns matched more molecules");
+end
+%[text] **An example of disagreement:** the carboxylic acid pattern does not match a salt (carboxylate). fr\_COO also matches salts.
+%%
+%[text] ## Section 4: Apply a pattern to many molecules
+logSection("F05", "Section 4: Many molecules", "Foundation L1"); %[output:92cd217d]
+%[text] When you pass a cell array of molecules, the SMARTS is parsed (MolFromSmarts) only once.
+%[text] The match itself calls Python once per molecule, so the number of round trips equals the number of molecules (see S03 Section 5). This is still less wasteful than passing the SMARTS each time inside a loop.
+%[text] **Example:** the proportion of drugs with a carboxylic acid among the 200 FDA-approved drugs.
+fdaMols = allMols(height(ev) + 1:end);
+isAcid = emk.mol.hasSubstruct(fdaMols, patSmarts(4));
+nAcid = sum(isAcid);
+if numel(isAcid) ~= height(fda)
+    error("f05:batchShape", "The length of the batch search result differs from the number of molecules");
+end
+logInfo("FDA-approved drugs with a carboxylic acid: %d / %d (%.0f%%)", nAcid, height(fda), 100 * nAcid / height(fda)); %[output:1e043ae1]
+logInfo("  examples: %s", strjoin(fda.Name(find(isAcid, 5)), ", ")); %[output:4d631472]
+%%
+%[text] ## Section 5: PAINS -- structures that disturb assays
+logSection("F05", "Section 5: PAINS", "Foundation L1"); %[output:7a107f96]
+%[text] **Meaning in chemistry:** PAINS (Pan-Assay Interference Compounds) are a family of structures that give false positives in biochemical assays through redox activity, aggregation and so on (Baell & Holloway 2010). Remove them from hit candidates or handle them with care.
+%[text] **Computer representation:** a collection of several hundred SMARTS (the RDKit FilterCatalog). `emk.filter.pains` adds the columns HasPains, NumPainsAlerts and PainsAlerts to a table of molecules. You do not have to run the patterns one by one.
+%[text] **Check:** known PAINS structures (a quinone, an azo compound) are detected, and ethanol and aspirin are not.
+testSmiles = ["CCO", "O=C1C=C(O)C(=CC1=O)c1ccccc1", "c1ccc(cc1)N=Nc2ccccc2", "CC(=O)Oc1ccccc1C(=O)O"];
+testNames = ["ethanol", "quinone", "azo", "aspirin"];
+painsExpected = [false true true false];
+testMols = cell(1, numel(testSmiles));
+for i = 1:numel(testSmiles)
+    testMols{i} = emk.mol.fromSmiles(testSmiles(i));
+end
+painsTbl = emk.filter.pains(emk.mol.toTable(testMols)); %[output:0b491baf]
+disp(table(testNames', painsTbl.HasPains, painsTbl.PainsAlerts, VariableNames=["Name", "HasPains", "Alerts"])); %[output:93df777a]
+if ~isequal(painsTbl.HasPains', painsExpected)
+    error("f05:painsKnown", "The detection of known PAINS structures is not as expected");
+end
+logInfo("Check 4: the quinone and the azo compound are detected; ethanol and aspirin are not"); %[output:625456ee]
+fdaPains = emk.filter.pains(emk.mol.toTable(fdaMols)); %[output:0b338e0a]
+if ~isequal(fdaPains.HasPains, fdaPains.NumPainsAlerts > 0)
+    error("f05:painsConsistent", "HasPains and NumPainsAlerts contradict each other");
+end
+nPains = sum(fdaPains.HasPains);
+logInfo("Of %d FDA-approved drugs, %d raise a PAINS alert (%.0f%%)", height(fda), nPains, 100 * nPains / height(fda)); %[output:5b38f46f]
+%[text] **How to read:** some compounds with alerts have become approved drugs. PAINS is a mark saying "handle with care", not an order to reject.
 %%
 %[text] ## Section 6: Summary
-%[text] A summary of the substructure search API learned in this tutorial and SMARTS quick reference for common practical use.
-%[text] Key API learned in this section:
-%[text] - `emk.mol.hasSubstruct(mol, "c1ccccc1")` — Single Mol, SMARTS query
-%[text] - `emk.mol.hasSubstruct(mols, "[OH]")` — Cell array, batch mode \
-%[text] **SMARTS Quick Reference:**
-%[text]     Benzene ring    : `c1ccccc1`  (6-membered all-carbon aromatic ring only; heterocyclic aromatics not detected)
-%[text]     Hydroxyl        : `[OH]`
-%[text]     Carboxylic acid : `C(=O)[OH]`
-%[text]     Amine (1/2)     : `[NH,NH2]`
-%[text]     Amide           : `C(=O)[N]`
-%[text]     Any halogen     : `[F,Cl,Br,I]`
-%[text]     Any nitrogen    : `[#7]`
-%[text]     Any carbon      : `[#6]`
-%[text] 
-%[text] **In next F06**, we will learn how to read and write molecular files (SDF and SMILES lists).
-%[text] You will be able to import and export multiple molecules at once.
-%%
-%[text] ## Exercises
-%[text] Try to solve each exercise before referring to `answers/f05_answers.m`.
-%[text] 
-%[text] **E1.** Write a script that takes a SMILES string and displays a human-readable summary of the functional groups it contains.
-%[text] Target functional groups: aromatic ring, hydroxyl, carboxylic acid, amine, amide,
-%[text] halogen, ketone (`"C(=O)[#6]"`).
-%[text] Test with Nicotine `"CN1CCC[C@H]1C2=CN=CC=C2"` and Morphine
-%[text] `"OC1=CC2=C(CC3N(CC23)CC4=CC=CC=C14)C=C1"`.
-%[text] 
+logSection("F05", "Section 6: Summary", "Foundation L1"); %[output:64c30e28]
+logInfo("1. SMARTS is a pattern that writes a class of molecules. Short patterns also match other groups, so add conditions to make them precise."); %[output:906f4689]
+logInfo("2. Check results twice: against answers written by hand and against another definition (Fragments). Read disagreements as differences in definition."); %[output:420c4c54]
+logInfo("3. Pass a cell array of molecules to test them all at once. For many molecules this is faster than a loop."); %[output:83b8a069]
+logInfo("4. emk.filter.pains adds PAINS to a table. An alert is a mark saying 'handle with care'."); %[output:367cbdb7]
 
 %[appendix]{"version":"1.0"}
 %---
 %[metadata:view]
-%   data: {"layout":"inline","rightPanelPercent":40}
+%   data: {"layout":"inline"}
 %---
-%[output:444a3b00]
-%   data: {"dataType":"text","outputData":{"text":"[09:36:34][INFO]  initPython: Python 3.10 already active (Status: Loaded) -- skipping.\n","truncated":false}}
+%[output:3f9c9549]
+%   data: {"dataType":"text","outputData":{"text":"[08:55:26][INFO]  --- F05 | Section 0: Setup  [Foundation L1] ---\n","truncated":false}}
 %---
-%[output:186a4c5b]
-%   data: {"dataType":"text","outputData":{"text":"[09:36:34][INFO]  F05: Setup complete\n","truncated":false}}
+%[output:21b2db7b]
+%   data: {"dataType":"text","outputData":{"text":"[08:55:26][INFO]  initPython: Python 3.14 already active (Status: Loaded) -- skipping.\n","truncated":false}}
 %---
-%[output:42b5f0c9]
-%   data: {"dataType":"text","outputData":{"text":"[09:36:34][INFO]  Aspirin contains a benzene ring: 1\n","truncated":false}}
+%[output:45fea2a4]
+%   data: {"dataType":"text","outputData":{"text":"[08:55:26][INFO]  F05: setup complete\n","truncated":false}}
 %---
-%[output:65242d3e]
-%   data: {"dataType":"text","outputData":{"text":"[09:36:34][INFO]  Ethanol contains a benzene ring: 0\n","truncated":false}}
+%[output:47e4a4f2]
+%   data: {"dataType":"text","outputData":{"text":"[08:55:26][INFO]  --- F05 | Section 1: SMARTS and hand-written answers  [Foundation L1] ---\n","truncated":false}}
 %---
-%[output:8b36612b]
-%   data: {"dataType":"text","outputData":{"text":"[09:36:34][INFO]  Aspirin contains -COOH: 1\n","truncated":false}}
+%[output:59e3f6d3]
+%   data: {"dataType":"text","outputData":{"text":"               ethanol    benzene    aspirin    caffeine    acetaminophen\n               _______    _______    _______    ________    _____________\n\n    ring        false      true       true       false          true     \n    alcohol     true       false      false      false          false    \n    phenol      false      false      false      false          true     \n    acid        false      false      true       false          false    \n    amide       false      false      false      false          true     \n    amine       false      false      false      false          false    \n\n","truncated":false}}
 %---
-%[output:50c7289a]
-%   data: {"dataType":"text","outputData":{"text":"[09:36:34][INFO]  Acetaminophen contains an amide: 1\n","truncated":false}}
+%[output:07dae690]
+%   data: {"dataType":"text","outputData":{"text":"[08:55:26][INFO]  Check 1: the results for 6 patterns x 5 molecules all match the hand-written answers\n","truncated":false}}
 %---
-%[output:24f38584]
-%   data: {"dataType":"text","outputData":{"text":"[09:36:34][INFO]  Functional group screening results:\n","truncated":false}}
+%[output:5c88d013]
+%   data: {"dataType":"text","outputData":{"text":"[08:55:26][INFO]  --- F05 | Section 2: The pitfall of short SMARTS  [Foundation L1] ---\n","truncated":false}}
 %---
-%[output:08a7c914]
-%   data: {"dataType":"text","outputData":{"text":"                       Aspirin    Benzene    Ethanol    Caffeine    Acetaminophen\n                       _______    _______    _______    ________    _____________\n\n    Benzene ring        true       true       false      false          true     \n    Carboxylic acid     true       false      false      false          false    \n    Hydroxyl (-OH)      true       false      true       false          true     \n    Amide (-CONH)       false      false      false      false          true     \n    Nitrogen atom       false      false      false      true           true     \n\n","truncated":false}}
+%[output:44cdab99]
+%   data: {"dataType":"text","outputData":{"text":"                ethanol    benzene    aspirin    caffeine    acetaminophen\n                _______    _______    _______    ________    _____________\n\n    [OH]         true       false      true       false          true     \n    [NH,NH2]     false      false      false      false          true     \n\n","truncated":false}}
 %---
-%[output:48b4b33e]
-%   data: {"dataType":"text","outputData":{"text":"[09:36:34][INFO]  Loaded 479 PAINS SMARTS patterns\n","truncated":false}}
+%[output:6b10808f]
+%   data: {"dataType":"text","outputData":{"text":"[08:55:26][INFO]  Check 2: [OH] matches aspirin (an acid) and [NH,NH2] matches acetaminophen (an amide). The precise patterns do not\n","truncated":false}}
 %---
-%[output:65443a13]
-%   data: {"dataType":"text","outputData":{"text":"[09:36:34][INFO]  --- PAINS Screening (Total 479 Patterns) ---\n","truncated":false}}
+%[output:704b74b4]
+%   data: {"dataType":"text","outputData":{"text":"[08:55:26][INFO]  --- F05 | Section 3: Cross-check with the RDKit Fragments  [Foundation L1] ---\n","truncated":false}}
 %---
-%[output:2f7f2809]
-%   data: {"dataType":"text","outputData":{"text":"[09:36:42][INFO]    Ethanol         Clean\n[09:36:50][INFO]    Aspirin         Clean\n[09:36:58][INFO]    Quinone         PAINS (2 hits)\n[09:37:05][INFO]    Azo dye         PAINS (1 hits)\n","truncated":false}}
+%[output:8b3e3cd0]
+%   data: {"dataType":"text","outputData":{"text":"[08:55:35][INFO]  Read 30 everyday chemicals and 200 FDA-approved drugs, 230 molecules in total\n","truncated":false}}
 %---
-%[output:18f19cfe]
-%   data: {"dataType":"text","outputData":{"text":"          Name          Benzene ring    Hydroxyl    Carboxylic acid    Amine    Amide\n    ________________    ____________    ________    _______________    _____    _____\n\n    \"caffeine\"             false         false           false         false    false\n    \"nicotine\"             false         false           false         false    false\n    \"theobromine\"          false         false           false         false    false\n    \"aspirin\"              true          true            true          false    false\n    \"acetaminophen\"        true          true            false         true     true \n    \"ibuprofen\"            true          true            true          false    false\n    \"salicylic acid\"       true          true            true          false    false\n    \"ethanol\"              false         true            false         false    false\n    \"methanol\"             false         true            false         false    false\n    \"isopropanol\"          false         true            false         false    false\n    \"acetone\"              false         false           false         false    false\n    \"glycerol\"             false         true            false         false    false\n    \"sucrose\"              false         true            false         false    false\n    \"glucose\"              false         true            false         false    false\n    \"fructose\"             false         true            false         false    false\n    \"acetic acid\"          false         true            true          false    false\n    \"citric acid\"          false         true            true          false    false\n    \"lactic acid\"          false         true            true          false    false\n    \"benzoic acid\"         true          true            true          false    false\n    \"formic acid\"          false         true            true          false    false\n    \"vanillin\"             true          true            false         false    false\n    \"capsaicin\"            true          true            false         true     true \n    \"menthol\"              false         true            false         false    false\n    \"limonene\"             false         false           false         false    false\n    \"eugenol\"              true          true            false         false    false\n    \"benzaldehyde\"         true          false           false         false    false\n    \"linalool\"             false         true            false         false    false\n    \"ascorbic acid\"        false         true            false         false    false\n    \"urea\"                 false         false           false         true     true \n    \"carvone\"              false         false           false         false    false\n\n","truncated":false}}
+%[output:1888f416]
+%   data: {"dataType":"text","outputData":{"text":"[08:55:42][INFO]    alcohol   agree 229 \/ 230, disagree 1: PIROXICAM\n[08:55:50][INFO]    phenol    agree 230 \/ 230, disagree 0: \n[08:55:57][INFO]    acid      agree 227 \/ 230, disagree 3: formic acid, VALPROATE SODIUM, CROMOLYN SODIUM\n[08:56:04][INFO]    amide     agree 229 \/ 230, disagree 1: METHAZOLAMIDE\n","truncated":false}}
+%---
+%[output:785a2269]
+%   data: {"dataType":"text","outputData":{"text":"[08:56:04][INFO]  Check 3: for 4 functional groups the results agree with the RDKit Fragments at 98% or more\n","truncated":false}}
+%---
+%[output:814da6c5]
+%   data: {"dataType":"text","outputData":{"text":"[08:56:09][INFO]  Molecules containing a hydroxyl group: 116 with [OH], 70 limited to alcohols and phenols (the difference is OH of carboxylic acids and others)\n","truncated":false}}
+%---
+%[output:92cd217d]
+%   data: {"dataType":"text","outputData":{"text":"[08:56:09][INFO]  --- F05 | Section 4: Many molecules  [Foundation L1] ---\n","truncated":false}}
+%---
+%[output:1e043ae1]
+%   data: {"dataType":"text","outputData":{"text":"[08:56:11][INFO]  FDA-approved drugs with a carboxylic acid: 44 \/ 200 (22%)\n","truncated":false}}
+%---
+%[output:4d631472]
+%   data: {"dataType":"text","outputData":{"text":"[08:56:11][INFO]    examples: OFLOXACIN, NALIDIXIC ACID, INDOMETHACIN, SULBACTAM, TAZOBACTAM\n","truncated":false}}
+%---
+%[output:7a107f96]
+%   data: {"dataType":"text","outputData":{"text":"[08:56:11][INFO]  --- F05 | Section 5: PAINS  [Foundation L1] ---\n","truncated":false}}
+%---
+%[output:0b491baf]
+%   data: {"dataType":"text","outputData":{"text":"[08:56:12][INFO]  pains: 2 \/ 4 row(s) have PAINS alerts\n","truncated":false}}
+%---
+%[output:93df777a]
+%   data: {"dataType":"text","outputData":{"text":"      Name       HasPains                 Alerts             \n    _________    ________    ________________________________\n\n    \"ethanol\"     false      \"\"                              \n    \"quinone\"     true       \"quinone_D(2), imine_one_A(321)\"\n    \"azo\"         true       \"azo_A(324)\"                    \n    \"aspirin\"     false      \"\"                              \n\n","truncated":false}}
+%---
+%[output:625456ee]
+%   data: {"dataType":"text","outputData":{"text":"[08:56:12][INFO]  Check 4: the quinone and the azo compound are detected; ethanol and aspirin are not\n","truncated":false}}
+%---
+%[output:0b338e0a]
+%   data: {"dataType":"text","outputData":{"text":"[08:57:17][INFO]  pains: 16 \/ 200 row(s) have PAINS alerts\n","truncated":false}}
+%---
+%[output:5b38f46f]
+%   data: {"dataType":"text","outputData":{"text":"[08:57:17][INFO]  Of 200 FDA-approved drugs, 16 raise a PAINS alert (8%)\n","truncated":false}}
+%---
+%[output:64c30e28]
+%   data: {"dataType":"text","outputData":{"text":"[08:57:17][INFO]  --- F05 | Section 6: Summary  [Foundation L1] ---\n","truncated":false}}
+%---
+%[output:906f4689]
+%   data: {"dataType":"text","outputData":{"text":"[08:57:17][INFO]  1. SMARTS is a pattern that writes a class of molecules. Short patterns also match other groups, so add conditions to make them precise.\n","truncated":false}}
+%---
+%[output:420c4c54]
+%   data: {"dataType":"text","outputData":{"text":"[08:57:17][INFO]  2. Check results twice: against answers written by hand and against another definition (Fragments). Read disagreements as differences in definition.\n","truncated":false}}
+%---
+%[output:83b8a069]
+%   data: {"dataType":"text","outputData":{"text":"[08:57:17][INFO]  3. Pass a cell array of molecules to test them all at once. For many molecules this is faster than a loop.\n","truncated":false}}
+%---
+%[output:367cbdb7]
+%   data: {"dataType":"text","outputData":{"text":"[08:57:17][INFO]  4. emk.filter.pains adds PAINS to a table. An alert is a mark saying 'handle with care'.\n","truncated":false}}
 %---

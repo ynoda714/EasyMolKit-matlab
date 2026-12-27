@@ -8,17 +8,25 @@
 
 ## Key Takeaway
 
-- canonical な EasyMolKit run は 5-fold nested scaffold cross-validation を使い、`ROC-AUC = 0.8815` でローカル受け入れ下限 `0.78` を超えます。
+- canonical な EasyMolKit run は 5-fold nested scaffold cross-validation を使い、`ROC-AUC = 0.8755` でローカル受け入れ下限 `0.78` を超えます。
 - DeepChem に近い fixed scaffold `80/10/10` 比較では `test ROC-AUC = 0.8697` となり、論文の Random Forest 値 `0.867` にかなり近い結果です。
 - CSV の `Model` 列は benchmark split としては扱っていません。`203/45/1265` という強い不均衡分割で、論文の split 記述とも一致しないためです。
 
-### Minimal Code Example
+---
+
+## Run It
+
+[セットアップ](../../docs/ja/quickstart.ja.md)の後、プロジェクトルートをカレントフォルダーにして MATLAB を開きます。
 
 ```matlab
 run("repro/rp08_bace/rp08_bace.m")
 ```
 
-実行すると `result/runs/<timestamp>/` 配下に、metrics、ROC 図、環境スナップショットなどのローカル実行成果物が保存されます。
+| 項目 | 内容 |
+|---|---|
+| 追加ライブラリ | 事前に一度 `emk.setup.installExtra("repro")` を実行 |
+| MATLAB Online（CPU のみ、2026-12-26）の実行時間 | 737 s |
+| 論文との主な違い | 主指標は固定 split ではなく nested scaffold CV。公開 CSV の件数は論文と異なる |
 
 ---
 
@@ -57,13 +65,13 @@ run("repro/rp08_bace/rp08_bace.m")
 
 ## Environment
 
-実行後、ローカル環境スナップショットは `result/runs/<timestamp>/lock_snapshot.json` に保存されます。この README に出てくる `result/runs/...` は、この workspace 上のローカル成果物パスであり、公開リポジトリ上の固定リンクを前提にしたものではありません。
+実行後、ローカル環境スナップショットは `result/runs/<timestamp>/lock_snapshot.json` に保存されます。`result/runs/...` はスクリプトを実行すると手元に作られる出力で、リポジトリには含まれません。
 
 | 項目 | 要件 |
 |---|---|
-| MATLAB | R2025a 以降 |
-| Python | 3.10 (EasyMolKit Embedded Python) |
-| RDKit | 2022.03 以降 |
+| MATLAB | R2026b（R2026b の Desktop と MATLAB Online で再実行、2026-12。[docs/ja/repro.ja.md](../../docs/ja/repro.ja.md) 参照） |
+| Python | 3.14 (EasyMolKit Embedded Python) |
+| RDKit | 2026.09.3（EasyMolKit がセットアップする版。実測に使用） |
 | scikit-learn | 1.0 以降 |
 | Toolbox | Statistics and Machine Learning Toolbox (`perfcurve`) |
 
@@ -80,7 +88,7 @@ run("repro/rp08_bace/rp08_bace.m")
 
 - **Source**: MoleculeNet / DeepChem 経由で配布されている UCSF BACE1 inhibitor dataset
 - **URL**: `https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/bace.csv`
-- **License**: CC0 1.0
+- **License**: MoleculeNet としての配布は MIT。原論文データの利用条件は未確認。[THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) を参照
 - **Cache path**: `data/benchmark/bace.csv`
 - **Current CSV count**: `1,513` compounds
 - **Paper Table 1 count**: `1,522` compounds
@@ -131,33 +139,32 @@ repro/rp08_bace/rp08_bace.m
 
 ## Result
 
-最新の検証済み run (`2026-07-05`):
+最新の検証済み run (`2026-12-25`):
 
-ローカル成果物パス: `result/runs/20260705_180649_rp08_bace`
+ローカル成果物パス: `result/runs/<timestamp>_rp08_bace`
 
 | 指標 | 値 | 注記 |
 |---|---|---|
-| Nested scaffold CV ROC-AUC | `0.8815` | canonical な主結果 |
+| Nested scaffold CV ROC-AUC | `0.8755` | canonical な主結果 |
 | Overall pass | `true` | warning 付きで pass |
-| Fold std (`ddof=1`) | `0.0520` | fold 要約の診断値 |
-| Minimum outer-fold AUC | `0.7996` | ローカル下限より `+0.0196` 上 |
-| Paper gap | `+0.0145` vs `0.867` | 小さな正の差 |
-| pseudo-ROC AUC | `0.8792` | 診断用のみ |
-| Seed panel mean AUC | `0.8796 +/- 0.0019` | RF 乱数への感度は小さい |
-| Scaffold-order panel mean AUC | `0.8854 +/- 0.0046` | order 感度を見ても下限は上回る |
-| CSV-native fixed split test AUC (train only) | `0.7599` | exploratory のみ |
+| Fold std (`ddof=1`) | `0.0221` | fold 要約の診断値 |
+| Minimum outer-fold AUC | `0.8394` | ローカル下限より `+0.0594` 上 |
+| Paper gap | `+0.0085` vs `0.867` | 小さな正の差 |
+| pseudo-ROC AUC | `0.8793` | 診断用のみ |
+| Seed panel mean AUC | `0.8766 +/- 0.0015` | RF 乱数への感度は小さい |
+| Scaffold-order panel mean AUC | `0.8819 +/- 0.0061` | order 感度を見ても下限は上回る |
+| CSV-native fixed split test AUC (train only) | `0.7616` | exploratory のみ |
 | Fixed scaffold `80/10/10` test AUC (train only) | `0.8697` | 論文の `0.867` に近い |
 | Fixed scaffold `80/10/10` test AUC (refit train+valid) | `0.8925` | 診断用のみ |
-| Diagnostic summary | `fatal=0`, `warning=5` | 現在の状態 |
+| Diagnostic summary | `fatal=0`, `warning=4` | 現在の状態 |
 
 同じ run の環境:
 
 | 項目 | 値 |
 |---|---|
-| MATLAB | R2026a |
-| Python | 3.10 |
-| RDKit | 2024.03.6 |
-| Commit | `8f1742f` |
+| MATLAB | R2026b |
+| Python | 3.14 |
+| RDKit | 2026.09.3 |
 
 解釈:
 
@@ -180,7 +187,7 @@ repro/rp08_bace/rp08_bace.m
 現在の diagnostics の読み方:
 
 - `fatal`: 最新検証 run ではなし
-- `warning`: canonical 結果が論文値をやや上回ること、seed-panel の一部 fold が warning buffer に近いこと、CSV predefined validation split が強く不均衡であること、predefined refit が train-only を下回ること、fixed-split の HP winner が near-tied であること
+- `warning`: canonical 結果が論文値をやや上回ること、CSV predefined validation split が強く不均衡であること、predefined refit が train-only を下回ること、fixed-split の HP winner が near-tied であること
 - `info`: dataset hash 一致、scaffold error なし、seed sensitivity summary、scaffold-order summary、fixed-split 比較の文脈
 
 つまり、この再現は数値的には利用可能ですが、解釈には diagnostics 上の注意点が残っています。
@@ -199,8 +206,7 @@ repro/rp08_bace/rp08_bace.m
 
 ### Practical Interpretation
 
-- 以前の RP08 では論文比較値として `0.83` を使っていましたが、Table 3 の Random Forest 値は `0.867` です
-- この修正により、canonical nested-CV 結果 `0.8815` は論文値を大きく超えるのではなく、わずかに上回る程度だと分かります
+- canonical nested-CV 結果 `0.8755` は、論文 Table 3 の Random Forest 値 `0.867` を少し上回る程度です
 - DeepChem-like fixed scaffold 比較 `0.8697` は、論文値にかなり近い再現とみなせます
 - CSV `Model` split は validation subset が小さすぎて不均衡なため、モデル選択の主経路としては不適切です
 - fixed-split の runner-up hyperparameter も selected setting に近いため、fixed-split の細かな解釈には適度な注意が必要です
@@ -208,7 +214,7 @@ repro/rp08_bace/rp08_bace.m
 ### Remaining Open Points
 
 - CSV `Model` 列の provenance は未確認です
-- Table 1 / 現行 CSV の `1,513` と、データセット説明文で引用される `1,522` の差異は未解決です
+- 論文は `1,522` 分子と報告している一方、現在の公開 CSV は `1,513` 件です
 - 論文側の最終学習手順が十分に開示されていないため、refit 結果 `0.8925` を主結果とはみなしません
 
 ---
@@ -217,8 +223,8 @@ repro/rp08_bace/rp08_bace.m
 
 | ファイル | 内容 |
 |---|---|
-| `README.md` | 英語 canonical README |
-| `README.jp.md` | 日本語 companion README |
+| `README.md` | 英語版 README |
+| `README.jp.md` | この README（日本語） |
 | `rp08_bace.m` | メインの再現スクリプト |
 | `rp08_bace_core.py` | fingerprint、scaffold CV、comparison experiments を実装する Python 側処理 |
 | `lock_template.json` | 実行時 metadata のテンプレートと diagnostics 設定 |

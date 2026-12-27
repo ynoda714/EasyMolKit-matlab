@@ -47,8 +47,7 @@ function result = rankBy(queryFp, dbFps, N, options)
 %     res   = emk.similarity.rankBy(query, db, 2);
 %     % res.Indices: top-2 indices, res.Scores: corresponding scores
 %
-%   See also: emk.similarity.tanimoto, emk.similarity.dice,
-%             emk.fingerprint.morgan, emk.fingerprint.maccs
+%   See also: emk.similarity.matrix, emk.fingerprint.morgan
 
     arguments
         queryFp

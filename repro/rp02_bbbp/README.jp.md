@@ -8,6 +8,29 @@
 
 ---
 
+## Key Takeaway
+
+- sklearn の nested CV ベースラインは ROC-AUC `0.9143 +/- 0.0089` です。
+- 固定 scaffold 80/10/10 split の test ROC-AUC は `0.6833` で、Wu et al. の値は `0.699` です。この 2 つは同じ分割方式での比較です。上の nested CV の値は論文値と比較できません。
+
+---
+
+## Run It
+
+[セットアップ](../../docs/ja/quickstart.ja.md)の後、プロジェクトルートをカレントフォルダーにして MATLAB を開きます。
+
+```matlab
+run("repro/rp02_bbbp/rp02_bbbp.m")
+```
+
+| 項目 | 内容 |
+|---|---|
+| 追加ライブラリ | 事前に一度 `emk.setup.installExtra("repro")` を実行 |
+| MATLAB Online（CPU のみ、2026-12-26）の実行時間 | 145 s |
+| 論文との主な違い | 主指標は scaffold split ではなく random stratified nested CV |
+
+---
+
 ## Overview
 
 | 項目 | 内容 |
@@ -38,13 +61,13 @@ RP02 には、1 つの主ベースラインと 3 つの補助診断がありま�
 ## Environment
 
 実行時の実バージョンは、各 run の後にローカル成果物 `result/runs/<timestamp>/lock_snapshot.json` に保存されます。
-以下の代表値は、ローカル run ディレクトリ `result/runs/20260701_210031_rp02_bbbp/` に基づきます。
+以下の代表値は、ローカル run ディレクトリ `result/runs/<timestamp>_rp02_bbbp/` に基づきます。
 
 | 項目 | 要件 |
 |---|---|
-| MATLAB | R2025a 以降 |
-| Python | 3.10（EasyMolKit 組み込み Python） |
-| RDKit | 代表 run では 2024.03.6 以降 |
+| MATLAB | R2026b（R2026b の Desktop と MATLAB Online で主スクリプトを再実行（診断スクリプトは未再実行）、2026-12。[docs/ja/repro.ja.md](../../docs/ja/repro.ja.md) 参照） |
+| Python | 3.14（EasyMolKit 組み込み Python） |
+| RDKit | 2026.09.3（EasyMolKit がセットアップする版。実測に使用） |
 | Toolbox | Statistics and Machine Learning Toolbox |
 
 ### Fingerprint Definition
@@ -59,7 +82,7 @@ RP02 には、1 つの主ベースラインと 3 つの補助診断がありま�
 
 - **Source**: DeepChem / MoleculeNet BBBP (`BBBP.csv`)
 - **URL**: `https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/BBBP.csv`
-- **License**: DeepChem 配布。元データの由来は upstream dataset と Martins et al. (2012) を参照
+- **License**: MoleculeNet としての配布は MIT。原論文データの利用条件は未確認。[THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) を参照
 - **Cache path**: `data/benchmark/bbbp.csv`
 - **本 RP での使用件数**: `2,039` 件の有効分子（`metrics.json -> n_valid`）
 - **除外行**: SMILES パース失敗 `11` 件。総数は追跡しているが、ラベル別内訳は現行 RP では独立した公開成果物として保存していない
@@ -68,28 +91,11 @@ RP02 には、1 つの主ベースラインと 3 つの補助診断がありま�
 
 ## Script
 
-MATLAB をプロジェクトルートで開き、次を実行します。
-
-```matlab
-cd repro/rp02_bbbp
-edit rp02_bbbp.m
-```
-
-その後、スクリプトをセクションごとに実行してください。
-
-前提条件:
-
-- EasyMolKit の依存関係がインストール済みであること
-- `emk.setup.initPython()` がローカル環境で動作すること
-- 設定済み Python 環境で RDKit が利用可能であること
-
 主なソースファイル:
 
 ```text
 repro/rp02_bbbp/rp02_bbbp.m
 repro/rp02_bbbp/rp02_sklearn_core.py
-repro/rp02_bbbp/a1_diagnosis_run.m
-repro/rp02_bbbp/a1_diagnosis.py
 repro/rp02_bbbp/r1b_solver.m
 repro/rp02_bbbp/r1c_matlab_nested_cv.m
 ```
@@ -103,6 +109,7 @@ repro/rp02_bbbp/r1c_matlab_nested_cv.m
 | Section 2 | `rp02_sklearn_core.py` による sklearn nested CV |
 | Section 2b | 同じ fold で MATLAB `fitclinear` を再評価して診断 |
 | Section 2c | Wu et al. との比較用に scaffold-based nested CV を実行 |
+| Section 2d | ベンチマークと同じ固定 scaffold 80/10/10 split で評価 |
 | Section 3 | 受け入れ指標の確認 |
 | Section 4 | pseudo-ROC 成果物を保存 |
 | Section 5 | metrics、fold index、version lock 情報を保存 |
@@ -113,31 +120,32 @@ repro/rp02_bbbp/r1c_matlab_nested_cv.m
 
 ## Result
 
-代表的な検証済みローカル run: `result/runs/20260701_210031_rp02_bbbp`（`2026-07-01`）
+代表的な検証済みローカル run: `result/runs/<timestamp>_rp02_bbbp`（`2026-12-25`）
 
 | 指標 | 値 | 根拠 |
 |---|---|---|
 | ROC-AUC（nested CV, outer 5-fold mean） | `0.9143 +/- 0.0089` | `rp02_bbbp.m` Section 2、`metrics.json -> auc_cv / auc_cv_std`、`outer_seed=42`, `inner_seed=7` の `rp02_sklearn_core.py` |
 | Pseudo-ROC AUC | `0.9130` | `rp02_bbbp.m` Section 4、`metrics.json -> auc_pseudo_roc`。記述用のみ |
-| Scaffold 5-fold ROC-AUC | `0.8832 +/- 0.0173` | `rp02_bbbp.m` Section 2c、`metrics.json -> scaffold_cv.auc_cv / auc_cv_std` |
-| 旧 MATLAB `fitclinear` ベースライン | `0.8826 +/- 0.0220` | `a1_diagnosis_run.m`、ローカル成果物 `result/runs/20260621_204831_a1_auc_gap/a1_diagnosis.json -> auc_rp02_matlab` |
-| MATLAB `lbfgs` 診断の最良ケース | `0.9084 +/- 0.0095` | `r1c_matlab_nested_cv.m` Section 3b、ローカル成果物 `result/runs/20260626_103836_r1c_nested/r1c_results.json -> section3b` |
+| Scaffold 5-fold ROC-AUC | `0.8784 +/- 0.0380` | `rp02_bbbp.m` Section 2c、`metrics.json -> scaffold_cv.auc_cv / auc_cv_std` |
+| 固定 scaffold 80/10/10 の test ROC-AUC（train のみ） | `0.6833` | `rp02_bbbp.m` Section 2d、`metrics.json -> fixed_scaffold_split.test_auc_train_only`。`C=0.1` は valid で選択 |
+| 固定 scaffold 80/10/10 の test ROC-AUC（train+valid で再学習） | `0.6929` | `rp02_bbbp.m` Section 2d、`metrics.json -> fixed_scaffold_split.test_auc_refit_train_valid` |
+| 旧 MATLAB `fitclinear` ベースライン | `0.8826 +/- 0.0220` | ローカル成果物 `result/runs/<timestamp>_a1_auc_gap/a1_diagnosis.json -> auc_rp02_matlab` |
+| MATLAB `lbfgs` 診断の最良ケース | `0.9084 +/- 0.0095` | `r1c_matlab_nested_cv.m` Section 3b、ローカル成果物 `result/runs/<timestamp>_r1c_nested/r1c_results.json -> section3b` |
 
 同じ代表 run の実行環境:
 
 | 項目 | 値 |
 |---|---|
-| MATLAB | `R2026a` |
-| Python | `3.10` |
-| RDKit | `2024.03.6` |
-| Commit | `54ca766` |
+| MATLAB | `R2026b` |
+| Python | `3.14` |
+| RDKit | `2026.09.3` |
 
 注記:
 
-- 現在の見出し値は、`20260701_210031_rp02_bbbp` に保存された `inner_seed=7` の run に固定しています。
-- `rp02_sklearn_core.py` には `inner_seed=42` で `AUC=0.9118` の過去 run も記録されていますが、README の主結果には使っていません。
-- Scaffold 5-fold ROC-AUC（`0.8832`）と Wu et al. の scaffold-split Logreg AUC（`0.699`）は、どちらも scaffold ベースの split を使っていますが、直接比較はできません。残る約 `0.18` の差が split 戦略だけでは説明できない理由は、Discussion「scaffold 5-fold と Wu et al. の scaffold-split ギャップがすべては埋まらない理由」を参照してください。
-- `rp02_bbbp.m` Section 3 の `GCN_AUC_RP03 = 0.9038` は、RP03 の現行 canonical Python GCN ROC-AUC CV（`repro/rp03_gnn/README.md`, Run-12）から手動転記した比較定数です。以前の `0.9151` は RP03 の A3 test-leak 修正前の値であり、更新済みです。RP03 を再度再実行した場合は、この比較文を再利用する前に値を更新してください。
+- 見出し値は 2026-12-25 の `inner_seed=7` の run のものです。
+- 論文との直接比較に使う値は、Wu et al. (2018) Table 6 の BBBP scaffold-split test ROC-AUC `0.699 +/- 0.002`（`Logreg`）です。同じ表の `0.690 +/- 0.009` は `GC` の値で、`Logreg` の値ではありません。
+- Scaffold 5-fold ROC-AUC（`0.8784`）と Wu et al. の scaffold-split Logreg AUC（`0.699`）は、どちらも scaffold ベースの split を使っていますが、直接比較はできません。Section 2d では同じモデルを固定 scaffold 80/10/10 split で評価しています（test ROC-AUC `0.6833`。Wu et al. との差は `-0.016`）。Discussion「scaffold 5-fold の値が Wu et al. よりずっと高い理由と、固定 split の結果」を参照してください。
+- `rp02_bbbp.m` Section 3 の `GCN_AUC_RP03 = 0.8985` は、RP03 の Python GCN の ROC-AUC CV（`repro/rp03_gnn/README.md`）を転記した比較定数です。
 - `r1c_matlab_nested_cv.m` Section 3a は outer-fold 性能を見ながら Lambda を選ぶため、意図的に補助扱いです。公平な MATLAB 比較としては Section 3b を使ってください。
 
 ---
@@ -164,26 +172,31 @@ repro/rp02_bbbp/r1c_matlab_nested_cv.m
 
 | 差分 | 内容 |
 |---|---|
-| Split 戦略 | Wu et al. は scaffold-split の test 結果を報告しているが、RP02 は random nested CV を主経路とし、scaffold CV は診断扱い |
+| Split 戦略 | Wu et al. は scaffold-split の test 結果を報告しているが、RP02 は random nested CV を主経路とし、scaffold CV と固定 scaffold split は診断扱い |
 | 評価形式 | Wu et al. は固定 test-set 結果、RP02 は cross-validation の安定性を重視 |
 | ハイパーパラメータ | RP02 では固定既定値ではなく、inner CV で sklearn の `C` を選択 |
 | フィンガープリント実装 | RP02 は RDKit の現行 Morgan fingerprint generator API を使用 |
 
-### scaffold 5-fold と Wu et al. の scaffold-split ギャップがすべては埋まらない理由
+### scaffold 5-fold の値が Wu et al. よりずっと高い理由と、固定 split の結果
 
-RP02 自身の scaffold 5-fold ROC-AUC（`0.8832 +/- 0.0173`）と Wu et al. の scaffold-split Logreg 結果（`0.699 +/- 0.002`, Table 6）は、どちらも scaffold ベースの split を使っていますが、両者の間には約 `0.18` の差が残ります。この残差は、上記の random-vs-scaffold `split_gap`（`aucCV - aucScaffold`）とは別物であり、それでは説明できません。その診断は RP02 自身の split 戦略を切り替えた効果だけを切り分けたものであり、RP02 のプロトコルと Wu et al. のプロトコルの違いを説明するものではないためです。
+RP02 自身の scaffold 5-fold ROC-AUC（`0.8784 +/- 0.0380`）は、どちらも scaffold ベースの split を使っているにもかかわらず、Wu et al. の scaffold-split Logreg 結果（`0.699 +/- 0.002`, Table 6）より約 `0.18` 高い値でした。Section 2dでは、同じ Logreg を、DeepChem の ScaffoldSplitter と同じ割り当て（MoleculeNet のベンチマークが BBBP に使う方式。scaffold グループを大きい順に並べ、train、valid、test の順に詰める）の固定 scaffold 80/10/10 split で評価しています。結果:
 
-残るギャップの考えられる要因（本 RP では現状どれも切り分けていません）:
+- split の大きさは `1631 / 204 / 204`（train / valid / test）です。BBB+ の割合は train で 82%、test で 52% で、test 側は train より外挿的で、クラスの偏りも異なります。
+- test ROC-AUC は `0.6833`（train のみ。`C=0.1` は valid で選択）と `0.6929`（train+valid で再学習）です。train のみの値は、Wu et al. の `0.699` から `-0.016` の差です。
 
-- **評価プロトコル**: Wu et al. の scaffold-split 値は、fold 平均の cross-validation ではなく、単一（または少数回）の held-out extrapolative test です。一方 RP02 の `0.8832` は 5 つの scaffold fold の平均です。同じ「scaffold」というラベルでも、fold 平均 CV と単一の extrapolative held-out split とでは値が大きく異なり得ます。
-- **Scaffold splitter の実装**: Wu et al. のベンチマークに使われた DeepChem の scaffold splitter は、Bemis-Murcko scaffold の生成方法、train/test 比率、シードが、RP02 の Section 2c 独自の scaffold-split 実装と異なる可能性があります。
-- **フィンガープリント設定**: ECFP4 の radius、bit 数、count か binary かの扱いが、RP02 と原論文のオリジナル実装とで異なる可能性があります。
+したがって、約 0.18 の差の大半は、モデルの違いではなく評価プロトコルの違い（fold 平均の scaffold GroupKFold と、DeepChem 方式の単一 held-out test）から来ています。`0.8784` と `0.699` の比較は同じ条件ではなく、同じ条件で比べられるのは、固定 split の `0.6833` と `0.699` です。
 
-`0.8832` と `0.699` の比較は、方向性としての参考情報（scaffold split が random split より難しいことの確認）にとどめ、Wu et al. の評価プロトコルの精密な再現とは見なさないでください。
+これで分かっていないこと（未確認）:
+
+- DeepChem そのものは実行していません。割り当ては同じ方式で自前に実装し（RP08 の固定 split と同じ方法）、単体テストで確認しただけなので、DeepChem の実際の split と完全に一致するかは未確認です。
+- 前処理、ECFP4 の設定、`C` の選び方が論文と異なる可能性があります。
+- test が 204 分子の 1 回の split なので信頼区間はなく、`0.699` に近いことは、完全な再現の証拠ではありません。
+
+固定 split の値は「同じ split 方式での比較」として読み、Wu et al. の数値の再現とは見なさないでください。
 
 ### 旧 MATLAB ベースラインを置き換えた理由
 
-- 過去の A1 監査では、固定 `C=1.0` 条件で旧 `0.8826` の差を切り分けており、ローカル成果物 `result/runs/20260621_204831_a1_auc_gap/a1_diagnosis.json` に `solver_contribution = +0.0191`、`fold_split_contribution = +0.0079` が記録されています。
+- 過去の A1 監査では、固定 `C=1.0` 条件で旧 `0.8826` の差を切り分けており、ローカル成果物 `result/runs/<timestamp>_a1_auc_gap/a1_diagnosis.json` に `solver_contribution = +0.0191`、`fold_split_contribution = +0.0079` が記録されています。
 - `fold_split_contribution` が正ということは、その監査条件では MATLAB `cvpartition` より sklearn の stratified folds の方がやや有利で、平均 AUC を約 `0.0079` 押し上げていたことを意味します。
 - 公平な MATLAB 比較は `r1c_matlab_nested_cv.m` Section 3b で、MATLAB `lbfgs` が inner CV で `Lambda` を選ぶと `0.9084 +/- 0.0095` に達し、sklearn との差は `+0.0058` まで縮みます。
 - `r1c_matlab_nested_cv.m` Section 3a は outer-fold 性能を見ながら最良 Lambda を選ぶため、より楽観的です。主比較には Section 3b を使ってください。
@@ -191,7 +204,7 @@ RP02 自身の scaffold 5-fold ROC-AUC（`0.8832 +/- 0.0173`）と Wu et al. の
 
 ### 実務上の使い分け
 
-後続比較用の主ベースラインが必要なら、`20260701_210031_rp02_bbbp` の sklearn nested-CV ROC-AUC `0.9143 +/- 0.0089` を使ってください。
+後続比較用の主ベースラインが必要なら、2026-12-25 の run の sklearn nested-CV ROC-AUC `0.9143 +/- 0.0089` を使ってください。
 ソルバ感度、fold 感度、scaffold split の影響を見たい場合は、このディレクトリの診断ソースを参照し、そこで生成されるローカル成果物は補助根拠として扱ってください。
 
 ---
@@ -200,11 +213,12 @@ RP02 自身の scaffold 5-fold ROC-AUC（`0.8832 +/- 0.0173`）と Wu et al. の
 
 | ファイル | 内容 |
 |---|---|
-| `README.md` | 英語の正本 README |
-| `README.jp.md` | 日本語 README |
+| `README.md` | 英語版 README |
+| `README.jp.md` | この README（日本語） |
 | `rp02_bbbp.m` | 主 reproduction スクリプト |
 | `rp02_sklearn_core.py` | Python nested-CV コア |
 | `r1b_solver.m` | ソルバ比較診断 |
 | `r1c_matlab_nested_cv.m` | MATLAB nested-CV 診断 |
-| `a1_diagnosis_run.m` / `a1_diagnosis.py` | 過去監査スクリプト |
+| `a1_diagnosis_run.m` | 過去の AUC 差の切り分け。診断用・R2026b では未再実行 |
+| `a1_diagnosis.py` | 上記の Python 側。診断用・R2026b では未再実行 |
 | `lock_template.json` | version lock 用スキーマ |

@@ -13,12 +13,21 @@ ESOL 系 RP の基準線として、4 記述子線形モデルでどこまで再
 - 代表的な 5-fold CV 結果は `RMSE ~= 1.02`、pooled out-of-fold `R^2 ~= 0.76` です。
 - Delaney (2004) との厳密な係数一致や実測値一致は期待していません。主因は、記述子定義と公開データセットのスコープが原論文と異なるためです。
 
-### Minimal Code Example
+---
+
+## Run It
+
+[セットアップ](../../docs/ja/quickstart.ja.md)の後、プロジェクトルートをカレントフォルダーにして MATLAB を開きます。
 
 ```matlab
-X = [descTbl.LogP, descTbl.MolWt, descTbl.NumRotatableBonds, descTbl.AromaticProportion];
-mdl = fitlm(X, y, "VarNames", {'LogP', 'MolWt', 'RotBonds', 'AroProp', 'logS'});
+run("repro/rp00_esol/rp00_esol_pilot.m")
 ```
+
+| 項目 | 内容 |
+|---|---|
+| 追加ライブラリ | 基本セットアップ以外は不要 |
+| MATLAB Online（CPU のみ、2026-12-26）の実行時間 | 23 s |
+| 論文との主な違い | 公開 MoleculeNet 表と RDKit 記述子を使い、in-sample fit ではなく 5-fold CV で評価 |
 
 ---
 
@@ -31,7 +40,7 @@ mdl = fitlm(X, y, "VarNames", {'LogP', 'MolWt', 'RotBonds', 'AroProp', 'logS'});
 | タスク | 水溶解度予測 (`logS`, mol/L) |
 | モデル | 4 分子記述子による線形回帰 |
 | データ | MoleculeNet ESOL（総数 `1,128` 分子。filter 後の回帰件数は run により減少し得る） |
-| まとめ | 5-fold CV 精度は原論文の報告レンジと同程度だが、Delaney の学習設定をそのまま再現したものではない |
+| まとめ | 5-fold CV の誤差は Delaney の報告値と同じ程度の大きさ。評価方法が異なるため同条件比較ではない |
 
 ---
 
@@ -56,13 +65,13 @@ mdl = fitlm(X, y, "VarNames", {'LogP', 'MolWt', 'RotBonds', 'AroProp', 'logS'});
 ## Environment
 
 実行後、ローカル環境スナップショットを `result/runs/<timestamp>/lock_snapshot.json` に保存します。
-この README に出てくる `result/runs/...` は、この workspace 上で生成されるローカル成果物パスであり、公開リポジトリ上のリンクではありません。
+`result/runs/...` はスクリプトを実行すると手元に作られる出力で、リポジトリには含まれません。
 
 | 項目 | 要件 |
 |---|---|
-| MATLAB | R2025a 以降 |
-| Python | 3.10 (EasyMolKit Embedded Python) |
-| RDKit | 2024.03.6 以降 |
+| MATLAB | R2026b（R2026b の Desktop と MATLAB Online で再実行、2026-12。[docs/ja/repro.ja.md](../../docs/ja/repro.ja.md) 参照） |
+| Python | 3.14 (EasyMolKit Embedded Python) |
+| RDKit | 2026.09.3（EasyMolKit がセットアップする版。実測に使用） |
 | Toolbox | Statistics and Machine Learning Toolbox |
 
 ### Descriptor Definitions
@@ -80,7 +89,7 @@ mdl = fitlm(X, y, "VarNames", {'LogP', 'MolWt', 'RotBonds', 'AroProp', 'logS'});
 
 - **Source**: DeepChem / MoleculeNet `delaney-processed.csv`
 - **URL**: `https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/delaney-processed.csv`
-- **License**: Delaney (2004) 由来の公開ベンチマークデータ
+- **License**: 論文の補足データの ACS Figshare レコードでは CC-BY-NC 4.0（非営利）。DeepChem は CSV に MIT と表示。[THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) を参照
 - **Cache path**: `data/benchmark/esol.csv`
 - **全データ件数**: `1,128` 分子
 - **原論文件数メモ**: Delaney (2004) は複数 subset 合計で `2,874` 件を学習に用いており、`1,144` 件はそのうち Supporting Information に出る "small" subset です
@@ -126,7 +135,7 @@ repro/rp00_esol/rp00_esol_pilot.m
 
 ## Result
 
-代表的な first run (`2026-06-19`) の結果:
+代表的な結果（[docs/ja/repro.ja.md](../../docs/ja/repro.ja.md) の R2026b 再実行の値と、そこに示す桁で一致します）:
 
 | 指標 | 値 | 注記 |
 |---|---|---|
@@ -138,7 +147,7 @@ repro/rp00_esol/rp00_esol_pilot.m
 
 解釈:
 
-- 再現誤差は原論文の報告レンジに入っています。
+- 誤差は原論文と同じ程度の大きさです（同条件比較ではありません）。
 - 原論文の `R^2 = 0.72`（Table 1, `n = 2,874`）と `R^2 = 0.69`（Table 3, 融点既知 `1,305` 件の GSE 比較用 subset）は、いずれも学習データに対する in-sample fit であり、held-out 指標ではありません。
 - 原論文は別途、`528` 件の blind test に対して `R^2 = 0.55`、`SE = 0.96`、`AAE = 0.83` も報告しています。RP00 の pooled OOF `R^2` (`~0.76`) は数値上これを上回りますが、データスコープ、記述子定義、評価プロトコルが異なるため、同条件比較ではありません。
 - 係数の向きはおおむね一致していますが、大きさまでは一致しません。
@@ -158,14 +167,14 @@ AroProp      -0.422
 ## Verification
 
 この RP は ESOL ワークフローに対する baseline calibration run であり、RP00 自体の pass/fail 判定ではありません。
-ここで置いている目安は、公開 MoleculeNet/RDKit 条件での EasyMolKit 内部運用基準です。
+ここで置いている目安は、公開 MoleculeNet/RDKit 条件に対して EasyMolKit が定めたものです。
 
 | 指標 | 実用上の目安 |
 |---|---|
 | 5-fold CV RMSE | `<= 1.20` |
 | 5-fold CV R^2 | `>= 0.75` |
 
-これらの目安は、代表 run (`RMSE ~= 1.02`, `R^2 ~= 0.76`) より少し緩く置いた運用上の下限です。
+これらの目安は、代表 run (`RMSE ~= 1.02`, `R^2 ~= 0.76`) より少し緩く置いた下限です。
 原論文の実測値をそのまま閾値化したものではありません。
 
 ---
@@ -198,8 +207,8 @@ EasyMolKit 上で簡潔な公開 ESOL ベースラインが欲しいなら、こ
 
 | ファイル | 内容 |
 |---|---|
-| `README.md` | 英語 canonical README |
-| `README.jp.md` | 日本語 companion README |
+| `README.md` | 英語版 README |
+| `README.jp.md` | この README（日本語） |
 | `rp00_esol_pilot.m` | 再現スクリプト |
 | `lock_template.json` | 実行メタデータのテンプレート |
 

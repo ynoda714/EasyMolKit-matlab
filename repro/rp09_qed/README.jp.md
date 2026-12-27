@@ -12,11 +12,9 @@ EasyMolKit、MATLAB、RDKit で見直したものです。目的は論文再現�
 
 ## Key Takeaway
 
-- RP09 は既定でローカルの frozen CSV キャッシュ（`data/benchmark/chembl_oral_drugs.csv`）
-  を使いますが、これは他の RP ベンチマークデータセットと同様 gitignore 対象であり、
-  fresh clone には**含まれません**。初回に `RP09_REFRESH_DATASET=true` で
-  一度実行して ChEMBL REST API から取得すれば、以降 Tier 1 / Tier 2 は
-  そのローカルスナップショットに対して再実行できます。
+- RP09 はリポジトリに同梱した frozen CSV（`data/benchmark/chembl_oral_drugs.csv`、CC BY-SA 3.0、
+  `THIRD_PARTY_NOTICES.md` を参照）を読みます。通常の実行は、データのために
+  ネットワークを使いません。
 - Tier 1 は hard gate です。参照分子に対して batch-path と wrapper-path
   の QED が一致し、異常入力が期待どおりの status を返す必要があります。
 - Tier 2 は凍結 ChEMBL 経口薬データセット上の記述統計を報告します。
@@ -25,12 +23,21 @@ EasyMolKit、MATLAB、RDKit で見直したものです。目的は論文再現�
 - Tier 3 は `UNVERIFIED` のままです。random-ChEMBL 比較と論文図との
   分布形状一致は、まだ独立再現していません。
 
-### Minimal Code Example
+---
+
+## Run It
+
+[セットアップ](../../docs/ja/quickstart.ja.md)の後、プロジェクトルートをカレントフォルダーにして MATLAB を開きます。
 
 ```matlab
-mol = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-score = emk.descriptor.qed(mol);
+run("repro/rp09_qed/rp09_qed.m")
 ```
+
+| 項目 | 内容 |
+|---|---|
+| 追加ライブラリ | 基本セットアップ以外は不要 |
+| MATLAB Online（CPU のみ、2026-12-26）の実行時間 | 10 s |
+| 論文との主な違い | 凍結した現代の ChEMBL 経口薬データ。論文との一致は `UNVERIFIED` |
 
 ---
 
@@ -43,7 +50,7 @@ score = emk.descriptor.qed(mol);
 | タスク | 承認経口薬に対する QED の記述子計算と分布報告 |
 | モデル / 手法 | EasyMolKit の MATLAB/Python bridge 経由で RDKit `rdkit.Chem.QED.qed(mol)` を実行 |
 | データ | 凍結 modern ChEMBL oral-drug dataset（`1,893` 行） |
-| 要点 | Tier 1 のパイプライン健全性は、`RP09_REFRESH_DATASET=true` を一度実行してローカルキャッシュを作成すれば fresh clone からでも再現可能。Tier 3 の論文レベル再現は意図的に `UNVERIFIED` のままにしている |
+| 要点 | Tier 1 のパイプライン健全性は、同梱のデータセットで fresh clone から再現可能。Tier 3 の論文レベル再現は意図的に `UNVERIFIED` のままにしている |
 
 ---
 
@@ -65,15 +72,13 @@ Bickerton et al. (2012) のあらゆる主張を完了再現したものとし�
 ## Environment
 
 実行時の実際のバージョンは `result/runs/<timestamp>/lock_snapshot.json`
-に記録されます。この README に出てくる `result/runs/...` は、この
-ワークスペースで生成されるローカル成果物パスであり、公開リポジトリ上の
-リンクを意味しません。
+に記録されます。`result/runs/...` はスクリプトを実行すると手元に作られる出力で、リポジトリには含まれません。
 
 | 項目 | 要件 |
 |---|---|
-| MATLAB | R2025b 以降 |
-| Python | 3.10（EasyMolKit Embedded Python） |
-| RDKit | QED 対応 RDKit build |
+| MATLAB | R2026b（R2026b の Desktop と MATLAB Online で再実行、2026-12。[docs/ja/repro.ja.md](../../docs/ja/repro.ja.md) 参照） |
+| Python | 3.14（EasyMolKit Embedded Python） |
+| RDKit | 2026.09.3（EasyMolKit がセットアップする版。実測に使用） |
 | Toolbox | なし |
 
 ### Descriptor Definitions
@@ -89,12 +94,12 @@ Bickerton et al. (2012) のあらゆる主張を完了再現したものとし�
 
 ## Data
 
-- **Source**: frozen modern ChEMBL oral small-molecule dataset。`data/benchmark/` 配下にローカルキャッシュとして保存され、他の RP ベンチマークデータセットと同様に gitignore 対象（このリポジトリには**コミットされていません**）
+- **Source**: frozen modern ChEMBL oral small-molecule dataset。リポジトリに同梱しています。2026-06-23 取得で、2026-12-26 の ChEMBL_37 の取得結果と内容が一致しました
 - **URL**: live refresh 時の上流は ChEMBL REST API `https://www.ebi.ac.uk/chembl/api/data/molecule/?molecule_type=Small+molecule&oral=true&max_phase=4&format=json`
-- **License**: live upstream source については ChEMBL terms of use を参照
-- **Frozen path**: `data/benchmark/chembl_oral_drugs.csv`（著者のスナップショット。`RP09_REFRESH_DATASET=true` でローカルに再生成、How to Run 参照）
+- **License**: CC BY-SA 3.0（https://creativecommons.org/licenses/by-sa/3.0/）。条件で抽出して 3 列に整形しています。引用: Mendez D. et al. (2019) ChEMBL: towards direct deposition of bioassay data. Nucleic Acids Research 47(D1), D930-D940. https://doi.org/10.1093/nar/gky1075
+- **Frozen path**: `data/benchmark/chembl_oral_drugs.csv`
 - **Frozen row count**: `1,893`
-- **Frozen SHA256**: `D7E942CF7B49B37BE09E4B33BC65E9D58FB5F939B9223219DF9A745A93468B67`
+- **Frozen SHA256**: `7BD5DC21BA3F73F5C5758CBF4123E9E34AAA5B37B4957B15C07AFADDE46FA648`（CRLF を LF にそろえたファイルの値。Windows と Linux / MATLAB Online で同じ値になる。著者のファイルの生のバイト列（CRLF）のハッシュは `D7E942CF7B49B37BE09E4B33BC65E9D58FB5F939B9223219DF9A745A93468B67`）
 - **Duplicate counts**: duplicate `SMILES` = `0`、duplicate `ChemblID` = `0`
 
 ### 論文件数 771 の根拠
@@ -107,64 +112,22 @@ Bickerton et al. (2012) のあらゆる主張を完了再現したものとし�
 
 ---
 
-## How to Run
+## Script
 
-MATLAB をプロジェクトルートで開き、次を実行します。
+途中のデータテーブル、batch record、ヒストグラムを確認したい場合は、スクリプトを開いて section 単位で実行しても構いません（current folder はプロジェクトルートのままにします）。
 
-```matlab
-addpath(genpath("src"));
-run("repro/rp09_qed/rp09_qed.m")
-```
+### ChEMBL から取り直す（任意）
 
-途中のデータテーブル、batch record、ヒストグラムを確認したい場合は、
-スクリプトを開いて section 単位で実行しても構いません。
-
-前提条件:
-
-- EasyMolKit の初回セットアップが完了していること。詳細は `docs/quickstart.md`
-- `emk.setup.initPython()` が手元の環境で動作すること
-- 設定済み Python 環境に RDKit が入っていること
-
-### Fresh clone での初回実行
-
-`data/benchmark/chembl_oral_drugs.csv` は gitignore 対象で fresh clone には
-存在しないため、既定（non-refresh）の実行は `emk:rp09:frozenDatasetMissing`
-で即座に失敗します。初回実行前に一度だけローカルキャッシュを作成してください。
+通常の実行は同梱ファイルを読みます。現在の一覧を取得する場合は次のとおりです。
 
 ```matlab
 setenv("RP09_REFRESH_DATASET", "true");
 run("repro/rp09_qed/rp09_qed.m")
 ```
 
-これにより ChEMBL REST API から現在の経口薬リストを取得し、
-`data/benchmark/chembl_oral_drugs.csv` に保存します。以降は
-`RP09_REFRESH_DATASET` を未設定のまま実行すれば、そのローカルファイルを
-再利用します。ChEMBL の live データは経時的に変化しうるため、新規取得した
-スナップショットが著者の frozen SHA256 と一致する保証はありません。
-公開されている `n_total=1893` / `qed_mean=0.5300` の値をビット単位で
-再現できるのは、著者の frozen snapshot を使った場合のみです。
-
-主要ファイル:
-
-```text
-repro/rp09_qed/rp09_qed.m
-repro/rp09_qed/rp09_qed_core.py
-```
-
-高水準フロー:
-
-| Section | 内容 |
-|---|---|
-| Section 0 | セットアップ、lock template 読み込み、Python 初期化、環境 snapshot 取得 |
-| Section 1 | frozen CSV の読み込み、または明示的な ChEMBL refresh |
-| Section 2 | batch QED 計算と status-count の厳密検証 |
-| Section 3 | Tier 1 検証と Tier 2 / Tier 3 status の組み立て |
-| Section 4 | ヒストグラム bin の準備 |
-| Section 5 | `metrics.json`、`failure_records.csv`、図、lock snapshot の保存 |
-
-既定経路では、上記の fresh-clone 手順で作成したローカルキャッシュの
-frozen CSV を使います（リポジトリにはコミットされていません）。live refresh は
-任意であり、`RP09_REFRESH_DATASET=true` を明示した場合だけ有効です。
+取得した一覧は `data/benchmark/refresh/`（git の管理外）に書き、同梱ファイルは
+変えません。ChEMBL は変化するので、後で取得すると行や統計値が変わることがあります。
+ここに載せた値（`n_total=1893`、`qed_mean=0.5300`）は同梱のスナップショットのものです。
 
 ---
 
@@ -183,13 +146,9 @@ frozen CSV を使います（リポジトリにはコミットされていませ
 
 解釈:
 
-- RP09 は、ローカルに凍結した dataset snapshot（`RP09_REFRESH_DATASET=true`
-  で一度作成し、以降は再利用。リポジトリにはコミットされていません）上で
-  安定して再実行できる QED パイプラインを示します。
-- modern oral-drug 分布の観測値は記録しますが、それを論文再現の
-  代用品としては扱いません。
-- 最も重要な修正点はスコープ管理であり、実装健全性と論文レベル一致性を
-  同一視しないことです。
+- RP09 は、同梱した凍結データセット上で安定して再実行できる QED パイプラインを示します。
+- 現代の経口薬分布の観測値は記録しますが、論文レベルの再現の代わりにはしません。
+- 実装健全性と論文との一致は分けて報告します。
 
 ### Output Artifacts
 
@@ -264,7 +223,7 @@ Tier 2 は report-only です。PASS/FAIL 閾値は置いていません。
 
 - random-ChEMBL comparator をこの RP 内で独立再現していない
 - 論文図との分布形状比較をこの RP 内で独立再現していない
-- 修正後の `771` 件根拠は現時点では Figure 1 キャプションに依存している
+- `771` 件根拠は現時点では Figure 1 キャプションに依存している
 
 ---
 
@@ -279,21 +238,11 @@ Tier 2 は report-only です。PASS/FAIL 閾値は置いていません。
 | 771 件の根拠 | 現時点では Figure 1 キャプションが根拠で、Methods / supplement 監査は未完了 |
 | comparator 範囲 | random-ChEMBL 比較はまだこの RP では独立再現していない |
 
-### 以前の RP09 から何が変わったか
+### Open points
 
-- NaN 件数の事後調整をやめ、厳密な fail-fast 検証に切り替えた
-- live API 既定挙動をやめ、frozen CSV 既定挙動に切り替えた
-- hash enforcement を記録だけでなく実動にした
-- threshold 中心の説明をやめた
-- single-value 型の sanity check を batch / wrapper parity に置き換えた
-
-### Remaining open work
-
-- random-ChEMBL comparator claim を独立検証するか、正式に捨てるか決める
-- full paper-level distribution comparison が必要なら別タスク化する
-- `RP09_REFRESH_DATASET=true` 後の frozen-dataset 昇格手順を文書化または自動化する
-- Tier 1 valid reference molecules を 1 - 2 件追加して現在のぴったり最小値から余裕を持たせる
-- `771` 件根拠を Methods / supplementary material まで再監査する
+- random-ChEMBL comparator の主張は独立検証していない
+- 論文レベルの分布比較はしていない
+- `771` 件の根拠は Figure 1 キャプションだけである
 
 ---
 
@@ -301,8 +250,8 @@ Tier 2 は report-only です。PASS/FAIL 閾値は置いていません。
 
 | ファイル | 内容 |
 |---|---|
-| `README.md` | 英語正本 README |
-| `README.jp.md` | 日本語 companion README |
+| `README.md` | 英語版 README |
+| `README.jp.md` | この README（日本語） |
 | `rp09_qed.m` | RP09 メインスクリプト |
 | `rp09_qed_core.py` | per-record status を返す batch QED helper |
 | `lock_template.json` | RP09 metadata と tier-policy template |

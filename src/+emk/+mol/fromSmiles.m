@@ -1,4 +1,4 @@
-﻿function mol = fromSmiles(smiles)
+function mol = fromSmiles(smiles)
 % fromSmiles  Create an RDKit Mol object from a SMILES string.
 %
 %   mol = emk.mol.fromSmiles(smiles)
@@ -16,7 +16,7 @@
 %     mol     - py.rdkit.Chem.rdchem.Mol  RDKit molecule object (Python ref)
 %
 %   Errors:
-%     emk:mol:fromSmiles:invalidInput   - smiles is not a string/char scalar
+%     emk:mol:fromSmiles:invalidInput   - smiles is not a string/char scalar, or is missing
 %     emk:mol:fromSmiles:invalidSmiles  - RDKit returned None (parse failed)
 %     emk:mol:fromSmiles:rdkitError     - unexpected Python exception
 %
@@ -24,7 +24,7 @@
 %     mol = emk.mol.fromSmiles("CCO");         % ethanol
 %     mol = emk.mol.fromSmiles("c1ccccc1");    % benzene
 %
-%   See also: emk.mol.toSmiles, emk.mol.isValid, emk.descriptor.molWeight
+%   See also: emk.mol.isValid, emk.descriptor.calculate
 
     % --- Input validation ---
     if ~(ischar(smiles) || isStringScalar(smiles))
@@ -33,6 +33,13 @@
     end
 
     smiles = string(smiles);
+
+    % A missing string (string(missing)) would make strtrim/strlength fail with a
+    % bare MATLAB error that has no emk: identifier.
+    if ismissing(smiles)
+        error("emk:mol:fromSmiles:invalidInput", ...
+            "smiles must not be a missing string.");
+    end
 
     % Guard: reject empty / whitespace-only strings BEFORE calling RDKit.
     % RDKit's MolFromSmiles("") behaviour is version-dependent: some versions

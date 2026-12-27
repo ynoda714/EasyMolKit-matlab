@@ -43,8 +43,8 @@ function [tbl, unmatchedIdx] = rgroup(mols, coreSmiles)
 %       in Multidimensional Chemical Space. ChemMedChem 1(8):854-868.
 %       DOI: 10.1002/cmdc.200600073
 %
-%   See also: emk.scaffold.brics, emk.scaffold.genericMurcko,
-%             emk.mol.hasSubstruct, emk.mol.toSmiles
+%   See also: emk.scaffold.brics,
+%             emk.mol.hasSubstruct
 
     % --- Validate mols ---
     if ~iscell(mols) || isempty(mols)

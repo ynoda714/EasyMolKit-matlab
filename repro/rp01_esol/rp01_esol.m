@@ -4,8 +4,8 @@
 % regression: LogP, MolWt, RotBonds, AroProp) and extends with 5
 % additional descriptors (L05: TPSA, HBD, HBA, FracCSP3, QED).
 %
-% Includes M-REPRO-AUDIT diagnostics:
-%   1. VIF for Model A (4-feat) and Model B (9-feat) — multicollinearity.
+% Includes audit diagnostics:
+%   1. VIF for Model A (4-feat) and Model B (9-feat) -- multicollinearity.
 %   2. Paired t-test: Model A vs B per-fold RMSE and R^2.
 %   3. TPSA sign verification: partial coefficient vs marginal correlation.
 %      (Actual values vary by run -- see execution log for r and coef.)
@@ -20,7 +20,7 @@ end
 addpath(genpath("src"));
 projectRoot = pwd();
 
-logSection("RP01", "Section 0: Setup", "ESOL QSAR + L05 (M-REPRO-AUDIT B2)");
+logSection("RP01", "Section 0: Setup", "ESOL QSAR + L05");
 emk.setup.initPython();
 molWarmup = emk.mol.fromSmiles("C");
 clear molWarmup;

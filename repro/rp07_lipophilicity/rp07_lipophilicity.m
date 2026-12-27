@@ -125,7 +125,7 @@ nFold = cv.NumTestSets;
 rmses   = zeros(nFold, 1);
 maes    = zeros(nFold, 1);
 r2s     = zeros(nFold, 1);
-yPredCV = zeros(nValid, 1);  % accumulate fold predictions for concatenated R²
+yPredCV = zeros(nValid, 1);  % accumulate fold predictions for concatenated R^2
 
 for fold = 1:nFold
     trainIdx = training(cv, fold);
@@ -152,10 +152,10 @@ rmseCV     = mean(rmses);
 rmseStd    = std(rmses);
 maeCV      = mean(maes);
 maeStd     = std(maes);
-r2CVavg    = mean(r2s);    % fold-average R² (ss_tot differs per fold; interpret with caution)
+r2CVavg    = mean(r2s);    % fold-average R^2 (ss_tot differs per fold; interpret with caution)
 r2Std      = std(r2s);
 rmseCVooF  = sqrt(mean((y - yPredCV).^2));  % pooled / out-of-fold RMSE aligned with r2CVconcat
-r2CVconcat = rSquared_(y, yPredCV);  % concatenated-prediction R² (preferred summary)
+r2CVconcat = rSquared_(y, yPredCV);  % concatenated-prediction R^2 (preferred summary)
 
 logInfo("5-fold CV: RMSE(mean)=%.4f +/- %.4f  RMSE(OOF)=%.4f  MAE=%.4f +/- %.4f  R2(avg)=%.4f +/- %.4f  R2(concat)=%.4f", ...
     rmseCV, rmseStd, rmseCVooF, maeCV, maeStd, r2CVavg, r2Std, r2CVconcat);
@@ -180,8 +180,8 @@ logInfo("Diagnostic margins: RMSE margin = %.4f (%.2f%% of threshold), R2 margin
 
 rf03crit = struct("rmse_cv", struct("upper", rmseLimit));
 
-% RF03 judgment uses concatenated R² (statistically preferred over fold average).
-% Fold-average R² (r2CVavg) is retained as a secondary metric.
+% RF03 judgment uses concatenated R^2 (statistically preferred over fold average).
+% Fold-average R^2 (r2CVavg) is retained as a secondary metric.
 metRP07 = struct("rmse_cv", rmseCVooF);
 resRP07 = emk.repro.verify(metRP07, rf03crit);
 
@@ -210,7 +210,7 @@ end
 validTbl                 = tbl(validMask, ["SMILES","ChemblID","LogD"]);
 validTbl.LogD_pred_train = yPredFull;
 validTbl.residual_train  = y - yPredFull;
-validTbl.LogD_pred_cv    = yPredCV;   % CV out-of-fold predictions — basis for r2CVconcat
+validTbl.LogD_pred_cv    = yPredCV;   % CV out-of-fold predictions -- basis for r2CVconcat
 validTbl.residual_cv     = y - yPredCV;
 writetable(validTbl, fullfile(runDir, "predictions.csv"));
 logInfo("Predictions saved: predictions.csv");
@@ -352,7 +352,7 @@ function r2 = rSquared_(yTrue, yPred)
     ss_res = sum((yTrue - yPred).^2);
     ss_tot = sum((yTrue - mean(yTrue)).^2);
     if ss_tot < 1e-10
-        r2 = NaN;  % target has near-zero variance; R² is undefined
+        r2 = NaN;  % target has near-zero variance; R^2 is undefined
         return
     end
     r2 = 1 - ss_res / ss_tot;

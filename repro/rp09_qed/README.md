@@ -13,10 +13,9 @@ paper-level agreement.
 
 ## Key Takeaway
 
-- RP09 defaults to a local frozen-CSV cache (`data/benchmark/chembl_oral_drugs.csv`),
-  which is gitignored like the other RP benchmark datasets and is **not** shipped
-  in a fresh clone. Run once with `RP09_REFRESH_DATASET=true` to populate it from
-  the ChEMBL REST API, then Tier 1 and Tier 2 rerun against that local snapshot.
+- RP09 reads a frozen CSV that is bundled with the repository
+  (`data/benchmark/chembl_oral_drugs.csv`, CC BY-SA 3.0, see `THIRD_PARTY_NOTICES.md`),
+  so the default run needs no network access for data.
 - Tier 1 implementation sanity is treated as the hard gate: batch-path and
   wrapper-path QED must agree on reference molecules and invalid inputs must
   produce the expected statuses.
@@ -27,12 +26,21 @@ paper-level agreement.
   paper-level distribution-shape comparison have not yet been independently
   reproduced.
 
-### Minimal Code Example
+---
+
+## Run It
+
+After [setup](../../docs/quickstart.md), open MATLAB with the project root as the current folder.
 
 ```matlab
-mol = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-score = emk.descriptor.qed(mol);
+run("repro/rp09_qed/rp09_qed.m")
 ```
+
+| Item | Details |
+|---|---|
+| Extra libraries | None beyond the base setup |
+| Run time on MATLAB Online (CPU only, 2026-12-26) | 10 s |
+| Main difference from the paper | A frozen modern ChEMBL oral-drug set; agreement with the paper is `UNVERIFIED` |
 
 ---
 
@@ -45,7 +53,7 @@ score = emk.descriptor.qed(mol);
 | Task | Descriptor computation and distribution reporting for QED on approved oral drugs |
 | Model / method | RDKit `rdkit.Chem.QED.qed(mol)` via the EasyMolKit MATLAB/Python bridge |
 | Data | Frozen modern ChEMBL oral-drug dataset (`1,893` rows) |
-| Main takeaway | Tier 1 pipeline sanity is reproducible from a fresh clone after one `RP09_REFRESH_DATASET=true` run populates the local dataset cache; Tier 3 paper-level reproduction remains intentionally `UNVERIFIED` |
+| Main takeaway | Tier 1 pipeline sanity is reproducible from a fresh clone with the bundled dataset; Tier 3 paper-level reproduction remains intentionally `UNVERIFIED` |
 
 ---
 
@@ -66,14 +74,13 @@ reproduction of every claim in Bickerton et al. (2012).
 ## Environment
 
 Actual runtime versions are recorded in `result/runs/<timestamp>/lock_snapshot.json`.
-Paths under `result/runs/...` in this README are local runtime artifact paths
-from this workspace, not assumed public repository links.
+Paths under `result/runs/...` are local outputs created when you run the script; they are not part of the repository.
 
 | Item | Requirement |
 |---|---|
-| MATLAB | R2025b or later |
-| Python | 3.10 (EasyMolKit Embedded Python) |
-| RDKit | QED-capable RDKit build |
+| MATLAB | R2026b (re-run on R2026b, Desktop and MATLAB Online, 2026-12; see [docs/repro.md](../../docs/repro.md)) |
+| Python | 3.14 (EasyMolKit Embedded Python) |
+| RDKit | 2026.09.3 (the version set up by EasyMolKit and used for the measurements) |
 | Toolbox | None |
 
 ### Descriptor Definitions
@@ -89,12 +96,12 @@ from this workspace, not assumed public repository links.
 
 ## Data
 
-- **Source**: Frozen modern ChEMBL oral small-molecule dataset, cached locally under `data/benchmark/` (gitignored, **not** committed to this repository — same policy as the other RP benchmark datasets)
+- **Source**: Frozen modern ChEMBL oral small-molecule dataset, bundled with the repository; fetched 2026-06-23, same content as a ChEMBL_37 fetch on 2026-12-26
 - **URL**: Live refresh source is ChEMBL REST API `https://www.ebi.ac.uk/chembl/api/data/molecule/?molecule_type=Small+molecule&oral=true&max_phase=4&format=json`
-- **License**: See ChEMBL terms of use for the live upstream source
-- **Frozen path**: `data/benchmark/chembl_oral_drugs.csv` (author's snapshot; regenerate locally via `RP09_REFRESH_DATASET=true`, see How to Run)
+- **License**: CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/); filtered and formatted to 3 columns. Cite Mendez D. et al. (2019) ChEMBL: towards direct deposition of bioassay data. Nucleic Acids Research 47(D1), D930-D940. https://doi.org/10.1093/nar/gky1075
+- **Frozen path**: `data/benchmark/chembl_oral_drugs.csv`
 - **Frozen row count**: `1,893`
-- **Frozen SHA256**: `D7E942CF7B49B37BE09E4B33BC65E9D58FB5F939B9223219DF9A745A93468B67`
+- **Frozen SHA256**: `7BD5DC21BA3F73F5C5758CBF4123E9E34AAA5B37B4957B15C07AFADDE46FA648` (of the file with CRLF normalized to LF, so Windows and Linux / MATLAB Online give the same value; the raw CRLF bytes of the author's file hash to `D7E942CF7B49B37BE09E4B33BC65E9D58FB5F939B9223219DF9A745A93468B67`)
 - **Duplicate counts**: `0` duplicate `SMILES`, `0` duplicate `ChemblID`
 
 ### Paper-count grounding
@@ -102,70 +109,28 @@ from this workspace, not assumed public repository links.
 - The current primary-source grounding for the paper-side population count is
   the Nature article page Figure 1 caption: `771 orally absorbed small molecule drugs`.
 - Methods and supplementary-table cross-audit is still pending.
-- Earlier values such as `670`, random-ChEMBL `~0.34`, or literature-style
-  `QED(aspirin) ~ 0.55` are not claimed here as independently re-established RP09 results.
+- Values such as `670`, random-ChEMBL `~0.34`, or literature-style
+  `QED(aspirin) ~ 0.55` are not claimed here as independently established RP09 results.
 
 ---
 
-## How to Run
+## Script
 
-Use MATLAB from the project root and run:
+You can also open the script and execute it section by section to inspect the dataset table, batch records, and histogram before the final save step (keep the project root as the current folder).
 
-```matlab
-addpath(genpath("src"));
-run("repro/rp09_qed/rp09_qed.m")
-```
+### Refreshing from ChEMBL (optional)
 
-You can also open the script and execute it section by section if you want to
-inspect the dataset table, batch records, and histogram before the final save step.
-
-Prerequisites:
-
-- EasyMolKit one-time setup is complete; see `docs/quickstart.md`
-- `emk.setup.initPython()` works on your machine
-- RDKit is available in the configured Python environment
-
-### Fresh-clone first run
-
-`data/benchmark/chembl_oral_drugs.csv` is gitignored and is not present in a
-fresh clone, so the default (non-refresh) run fails fast with
-`emk:rp09:frozenDatasetMissing`. Populate the local cache once before the
-first run:
+The default run reads the bundled file. To fetch the current list instead:
 
 ```matlab
 setenv("RP09_REFRESH_DATASET", "true");
 run("repro/rp09_qed/rp09_qed.m")
 ```
 
-This fetches the current oral-drug list from the ChEMBL REST API and writes
-it to `data/benchmark/chembl_oral_drugs.csv`. Subsequent default runs (with
-`RP09_REFRESH_DATASET` unset) reuse that local file. Because ChEMBL's live
-oral-drug list can drift over time, a freshly fetched snapshot is not
-guaranteed to match the author's frozen SHA256 above; the exact published
-`n_total=1893` / `qed_mean=0.5300` values are reproducible bit-for-bit only
-with the author's frozen snapshot.
-
-Main files:
-
-```text
-repro/rp09_qed/rp09_qed.m
-repro/rp09_qed/rp09_qed_core.py
-```
-
-High-level flow:
-
-| Section | Content |
-|---|---|
-| Section 0 | Setup, lock-template load, Python initialization, environment snapshot |
-| Section 1 | Load the frozen CSV or explicitly refresh from ChEMBL |
-| Section 2 | Run batch QED computation and strict status-count validation |
-| Section 3 | Run Tier 1 validation and assemble Tier 2 / Tier 3 status blocks |
-| Section 4 | Prepare histogram bins |
-| Section 5 | Save `metrics.json`, `failure_records.csv`, plot, and lock snapshot |
-
-The default path uses the locally cached frozen CSV, which must be populated
-once via the fresh-clone step above; it is not committed to the repository.
-Live refresh is optional and is only enabled through `RP09_REFRESH_DATASET=true`.
+The fetched list is written to `data/benchmark/refresh/` (not tracked by git);
+the bundled file is not changed. ChEMBL changes over time, so a later fetch can
+give different rows and different statistics. The values published here
+(`n_total=1893`, `qed_mean=0.5300`) belong to the bundled snapshot.
 
 ---
 
@@ -184,13 +149,9 @@ Representative frozen-dataset observation set:
 
 Interpretation:
 
-- RP09 now demonstrates a stable, rerunnable QED pipeline over a locally
-  frozen dataset snapshot (populated once via `RP09_REFRESH_DATASET=true`,
-  then reused; not committed to the repository).
-- The observed modern oral-drug distribution is recorded, but not used as a
-  substitute for paper-level reproduction.
-- The most important correction is scope control: implementation sanity and
-  paper-level agreement are no longer conflated.
+- RP09 demonstrates a stable, rerunnable QED pipeline over a bundled frozen dataset snapshot.
+- The observed modern oral-drug distribution is recorded, but not used as a substitute for paper-level reproduction.
+- Implementation sanity and paper-level agreement are reported separately.
 
 ### Output Artifacts
 
@@ -227,8 +188,8 @@ ChemblID,PrefName,TableSMILES,PythonSMILES,Status,Message
 
 ## Verification
 
-This RP does not use a single headline PASS/FAIL claim anymore. Instead, it
-uses a tiered verification policy.
+This RP does not use a single headline PASS/FAIL claim. It uses a tiered
+verification policy.
 
 ### Tier 1 - Implementation Sanity
 
@@ -265,7 +226,7 @@ Reason:
 
 - the random-ChEMBL comparator was not independently reproduced here
 - the exact paper-level distribution-shape comparison was not independently reproduced here
-- the corrected `771` count is currently grounded by the Figure 1 caption only
+- the `771` count is currently grounded by the Figure 1 caption only
 
 ---
 
@@ -280,23 +241,11 @@ Reason:
 | Count grounding | `771` is currently grounded by the Figure 1 caption, with Methods/supplement audit still pending |
 | Comparator scope | Random-ChEMBL comparison is not yet independently reproduced in this RP |
 
-### What changed relative to the earlier RP09 version
+### Open points
 
-- post-hoc NaN count adjustment was removed in favor of strict fail-fast validation
-- live-API default behavior was replaced by frozen-CSV default behavior
-- hash enforcement is now active, not merely recorded
-- the old threshold-centered framing was removed
-- batch/wrapper parity replaced the old single-value-style sanity check
-
-### Remaining open work
-
-- Independently verify or discard the random-ChEMBL comparator claim
-- Add a separate task if full paper-level distribution comparison is needed
-- Document or automate frozen-dataset promotion after `RP09_REFRESH_DATASET=true`
-  refresh runs
-- Add one or two extra Tier 1 valid reference molecules to create slack above
-  the current exact minimum
-- Re-audit the `771` grounding against Methods and supplementary material
+- The random-ChEMBL comparator claim is not independently verified
+- A full paper-level distribution comparison has not been done
+- The `771` count is grounded by the Figure 1 caption only
 
 ---
 
@@ -304,8 +253,8 @@ Reason:
 
 | File | Content |
 |---|---|
-| `README.md` | English canonical README |
-| `README.jp.md` | Japanese companion README |
+| `README.md` | This README (English) |
+| `README.jp.md` | Japanese README |
 | `rp09_qed.m` | Main RP09 script |
 | `rp09_qed_core.py` | Batch QED helper with explicit per-record status |
 | `lock_template.json` | RP09 metadata and tier-policy template |

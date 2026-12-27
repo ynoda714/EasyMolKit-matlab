@@ -20,7 +20,7 @@
 %% Section 0a: Parameters
 hidden      = 128;
 lr          = 1e-3;   % same as Python; mini-batch (bs=64) gives ~20 Adam steps/epoch
-batch_size  = 64;     % mini-batch size (Run-5: added to match Python ~3000 steps total)
+batch_size  = 64;     % mini-batch size (added to match Python ~3000 steps total)
 use_bn      = false;
 n_epochs    = 150;    % matches Python n_epochs=150
 patience    = 20;

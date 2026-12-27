@@ -22,7 +22,22 @@
 %
 % Run: Ctrl+Enter in MATLAB with project root as CWD.
 
+% Prerequisites (checked at the start of Section 0, before the slow ONNX export):
+%   - Deep Learning Toolbox
+%   - Support package "Deep Learning Toolbox Converter for ONNX Model Format"
+%     (provides importNetworkFromONNX; install via Home > Add-Ons, or
+%     supportPackageInstaller)
+%   - Python: onnx, onnxscript (torch.onnx.export needs it), torch,
+%     transformers -- all installed by emk.setup.installExtra("repro")
+
 %% Section 0: Setup
+if isempty(which("importNetworkFromONNX"))
+    error("emk:rp04f1a:missingOnnxSupportPackage", ...
+        "importNetworkFromONNX not found.\n" + ...
+        "Install the support package ""Deep Learning Toolbox Converter for " + ...
+        "ONNX Model Format"" (Home > Add-Ons > Get Add-Ons, or run " + ...
+        "supportPackageInstaller), then re-run this script.");
+end
 thisDir = fileparts(mfilename("fullpath"));
 if ~isempty(thisDir)
     cd(fullfile(thisDir, "..", ".."));
@@ -90,16 +105,21 @@ logSection("RP04-F1a", "Section 4: Fix prepareSliceArgs", ...
 % ONNX INT64_MIN (-9.22e18) is used as Starts sentinel for slice-to-beginning.
 % After adding size(X), the result stays huge-negative and creates an unbounded
 % colon range. Clamp to 0 after the negative-index conversion.
-patchFiles = {
-    fullfile(pwd(), "+onnx_chemberta_matlab", "+ops", "prepareSliceArgs.m"), ...
-    fullfile(pwd(), "+onnx_chemberta_matlab", "+coder", "+ops", "prepareSliceArgs.m")};
-
-% Fall back to onnx_ir9 name if the package used that name.
-for k = 1:numel(patchFiles)
-    if ~isfile(patchFiles{k})
-        patchFiles{k} = strrep(patchFiles{k}, "onnx_chemberta_matlab", "onnx_ir9");
+% The generated package is named after the ONNX file stem (R2026b:
+% +chemberta_matlab); older releases prefixed it with "onnx_".  Patch only
+% the package that this run generated, never a stale +onnx_* leftover.
+[~, pkgStem] = fileparts(onnxFinal);
+pkgCandidates = [pkgStem, "onnx_" + pkgStem];
+pkgName = pkgCandidates(1);
+for k = 1:numel(pkgCandidates)
+    if isfolder(fullfile(pwd(), "+" + pkgCandidates(k)))
+        pkgName = pkgCandidates(k);
+        break
     end
 end
+patchFiles = {
+    fullfile(pwd(), "+" + pkgName, "+ops", "prepareSliceArgs.m"), ...
+    fullfile(pwd(), "+" + pkgName, "+coder", "+ops", "prepareSliceArgs.m")};
 
 targetOld = ['    % "If the value passed to start or end is larger than the n (the number' newline ...
              '    % of elements in this dimension), it represents n."' newline ...

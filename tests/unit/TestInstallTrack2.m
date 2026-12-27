@@ -203,6 +203,8 @@ classdef TestInstallTrack2 < matlab.unittest.TestCase
         % throw basePythonNotFound (Desktop-only, so guard against Online).
             setenv("MATLAB_ONLINE", "");
             tc.addTeardown(@() setenv("MATLAB_ONLINE", ""));
+            tc.assumeFalse(emk.util.isOnline(), ...
+                "Desktop-only: ismatlabonline() cannot be overridden on Online");
 
             fakePath = fullfile(tempdir, "nonexistent_python_xyz.exe");
             tc.assumeFalse(isfile(fakePath), ...
@@ -218,6 +220,8 @@ classdef TestInstallTrack2 < matlab.unittest.TestCase
         % Error message must echo the given path so the user knows what was checked.
             setenv("MATLAB_ONLINE", "");
             tc.addTeardown(@() setenv("MATLAB_ONLINE", ""));
+            tc.assumeFalse(emk.util.isOnline(), ...
+                "Desktop-only: ismatlabonline() cannot be overridden on Online");
 
             fakePath = fullfile(tempdir, "nonexistent_python_xyz.exe");
             tc.assumeFalse(isfile(fakePath), ...

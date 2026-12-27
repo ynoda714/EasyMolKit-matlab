@@ -1,6 +1,6 @@
-﻿classdef TestFingerprint < matlab.unittest.TestCase
+classdef TestFingerprint < matlab.unittest.TestCase
 % TestFingerprint  Unit tests for emk.fingerprint.morgan and
-%                  emk.fingerprint.toArray.
+%                  emk.fingerprint.toArray (MACCS input uses raw GenMACCSKeys).
 %
 % Run with:
 %   addpath(genpath("src"));
@@ -540,191 +540,8 @@
         end
 
         % ==================================================================
-        % maccs -- TC-M1: Input validation (no RDKit required)
+        % toArray with MACCS keys (raw GenMACCSKeys; ADR-017)
         % ==================================================================
-
-        function test_maccs_numericInput_throwsInvalidInput(tc)
-        % Numeric input must throw invalidInput before any RDKit call.
-            tc.verifyError(@() emk.fingerprint.maccs(42), ...
-                "emk:fingerprint:maccs:invalidInput", ...
-                "Numeric input must throw invalidInput");
-        end
-
-        function test_maccs_numericInput_errorMessage_containsClass(tc)
-        % Error message must contain the offending class name.
-            ME = tc.captureError(@() emk.fingerprint.maccs(42));
-            tc.assertNotEmpty(ME, "Expected an error to be thrown");
-            tc.verifySubstring(ME.message, "double", ...
-                "Error message must contain 'double'");
-        end
-
-        function test_maccs_stringInput_throwsInvalidInput(tc)
-        % Passing a raw SMILES string must throw invalidInput.
-            tc.verifyError(@() emk.fingerprint.maccs("CCO"), ...
-                "emk:fingerprint:maccs:invalidInput", ...
-                "String input must throw invalidInput");
-        end
-
-        function test_maccs_charInput_throwsInvalidInput(tc)
-        % char literal must throw invalidInput.
-            tc.verifyError(@() emk.fingerprint.maccs('CCO'), ...
-                "emk:fingerprint:maccs:invalidInput", ...
-                "char input must throw invalidInput");
-        end
-
-        function test_maccs_logicalInput_throwsInvalidInput(tc)
-        % logical input must throw invalidInput before any RDKit call.
-            tc.verifyError(@() emk.fingerprint.maccs(true), ...
-                "emk:fingerprint:maccs:invalidInput", ...
-                "logical input must throw invalidInput");
-        end
-
-        function test_maccs_emptyInput_throwsInvalidInput(tc)
-        % Empty matrix input must throw invalidInput.
-            tc.verifyError(@() emk.fingerprint.maccs([]), ...
-                "emk:fingerprint:maccs:invalidInput", ...
-                "Empty matrix input must throw invalidInput");
-        end
-
-        function test_maccs_cellInput_throwsInvalidInput(tc)
-        % Cell array input must throw invalidInput.
-            tc.verifyError(@() emk.fingerprint.maccs({"CCO"}), ...
-                "emk:fingerprint:maccs:invalidInput", ...
-                "Cell array input must throw invalidInput");
-        end
-
-        % ------------------------------------------------------------------
-        % TC-M2: Return type is a Python ExplicitBitVect (requires RDKit)
-        % ------------------------------------------------------------------
-
-        function test_maccs_returnIsPythonObject(tc)
-        % maccs() must return a Python object (class starts with "py.").
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol = emk.mol.fromSmiles("CCO");
-            fp  = emk.fingerprint.maccs(mol);
-            tc.verifyTrue(startsWith(class(fp), "py."), ...
-                "maccs must return a Python object (class starts with 'py.')");
-        end
-
-        function test_maccs_returnClassContainsBitVect(tc)
-        % The class name must contain "BitVect".
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol = emk.mol.fromSmiles("CCO");
-            fp  = emk.fingerprint.maccs(mol);
-            tc.verifyTrue(contains(class(fp), "BitVect"), ...
-                sprintf("Return class must contain 'BitVect', got: %s", class(fp)));
-        end
-
-        % ------------------------------------------------------------------
-        % TC-M3: Bit length = 167 (requires RDKit)
-        % MACCS keys are 166 public keys; RDKit returns 167 bits with
-        % bit 0 always 0 (unused).
-        % ------------------------------------------------------------------
-
-        function test_maccs_ethanol_numBits_is167(tc)
-        % MACCS must always produce a 167-bit fingerprint.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol = emk.mol.fromSmiles("CCO");
-            fp  = emk.fingerprint.maccs(mol);
-            tc.verifyEqual(double(fp.GetNumBits()), 167, ...
-                "MACCS fingerprint must have 167 bits");
-        end
-
-        function test_maccs_benzene_numBits_is167(tc)
-        % 167 bits is fixed regardless of molecule.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol = emk.mol.fromSmiles("c1ccccc1");
-            fp  = emk.fingerprint.maccs(mol);
-            tc.verifyEqual(double(fp.GetNumBits()), 167, ...
-                "MACCS must produce 167 bits for benzene");
-        end
-
-        % ------------------------------------------------------------------
-        % TC-M4: ON bits sanity (requires RDKit)
-        % ------------------------------------------------------------------
-
-        function test_maccs_ethanol_numOnBits_isPositive(tc)
-        % A valid molecule must produce at least one ON bit.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol   = emk.mol.fromSmiles("CCO");
-            fp    = emk.fingerprint.maccs(mol);
-            numOn = double(fp.GetNumOnBits());
-            tc.verifyGreaterThan(numOn, 0, ...
-                "Ethanol MACCS must have at least one ON bit");
-        end
-
-        function test_maccs_ethanol_numOnBits_notExceedNBits(tc)
-        % Number of ON bits must not exceed total bit length.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol   = emk.mol.fromSmiles("CCO");
-            fp    = emk.fingerprint.maccs(mol);
-            numOn = double(fp.GetNumOnBits());
-            nBits = double(fp.GetNumBits());
-            tc.verifyLessThanOrEqual(numOn, nBits, ...
-                "Number of ON bits must not exceed total bits");
-        end
-
-        function test_maccs_benzene_numOnBits_isPositive(tc)
-        % Benzene (aromatic ring) must produce at least one ON bit.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol   = emk.mol.fromSmiles("c1ccccc1");
-            fp    = emk.fingerprint.maccs(mol);
-            numOn = double(fp.GetNumOnBits());
-            tc.verifyGreaterThan(numOn, 0, ...
-                "Benzene MACCS must have at least one ON bit");
-        end
-
-        % ------------------------------------------------------------------
-        % TC-M5: Aspirin has more ON bits than ethanol (requires RDKit)
-        % Aspirin (C9H8O4: aromatic ring, ester, carboxyl, carbonyl) activates
-        % many more MACCS structural keys than simple ethanol (aliphatic C-O).
-        % Benzene was not used because MACCS key counts are not guaranteed
-        % strictly greater for benzene vs ethanol (pattern-based counts depend
-        % on which simple aliphatic keys ethanol activates).
-        % ------------------------------------------------------------------
-
-        function test_maccs_aspirin_numOnBits_greaterThan_ethanol(tc)
-        % Aspirin (multi-functional) must activate more MACCS keys than ethanol.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            molE = emk.mol.fromSmiles("CCO");
-            molA = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-            fpE  = emk.fingerprint.maccs(molE);
-            fpA  = emk.fingerprint.maccs(molA);
-            tc.verifyGreaterThan(double(fpA.GetNumOnBits()), ...
-                double(fpE.GetNumOnBits()), ...
-                "Aspirin MACCS must have more ON bits than ethanol MACCS");
-        end
-
-        % ------------------------------------------------------------------
-        % TC-M6: Idempotency via toArray (requires RDKit)
-        % ------------------------------------------------------------------
-
-        function test_maccs_ethanol_idempotency_arrayEqual(tc)
-        % Two calls on the same mol must produce identical MACCS arrays.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            mol   = emk.mol.fromSmiles("CCO");
-            fp1   = emk.fingerprint.maccs(mol);
-            fp2   = emk.fingerprint.maccs(mol);
-            bits1 = emk.fingerprint.toArray(fp1);
-            bits2 = emk.fingerprint.toArray(fp2);
-            tc.verifyTrue(isequal(bits1, bits2), ...
-                "Same molecule called twice must produce identical MACCS arrays");
-        end
-
-        % ------------------------------------------------------------------
-        % TC-M7: Different molecules produce different arrays (requires RDKit)
-        % ------------------------------------------------------------------
-
-        function test_maccs_ethanol_vs_benzene_arrayDiffer(tc)
-        % Ethanol and benzene must produce different MACCS arrays.
-            tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
-            molE  = emk.mol.fromSmiles("CCO");
-            molB  = emk.mol.fromSmiles("c1ccccc1");
-            bitsE = emk.fingerprint.toArray(emk.fingerprint.maccs(molE));
-            bitsB = emk.fingerprint.toArray(emk.fingerprint.maccs(molB));
-            tc.verifyFalse(isequal(bitsE, bitsB), ...
-                "Ethanol and benzene must produce different MACCS arrays");
-        end
 
         % ------------------------------------------------------------------
         % TC-M8: toArray cross-validation: sum == GetNumOnBits (requires RDKit)
@@ -735,57 +552,57 @@
         % This is the primary cross-validation: MATLAB bits match Python object.
             tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
             mol  = emk.mol.fromSmiles("CCO");
-            fp   = emk.fingerprint.maccs(mol);
+            fp   = py.rdkit.Chem.MACCSkeys.GenMACCSKeys(mol);
             bits = emk.fingerprint.toArray(fp);
             tc.verifyEqual(sum(bits), double(fp.GetNumOnBits()), ...
-                "sum(toArray(maccs(mol))) must equal fp.GetNumOnBits()");
+                "sum(toArray(GenMACCSKeys(mol))) must equal fp.GetNumOnBits()");
         end
 
         function test_maccs_aspirin_toArray_sumEqualGetNumOnBits(tc)
         % Cross-validation for aspirin (more complex molecule).
             tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
             mol  = emk.mol.fromSmiles("CC(=O)Oc1ccccc1C(=O)O");
-            fp   = emk.fingerprint.maccs(mol);
+            fp   = py.rdkit.Chem.MACCSkeys.GenMACCSKeys(mol);
             bits = emk.fingerprint.toArray(fp);
             tc.verifyEqual(sum(bits), double(fp.GetNumOnBits()), ...
-                "sum(toArray(maccs(mol))) must equal fp.GetNumOnBits() for aspirin");
+                "sum(toArray(GenMACCSKeys(mol))) must equal fp.GetNumOnBits() for aspirin");
         end
 
         % ------------------------------------------------------------------
         % TC-M9: toArray length = 167 (requires RDKit)
-        % Verifies end-to-end interoperability of maccs() and toArray().
+        % Verifies end-to-end interoperability of GenMACCSKeys() and toArray().
         % ------------------------------------------------------------------
 
         function test_maccs_toArray_length167(tc)
-        % End-to-end: maccs() -> toArray() -> numel == 167.
+        % End-to-end: GenMACCSKeys() -> toArray() -> numel == 167.
             tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
             mol  = emk.mol.fromSmiles("c1ccccc1");
-            fp   = emk.fingerprint.maccs(mol);
+            fp   = py.rdkit.Chem.MACCSkeys.GenMACCSKeys(mol);
             bits = emk.fingerprint.toArray(fp);
             tc.verifyEqual(numel(bits), 167, ...
-                "toArray(maccs(mol)) must have 167 elements");
+                "toArray(GenMACCSKeys(mol)) must have 167 elements");
         end
 
         function test_maccs_toArray_returnsLogical(tc)
-        % toArray(maccs(fp)) must return a logical array, not double or char.
-        % Verifies that ExplicitBitVect from maccs() is correctly handled
+        % toArray(GenMACCSKeys(mol)) must return a logical array, not double or char.
+        % Verifies that ExplicitBitVect from GenMACCSKeys() is correctly handled
         % by toArray() -- the same ExplicitBitVect type as morgan().
             tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
             mol  = emk.mol.fromSmiles("CCO");
-            fp   = emk.fingerprint.maccs(mol);
+            fp   = py.rdkit.Chem.MACCSkeys.GenMACCSKeys(mol);
             bits = emk.fingerprint.toArray(fp);
             tc.verifyClass(bits, "logical", ...
-                "toArray(maccs(mol)) must return a logical array");
+                "toArray(GenMACCSKeys(mol)) must return a logical array");
         end
 
         function test_maccs_toArray_returnsRowVector(tc)
-        % toArray(maccs(fp)) must return a row vector (1 x 167).
+        % toArray(GenMACCSKeys(mol)) must return a row vector (1 x 167).
             tc.assumeTrue(tc.rdkitAvailable(), "Skipped: RDKit not available");
             mol  = emk.mol.fromSmiles("CCO");
-            fp   = emk.fingerprint.maccs(mol);
+            fp   = py.rdkit.Chem.MACCSkeys.GenMACCSKeys(mol);
             bits = emk.fingerprint.toArray(fp);
             tc.verifyEqual(size(bits, 1), 1, ...
-                "toArray(maccs(mol)) must return a row vector (1 x 167)");
+                "toArray(GenMACCSKeys(mol)) must return a row vector (1 x 167)");
         end
 
     end

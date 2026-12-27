@@ -1,619 +1,385 @@
-%[text] # A07: スキャフォールド分析と R 基分解
-%[text] EasyMolKit アナリティクス — レイヤー 3
-%[text]
-%[text] FDA 承認薬を200種類並べると、多くの薬が同じ環系コアを共有していることに気づきます。
-%[text] この「骨格」を **Bemis-Murcko スキャフォールド** と呼び、医薬化学者は設計段階でどのスキャフォールドが複数の薬を支えているかを把握するために活用します。
-%[text] 同じ骨格でも側鎖（R 基）を変えるだけで吸収、毒性、活性が変わる場合、R 基を系統的に最適化できます。これが **構造-活性相関（SAR）** 解析の核心です。
-%[text] このスクリプトでは、FDA 承認薬データセットから骨格を自動抽出し、頻出度ランキング、R 基特性テーブル、PCA 可視化を用いてスキャフォールド多様性を探ります。
-%[text]
-%[text] **ストーリー**
-%[text]
-%[text] ある医薬化学者が新しい化合物ライブラリを設計する前に、200 の FDA 承認薬の構造多様性を確認しています。彼女は3つの問いを立てました:
-%[text]
-%[text] - (a) 承認薬で最も多いコアフレームワーク（スキャフォールド）は何で、
-%[text] ユニークなスキャフォールドはいくつあるか？
-%[text] - (b) スキャフォールドファミリー間でどの物理化学的特性（LogP: 水/オクタノール間の分配係数の常用対数、TPSA: 位相的極性表面積、MW: 分子量）が
-%[text] 異なるか？これが SAR 分析の本質であり、構造変化を特性変化にリンクします。
-%[text] - (c) 同じ側鎖（R 基）は、特定のスキャフォールドファミリー内で
-%[text] 薬物様性にどう影響するか？
-%[text]
-%[text] この演習では以下を行います:
-%[text]
-%[text] 1. 200 の FDA 薬を読み込み、各薬物の Bemis-Murcko スキャフォールドを抽出します。
-%[text] 2. ユニークなスキャフォールド SMILES をマッピングしてスキャフォールドファミリーを特定します。
-%[text] 3. スキャフォールドを頻度でランク付けし、分布をプロットします。
-%[text] 4. R 基特性テーブルを構築します: ファミリーごとの主要記述子の平均と標準偏差。
-%[text] 5. SAR を可視化します: スキャフォールドクラスで色分けした PCA と ALogP ボックスプロット。
-%[text] 6. スキャフォールド多様性指数（SDI）でスキャフォールド多様性を要約します。
-%[text]
-%[text] **学習目標**
-%[text]
-%[text] - Bemis-Murcko スキャフォールドの定義と SAR での使用を理解します
-%[text] - `emk.mol.scaffold()` を使って SMILES から正準スキャフォールドを抽出します
-%[text] - MATLAB `containers.Map` でスキャフォールド SMILES ごとに分子をグループ化します
-%[text] - スキャフォールド内分散を要約する R 基特性テーブルを構築します
-%[text] - スキャフォールドが化学空間をどう分割するかを可視化します（PCA、ボックスプロット）
-%[text] - スキャフォールド多様性指数（SDI）を計算し、解釈します
-%[text]
-%[text] **前提条件**
-%[text]
-%[text] - F05（部分構造検索）修了 ―― スキャフォールドの概念が導入済みです
-%[text] - 推奨: 可視化の文脈のために A01（PCA）と A02（クラスタリング）を学習済みであること
-%[text] - Statistics and Machine Learning Toolbox（`pca`、`boxplot`）が必要です
-%[text] - インターネット接続は不要です
-%[text]
-%[text] 推定所要時間: 30〜45 分
-%[text]
-%[text] **データ:**
-%[text]
-%[text] `data/list/fda_drugs.csv` ―― 200 FDA 承認薬（ChEMBL CC-BY-SA 3.0）
-%[text] 列: ChEMBLID、Name、SMILES、MolecularWeight、ALogP、
-%[text] HBondDonors、HBondAcceptors、TPSA、RotatableBonds
-%[text]
-%[text] **参考文献**
-%[text]
-%[text] Bemis & Murcko (1996) *J. Med. Chem.* 39:2887–2893. doi:10.1021/jm9602928
-%[text] ―― スキャフォールド概念の原著論文
-%[text]
-%[text] Bemis & Murcko (1999) *J. Med. Chem.* 42:5095–5099. doi:10.1021/jm9903996
-%[text] ―― R 基 / 側鎖分析への拡張
-%[text]
-%[text] Langdon et al. (2011) *J. Chem. Inf. Model.* 51:2174–2185. doi:10.1021/ci200319g
-%[text] ―― FDA 薬物セットの定量的スキャフォールド多様性分析
-%[text]
-%[text] RDKit `MurckoScaffold` モジュール:
-%[text] https://www.rdkit.org/docs/source/rdkit.Chem.Scaffolds.MurckoScaffold.html
-%[text]
-%[text] 実行方法: Ctrl+Enter でセクションを 1 つずつ実行
+%[text] # A07: 骨格（スキャフォールド）を数える -- Murcko 骨格と R 基
+%[text] **化学での問い:** 「この化合物群は、どれだけ多様か」「同じ骨格をもつ化合物は、物性がどれだけ違うか」。化学者は、構造を見て「ベンゼン環に側鎖が付いたもの」「ベンゾジアゼピン系」と、骨格で仲間分けをする。200 の承認薬で、これを数えて確かめたい。
+%[text] **計算機での表現:** Bemis-Murcko 骨格: 環と、環どうしをつなぐリンカーを残し、末端の側鎖を落とした構造。骨格を SMILES の文字列にすれば、「同じ骨格」は「同じ文字列」になり、数えることができる。ここで、同じ構造に同じ文字列を割り当てる正規 SMILES が効く（F01）。「同じ骨格」の定義を変えると（一般化 Murcko: 原子と結合の種類を無視する）、数え方も変わる。
+%[text] **検算の考え方:** 骨格の抽出は、手で書いた答えと全件照合する。200 薬すべてで「骨格は元の分子の部分構造である」「骨格をもう一度とっても同じ」を確かめる。数え上げは、合計と定義の恒等式で確かめる。本文の数値は実行結果から取る。文献の数字を本文に固定しない。
+%[text] **前提:** F01・F05 完了。追加ツールボックス不要（MATLAB 単独で実行できる）
+%[text] **データ:** `data/list/fda_drugs.csv`（200 の FDA 承認薬。ChEMBL、CC-BY-SA 3.0）
+%[text] 使う素の RDKit 呼び出し（cookbook §7）: `py.rdkit.Chem.Scaffolds.MurckoScaffold.GetScaffoldForMol` / MakeScaffoldGeneric
+%[text] **参考文献:** Bemis, G.W. & Murcko, M.A. (1996) J. Med. Chem. 39(15):2887-2893. doi:10.1021/jm9602928 Bemis, G.W. & Murcko, M.A. (1999) J. Med. Chem. 42(25):5095-5099. doi:10.1021/jm9903996 Langdon, S.R., Brown, N. & Blagg, J. (2011) J. Chem. Inf. Model. 51(9):2174-2185. doi:10.1021/ci200319g
 %%
 %[text] ## セクション 0: セットアップ
-
-% Resolve project root (works for Desktop, MCP, and MATLAB Online)
-sDir = fileparts(mfilename('fullpath'));
-if strlength(sDir) > 0
-    addpath(genpath(fullfile(sDir, '..', '..', '..', 'src')));
-elseif ~isempty(which("logInfo"))
-    addpath(genpath(fileparts(fileparts(which("logInfo")))));
+%[text] どのフォルダーから実行しても動くように、EasyMolKit のルートフォルダーを探して移動する。
+emkStarts = string({pwd, fileparts(which("logInfo"))});
+if matlab.desktop.editor.isEditorAvailable, emkStarts(end+1) = fileparts(matlab.desktop.editor.getActiveFilename); end
+for d = emkStarts
+    while ~isfolder(fullfile(d, "src", "+emk")) && d ~= fileparts(d), d = fileparts(d); end
+    if isfolder(fullfile(d, "src", "+emk")), cd(d); break; end
 end
-projectRoot = resolveProjectRoot();
-addpath(genpath(fullfile(projectRoot, 'src')));
-emk.setup.initPython();
-
-%[text] メインの実行前に、Python/RDKit プロセスをウォームアップしておきます。
-mol_warmup = emk.mol.fromSmiles("C");   % メタン -- 軽量
-clear mol_warmup;
-logSection("A07", "セクション 0: セットアップ", "アナリティクス L3");
+addpath(genpath("src"));
+logSection("A07", "セクション 0: セットアップ", "Analytics L3"); %[output:0384041f]
+emk.setup.initPython(); %[output:0cbd0dcd]
+logInfo("A07: セットアップ完了"); %[output:71cb74d3]
 %%
-%[text] ## セクション 1: FDA 承認薬の読み込みと Murcko スキャフォールド抽出
-%[text]
-%[text] セットアップが完了しました。まず、FDA 承認薬データを読み込み、各分子から Bemis-Murcko スキャフォールドを抽出します。
-%[text] 正しく抽出できると、同じ環系コアを持つ薬物が自動的にグループ化されます。
-%[text]
-%[text] ### コンセプト: Bemis-Murcko スキャフォールド
-%[text] スキャフォールド（分子フレームワーク）は、末端置換基（側鎖）をすべて除去した後の分子のコア環系です。
-%[text]
-%[text] **Bemis-Murcko 定義（1996 年）** が保持するのは以下の要素です:
-%[text] - すべての環原子（N、O、S などのヘテロ原子を含む）
-%[text] - 環を接続するリンカー結合と原子
-%[text] - 環間の一原子リンカー
-%[text]
-%[text] 環系に付いた側鎖は除去されます。例えば:
-%[text] - アスピリン `CC(=O)Oc1ccccc1C(=O)O` → スキャフォールド `c1ccccc1`（ベンゼン）
-%[text] - イブプロフェン `CC(C)Cc1ccc(C(C)C(=O)O)cc1` → スキャフォールド `c1ccc(cc1)`（ベンゼン）
-%[text]
-%[text] 両方ともベンゼンスキャフォールドを持ちますが、R 基は大きく異なります。
-%[text] スキャフォールド分析により、どのフレームワークが複数の薬物を担っているかがわかります。
-%[text]
-%[text] 環を持たない分子（例: アミノ酸、短いペプチド）はスキャフォールドがありません。
-%[text] RDKit はこれらに対して空の Mol（0 原子）を返します。
-%[text] データセットに保持するために `"<acyclic>"` とラベル付けします。
-logSection("A07", "セクション 1: FDA 承認薬の読み込みと Murcko スキャフォールド抜出", "アナリティクス L3");
-DATA_FILE   = "data/list/fda_drugs.csv";
-ACYCLIC_TAG = "<acyclic>";   % placeholder for ring-free molecules
-
-rawTbl = readtable(DATA_FILE, TextType="string");
-nRaw   = height(rawTbl);
-logInfo("%s から %d 行を読み込みました", DATA_FILE, nRaw);
-
-%[text] 各薬物のスキャフォールドを抽出
-scaffoldSmiles = strings(nRaw, 1);   % 薬物ごとのスキャフォールド SMILES
-scaffoldNAtoms = nan(nRaw, 1);       % スキャフォールドの重原子数
-mols           = cell(1, nRaw);
-valid          = false(1, nRaw);
-
-for k = 1:nRaw
-    try
-        mol        = emk.mol.fromSmiles(rawTbl.SMILES(k));
-        scaf       = emk.mol.scaffold(mol);
-        nScafAtoms = double(scaf.GetNumAtoms());
-        if nScafAtoms == 0
-            scaffoldSmiles(k) = ACYCLIC_TAG;
-        else
-            scaffoldSmiles(k) = emk.mol.toSmiles(scaf);
-        end
-        scaffoldNAtoms(k) = nScafAtoms;
-        mols{k}           = mol;
-        valid(k)          = true;
-    catch ME
-        logWarn("行 %d (%s) をスキップ: %s", k, rawTbl.Name(k), ME.message);
-    end
+%[text] ## セクション 1: Murcko 骨格を取り、手で書いた答えと照合する
+logSection("A07", "セクション 1: Murcko 骨格と手書きの答え", "Analytics L3"); %[output:58615350]
+%[text] **化学での意味:** アスピリンとイブプロフェンは、側鎖はまったく違うが、どちらも「ベンゼン環」の化合物である。シクロヘキサノンの環外のカルボニル（=O）は、環に直接付いているので骨格に残る。ビベンジルの 2 つの環をつなぐ -CH2CH2- は、リンカーなので残る。エタノールは環がないので、骨格はない。
+%[text] **計算機での表現:** GetScaffoldForMol が骨格の分子を返す。環のない分子は、原子 0 個の分子になる（エラーにならない）。MolToSmiles で、骨格を正規 SMILES の文字列にする。
+%[text] **検算:** 6 分子の骨格を手で書き、全件照合する。続けて、200 薬の全件で次の 2 つを確かめる。(1) 骨格は元の分子の部分構造である。 (2) 骨格の骨格は自分自身である（もう削るものがない）。
+getScaffold = @(m) py.rdkit.Chem.Scaffolds.MurckoScaffold.GetScaffoldForMol(m);
+toSmi = @(m) string(py.rdkit.Chem.MolToSmiles(m));
+names = ["aspirin", "ibuprofen", "cyclohexanone", "bibenzyl", "diazepam", "ethanol"];
+smiles = ["CC(=O)Oc1ccccc1C(=O)O", "CC(C)Cc1ccc(C(C)C(=O)O)cc1", "O=C1CCCCC1", "c1ccccc1CCc1ccccc1", ...
+    "CN1C(=O)CN=C(c2ccccc2)c2cc(Cl)ccc21", "CCO"];
+%[text] 手で書いた答え（構造を見て骨格を書いたもの。ethanol は環がないので空）
+expectedText = ["c1ccccc1", "c1ccccc1", "O=C1CCCCC1", "c1ccccc1CCc1ccccc1", "O=C1CN=C(c2ccccc2)c2ccccc2N1", ""];
+nMol = numel(names);
+scafHand = strings(1, nMol);
+scafExpected = strings(1, nMol);
+for k = 1:nMol
+    scafHand(k) = toSmi(getScaffold(emk.mol.fromSmiles(smiles(k))));
+    scafExpected(k) = toSmi(py.rdkit.Chem.MolFromSmiles(expectedText(k)));   % 書き方の違いをなくすため、正規 SMILES にそろえる
 end
-
-validIdx = find(valid);
-nMols    = numel(validIdx);
-logInfo("%d / %d 分子のスキャフォールドを抽出しました", nMols, nRaw);
-
-%[text] 有効な分子に作業配列を制限
-molNames    = rawTbl.Name(validIdx);
-molSmiles   = rawTbl.SMILES(validIdx);
-scafSmi     = scaffoldSmiles(validIdx);
-scafNAtoms  = scaffoldNAtoms(validIdx);
-
-%[text] プレビュー（最初の 5 行）
-previewTbl = table( ...
-    molNames(1:5), molSmiles(1:5), scafSmi(1:5), scafNAtoms(1:5), ...
-    VariableNames=["Name", "SMILES", "Scaffold", "ScaffoldAtoms"]);
-disp(previewTbl);
-
-%[text] **💡 観察ポイント 1 ―― スキャフォールドの抽出結果を確認しましょう**
-%[text] 200 薬のうち、非環式（環系なし）のものは何個ありますか？
-%[text] `sum(scafSmi == "<acyclic>")` を実行して確認しましょう。
-%[text] 非環式薬物名に見覚えはありますか？（ヒント: 単純なアミノ酸、一部の抗ウイルス薬）
-%[text] 最大のスキャフォールド（重原子が最多）はどれですか？
-%[text] スキャフォールド SMILES は複雑な環系に見えますか？
-%[text] アスピリンの SMILES は `"CC(=O)Oc1ccccc1C(=O)O"` です。
-%[text] どのスキャフォールドが得られますか？次にイブプロフェン `"CC(C)Cc1ccc(C(C)C(=O)O)cc1"` でも試してみましょう。
-%[text] 同じスキャフォールドを共有していますか？
-% ... （ここにコードを書いてみましょう）
+disp(table(names', smiles', scafHand', VariableNames=["Name", "SMILES", "Scaffold"])); %[output:119ec84b]
+if ~isequal(scafHand, scafExpected)
+    error("a07:handTable", "骨格が手で書いた答えと違う");
+end
+logInfo("検算 1: 6 分子の骨格が、手で書いた答えと全件一致"); %[output:6cda6cef]
+fda = readtable("data/list/fda_drugs.csv", TextType="string");
+nFda = height(fda);
+fdaMols = cell(1, nFda);
+scafMols = cell(1, nFda);
+scafSmi = strings(nFda, 1);
+scafAtoms = zeros(nFda, 1);
+for i = 1:nFda
+    fdaMols{i} = emk.mol.fromSmiles(fda.SMILES(i));
+    scafMols{i} = getScaffold(fdaMols{i});
+    scafSmi(i) = toSmi(scafMols{i});
+    scafAtoms(i) = double(scafMols{i}.GetNumAtoms());
+end
+hasRing = scafAtoms > 0;
+nRing = sum(hasRing);
+nSubOk = 0;
+nIdemOk = 0;
+for i = find(hasRing)'
+    nSubOk = nSubOk + logical(fdaMols{i}.HasSubstructMatch(scafMols{i}));
+    nIdemOk = nIdemOk + (toSmi(getScaffold(scafMols{i})) == scafSmi(i));
+end
+if nSubOk ~= nRing
+    error("a07:substructure", "骨格が元の分子の部分構造になっていない分子がある");
+end
+if nIdemOk ~= nRing
+    error("a07:idempotent", "骨格の骨格が、骨格と一致しない分子がある");
+end
+logInfo("検算 2: 環をもつ %d 薬の全件で、骨格は元の分子の部分構造であり、骨格の骨格は自分自身", nRing); %[output:65760dbd]
 %%
-%[text] ## セクション 2: スキャフォールド頻度分析
-%[text]
-%[text] スキャフォールドの抽出が完了しました。次に、各スキャフォールドがどの薬物にどれだけ出現するか、頻度分布を調べます。
-%[text] 特権的構造がどの程度少数に集中しているかを確認しましょう。
-%[text]
-%[text] ### コンセプト: スキャフォールド多様性とスキャフォールド頻度
-logSection("A07", "セクション 2: スキャフォールド頻度分析", "アナリティクス L3");
-%[text] スキャフォールド頻度の分布を確認することで、薬物ライブラリが「多様」（多くのユニークなスキャフォールドがそれぞれ1回だけ登場）か「集中」（少数のスキャフォールドを多くの化合物が共有）かを判断できます。
-%[text]
-%[text] FDA 薬物セット（Langdon et al. 2011）の傾向:
-%[text] - スキャフォールドの約 50% が「シングルトン」（1つの薬物にのみ出現）
-%[text] - 少数のスキャフォールド（ベンゼン、ピリジン、ピペリジン環系）が
-%[text] 5〜10種以上の薬物に出現します
-%[text]
-%[text] **なぜ重要でしょうか？**
-%[text] - 高スキャフォールド多様性 = 化学空間の広いカバレッジを示します
-%[text] - 高頻度スキャフォールドは「**特権的構造**」であり、
-%[text] 多くのタンパク質結合部位に適合する進化的に選択されたフレームワークです
-%[text]
-%[text] **スキャフォールド多様性指数（SDI）** の定義:
-%[text] $\text{SDI} = N_{\text{unique}} / N_{\text{total}}$
-%[text] SDI の範囲は $1/N$（全て同じスキャフォールド）から $1.0$（全てユニーク）です。
-%[text] ランダムな薬物様ライブラリは通常 SDI ~ 0.7〜0.9 を達成します。
-%[text]
-%[text] スキャフォールド SMILES を分子インデックスのリストにマップします（containers.Map を使用）。
-scafMap = containers.Map("KeyType", "char", "ValueType", "any");
-for k = 1:nMols
-    key = char(scafSmi(k));
-    if isKey(scafMap, key)
-        scafMap(key) = [scafMap(key), k];
-    else
-        scafMap(key) = k;
+%[text] ## セクション 2: 例外 -- 環のない分子と塩
+logSection("A07", "セクション 2: 環のない分子と塩", "Analytics L3"); %[output:4b56678b]
+%[text] 環のない分子（アミノ酸、短い脂肪族）は、骨格が空になる。骨格の仲間分けには入れず、別に数える。
+%[text] 塩（SMILES に "." を含む）は、対イオンも分子の一部として入っている。対イオンに環があると、骨格が混ざる。最大の断片だけの骨格と、全体の骨格が一致するかを確かめる。
+%[text] **検算:** 環のない分子の数は、RDKit の環の数（GetRingInfo）が 0 の分子の数と一致する。
+nAcyclic = sum(~hasRing);
+nRingsRdkit = cellfun(@(m) double(m.GetRingInfo().NumRings()), fdaMols);
+nAcyclicByRings = sum(nRingsRdkit == 0);
+if nAcyclic ~= nAcyclicByRings
+    error("a07:acyclic", "骨格が空の分子の数と、環のない分子の数が違う");
+end
+logInfo("環のない分子: %d / %d（環をもつ分子 %d）。例: %s", nAcyclic, nFda, nRing, ... %[output:group:80b26b79] %[output:3798f6ac]
+    strjoin(fda.Name(find(~hasRing, 4)), ", ")); %[output:group:80b26b79] %[output:3798f6ac]
+isSalt = contains(fda.SMILES, ".");
+nSalt = sum(isSalt);
+nSaltDiff = 0;
+for i = find(isSalt)'
+    frags = cell(py.rdkit.Chem.rdmolops.GetMolFrags(fdaMols{i}, pyargs("asMols", true)));
+    sizes = cellfun(@(f) double(f.GetNumAtoms()), frags);
+    [~, big] = max(sizes);
+    if toSmi(getScaffold(frags{big})) ~= scafSmi(i)
+        nSaltDiff = nSaltDiff + 1;
     end
 end
-
-uniqueScafs = keys(scafMap);
-nUnique     = numel(uniqueScafs);
-SDI         = nUnique / nMols;
-
-logInfo("ユニークなスキャフォールド: %d / %d 分子  (SDI = %.3f)", ...
-    nUnique, nMols, SDI);
-
-%[text] 各スキャフォールドの頻度を計算します。
-scafFreq = zeros(1, nUnique);
-for i = 1:nUnique
-    scafFreq(i) = numel(scafMap(uniqueScafs{i}));
+if nSaltDiff > 0
+    error("a07:salt", "塩の骨格が、最大断片の骨格と違う。最大断片に絞ってから骨格を取ること");
 end
-
-%[text] 頻度を降順でソートします。
-[scafFreqSorted, sortOrd] = sort(scafFreq, "descend");
-uniqueScafsSorted = uniqueScafs(sortOrd);
-
-%[text] 上位 10 スキャフォールドを報告します。
-TOP_N = 10;
-logInfo("頻度順上位 %d スキャフォールド:", TOP_N);
-for i = 1:min(TOP_N, nUnique)
-    memberIdx  = scafMap(uniqueScafsSorted{i});
-    memberList = strjoin(molNames(memberIdx), ", ");
-    if strlength(memberList) > 80
-        memberList = extractBefore(memberList, 81) + "...";
-    end
-    logInfo("  [%2d] 頻度=%d  スキャフォールド=%s  メンバー=%s", ...
-        i, scafFreqSorted(i), uniqueScafsSorted{i}, memberList);
-end
-
-nSingletons = sum(scafFreq == 1);
-logInfo("シングルトン（頻度=1）: %d / %d スキャフォールド（%.0f%%）", ...
-    nSingletons, nUnique, 100 * nSingletons / nUnique);
-
-%[text] -- 棒グラフ: 上位 10 スキャフォールドの頻度 --
-figure("Name", "A07 スキャフォールド頻度");
-barh(scafFreqSorted(1:TOP_N), FaceColor=[0.3 0.6 0.9]);
-yticks(1:TOP_N);
-%[text] スキャフォールド SMILES の最初の 30 文字をラベルとして使用します。
-shortLabels = cell(TOP_N, 1);
-for i = 1:TOP_N
-    s = uniqueScafsSorted{i};
-    if numel(s) > 30
-        shortLabels{i} = [s(1:30) "..."];
-    else
-        shortLabels{i} = s;
-    end
-end
-yticklabels(shortLabels);   % YDir="reverse" で y=1 が上端になるため flipud 不要
-xlabel("同じスキャフォールドを持つ FDA 薬の数");
-title(sprintf("最も頻出する Murcko スキャフォールド上位 %d（FDA 薬）", TOP_N));
-grid on;
-set(gca, FontSize=8, YDir="reverse");
-
-%[text] -- ヒストグラム: 全スキャフォールド頻度の分布 --
-figure("Name", "A07 スキャフォールド頻度分布");
-histogram(scafFreq, max(scafFreq), FaceColor=[0.3 0.6 0.9], EdgeColor="none");
-xlabel("スキャフォールドあたりの薬物数");
-ylabel("スキャフォールド数");
-title(sprintf("スキャフォールド頻度分布（ユニーク N=%d）", nUnique));
-xline(mean(scafFreq), "--r", sprintf("平均=%.1f", mean(scafFreq)), ...
-    LabelHorizontalAlignment="right");
-grid on;
-
-%[text] **💡 観察ポイント 2 ―― 頻度分布を分析しましょう**
-%[text] 3つ以上の薬物に出現するスキャフォールドの割合を確認しましょう。
-%[text] `sum(scafFreq >= 3) / nUnique * 100` を用いて計算できます。
-%[text] これらが「特権的」スキャフォールドと呼ばれる理由を考えてみましょう。
-%[text] スキャフォールド頻度分布のシャノンエントロピーを計算してみましょう。
-%[text] H が高いほど、スキャフォールド間でより均等な分布を意味します。
-%[text] 仮想的な「全シングルトン」ライブラリと比較すると、`H = log2(nMols)` です。
-%[text] 多くの FDA 分析で最も頻出するスキャフォールドは単純なベンゼン環（`c1ccccc1`）です。
-%[text] このデータセットでも同様か確認しましょう。`uniqueScafsSorted{1}` をチェックします。
-%[text] ベンゼンがこれほど一般的なのはなぜでしょうか？
-%[text] （ヒント: 芳香環は疎水性表面、パイスタッキング、代謝安定性を提供します）
-% ... （ここにコードを書いてみましょう）
+logInfo("塩（SMILES にピリオドを含む薬）: %d 薬。最大断片の骨格と、全体の骨格は全件一致（対イオンに環がない）", nSalt); %[output:21acfe87]
 %%
-%[text] ## セクション 3: R 基特性テーブル
-%[text]
-%[text] 頼度分布を把握しました。次に、各スキャフォールドファミリー内で R 基（側鎖）が物性にどのように影響するかを定量化します。
-%[text] 同じ骨格でも ALogP（親油性の指標）や TPSA（位相的極性表面積）がどれほど変わるかが見えてきます。
-%[text]
-%[text] ### コンセプト: R 基分析と構造-活性相関（SAR）
-%[text] 医薬化学では、「R 基」は固定されたスキャフォールドに付加された可変置換基を指します。R 基分析では次の問いを立てます。
-%[text]
-%[text] 固定されたスキャフォールドで、異なる側鎖が親油性（ALogP）、極性（TPSA）、分子量などの特性にどのように影響するでしょうか？
-%[text]
-%[text] これはリード最適化の核心です。創薬研究者は活性を維持しつつ、ADMET（吸収・分布・代謝・排泄・毒性）特性を改善するために有望なスキャフォールドの R 基を修飾します。
-%[text]
-%[text] このセクションでは、3 つ以上のメンバーを持つスキャフォールドファミリーごとに特性サマリーテーブルを構築します。各ファミリーについて報告する内容は以下の通りです。
-%[text] - メンバー数（同じスキャフォールドを共有する承認薬の数）
-%[text] - ALogP、TPSA、MolecularWeight、HBondDonors、HBondAcceptors、
-%[text] RotatableBonds の平均と標準偏差
-%[text]
-%[text] スキャフォールド内の高い `std(ALogP)` は、スキャフォールドが R 基変化により広い親油性範囲を許容することを意味します。これは「柔軟な」スキャフォールドです。
-%[text] 低い std は、そのスキャフォールド上のすべての薬物が同様の親油性を持つことを示します。
-logSection("A07", "セクション 3: R 基特性テーブル", "アナリティクス L3");
-MIN_FAMILY_SIZE = 3;   % minimum members to include in the R-group table
-
-%[text] サイズ閾値を満たすスキャフォールドファミリーを選択します。
-%[text] 注: `<acyclic>` プレースホルダーは除外します。環系を持たない分子には固定スキャフォールドが
-%[text] 存在しないため、R 基分析の対象外となります（環系薬物のみが SAR で比較可能です）。
-realScafMask = scafFreqSorted >= MIN_FAMILY_SIZE & ~strcmp(uniqueScafsSorted, char(ACYCLIC_TAG));
-familyScafs  = uniqueScafsSorted(realScafMask);
-familyFreqs  = scafFreqSorted(realScafMask);
-nFamilies    = numel(familyScafs);
-logInfo("メンバー >= %d のスキャフォールドファミリー（環系のみ）: %d", MIN_FAMILY_SIZE, nFamilies);
-
-%[text] CSV に存在する特性列を使用します（RDKit のオーバーヘッドを避けるために直接使用）。
-PROP_COLS = ["ALogP", "TPSA", "MolecularWeight", "HBondDonors", ...
-             "HBondAcceptors", "RotatableBonds"];
-
-%[text] R 基サマリーテーブルを構築します。
-familyNames     = cell(nFamilies, 1);
-familyNMembers  = zeros(nFamilies, 1);
-familyMeanLogP  = zeros(nFamilies, 1);
-familyStdLogP   = zeros(nFamilies, 1);
-familyMeanTPSA  = zeros(nFamilies, 1);
-familyMeanMW    = zeros(nFamilies, 1);
-familyMeanHBD   = zeros(nFamilies, 1);
-familyMeanHBA   = zeros(nFamilies, 1);
-
-for f = 1:nFamilies
-    memberIdx = scafMap(familyScafs{f});   % indices into validIdx
-    % これらのメンバーの rawTbl から行を取得
-    rawRows = rawTbl(validIdx(memberIdx), :);
-
-    logP = double(rawRows.ALogP);
-    tpsa = double(rawRows.TPSA);
-    mw   = double(rawRows.MolecularWeight);
-    hbd  = double(rawRows.HBondDonors);
-    hba  = double(rawRows.HBondAcceptors);
-
-    familyNames{f}    = familyScafs{f};
-    familyNMembers(f) = numel(memberIdx);
-    familyMeanLogP(f) = mean(logP);
-    familyStdLogP(f)  = std(logP);
-    familyMeanTPSA(f) = mean(tpsa);
-    familyMeanMW(f)   = mean(mw);
-    familyMeanHBD(f)  = mean(hbd);
-    familyMeanHBA(f)  = mean(hba);
-
-    % 最初の 5 ファミリーのメンバー名を表示
-    if f <= 5
-        memberStr = strjoin(rawRows.Name, " | ");
-        if strlength(memberStr) > 100
-            memberStr = extractBefore(memberStr, 101) + "...";
-        end
-        logInfo("ファミリー %d (n=%d): %s", f, familyNMembers(f), memberStr);
-    end
+%[text] ## セクション 3: 骨格を数える -- 頻度と多様性指数
+logSection("A07", "セクション 3: 骨格の頻度と多様性指数", "Analytics L3"); %[output:93687e97]
+%[text] **化学での意味:** ライブラリが「多様」か「集中」かは、骨格の分布に出る。多くの分子が少数の骨格を共有するなら集中、骨格の種類が分子の数に近いなら多様である。
+%[text] **計算機での表現:** 骨格の SMILES 文字列を unique でまとめ、accumarray で頻度を数える。骨格多様性指数 SDI = (ユニークな骨格の数) / (環をもつ分子の数)。範囲は 1/N（すべて同じ）から 1（すべて異なる）。「同じ骨格」の定義を変えると、数え方も変わる。一般化 Murcko（MakeScaffoldGeneric）は、すべての原子を炭素、すべての結合を単結合にして、骨格の「形」だけで仲間分けをする。
+%[text] **検算:** 頻度の合計は環をもつ分子の数と一致する。一般化の骨格の種類は Murcko 以下になる。同じ Murcko 骨格は、必ず同じ一般化骨格になる（1 つの Murcko 骨格から複数の一般化骨格は出ない）。
+ringScaf = scafSmi(hasRing);
+ringName = fda.Name(hasRing);
+[uScaf, ~, grp] = unique(ringScaf);
+scafCount = accumarray(grp, 1);   % 変数名に count を使わない（組み込みの count() を隠すため。G30）
+[freq, ord] = sort(scafCount, "descend");
+uScaf = uScaf(ord);
+nUnique = numel(uScaf);
+SDI = nUnique / nRing;
+nSingleton = sum(freq == 1);
+if sum(freq) ~= nRing
+    error("a07:freqSum", "頻度の合計が環をもつ分子の数と一致しない");
 end
-
-%[text] サマリーテーブルを組み立てます。
-rgroupTbl = table( ...
-    string(familyNames), familyNMembers, ...
-    round(familyMeanLogP, 2), round(familyStdLogP, 2), ...
-    round(familyMeanTPSA, 1), round(familyMeanMW, 1), ...
-    round(familyMeanHBD, 2), round(familyMeanHBA, 2), ...
-    VariableNames=["Scaffold","N","mean_ALogP","std_ALogP", ...
-                   "mean_TPSA","mean_MW","mean_HBD","mean_HBA"]);
-rgroupTbl = sortrows(rgroupTbl, "N", "descend");
-
-logInfo("R 基特性テーブル（%d スキャフォールドファミリー、>= %d メンバー）:", ...
-    nFamilies, MIN_FAMILY_SIZE);
-disp(rgroupTbl);
-
-%[text] **💡 観察ポイント 3 ―― R 基テーブルを読み解きましょう**
-%[text] 最も広い ALogP 範囲（最高の `std_ALogP`）を持つスキャフォールドファミリーを確認しましょう。
-%[text] スキャフォールドの SMILES はよくある芳香環でしょうか？
-%[text] 高い LogP 分散は R 基の柔軟性について何を示していますか？
-%[text] 最高の平均 TPSA を持つスキャフォールドを確認し、それが最も極性が高いかどうかを読み取りましょう。
-%[text] 高 TPSA（$> 140\,\text{Å}^2$）は経口吸収不良と関連します（Veber ルール）。
-%[text] 通常 IV 投与される薬物クラスを挙げることができますか？
-%[text] 最も頻出するスキャフォールドの全メンバー薬物名を表示してみましょう。
-%[text] これらの薬物は同じ薬理クラスに属していますか？
-%[text] n=1 メンバー（シングルトン）のスキャフォールドはファミリー内変動がありません。
-%[text] これは SAR に何を意味するでしょうか？1 つのデータポイントで R 基最適化は可能でしょうか？
-%[text] （ヒント: SAR は複数のアナログが必要です）
-% ... （ここにコードを書いてみましょう）
+genSmi = strings(nFda, 1);
+for i = find(hasRing)'
+    genSmi(i) = toSmi(py.rdkit.Chem.Scaffolds.MurckoScaffold.MakeScaffoldGeneric(scafMols{i}));
+end
+ringGen = genSmi(hasRing);
+nUniqueGeneric = numel(unique(ringGen));
+SDIGeneric = nUniqueGeneric / nRing;
+nGenericPerMurcko = max(accumarray(grp, findgroups(ringGen), [], @(g) numel(unique(g))));
+if nUniqueGeneric > nUnique || nGenericPerMurcko ~= 1
+    error("a07:generic", "一般化骨格の数え方が、Murcko 骨格と矛盾する");
+end
+logInfo("環をもつ %d 薬に、ユニークな Murcko 骨格が %d 種。SDI = %.3f", nRing, nUnique, SDI); %[output:82f534e3]
+logInfo("  1 回しか出ない骨格（シングルトン）: %d 種（骨格の %.0f%%）", nSingleton, 100 * nSingleton / nUnique); %[output:5446fd10]
+logInfo("一般化 Murcko では %d 種。SDI = %.3f（同じ骨格の定義を粗くすると、多様性が下がる）", nUniqueGeneric, SDIGeneric); %[output:1d389241]
+logInfo("検算 3: 頻度の合計 = 分子の数。一般化骨格の種類 <= Murcko 骨格の種類。Murcko 1 種は一般化 1 種に対応"); %[output:36eff790]
+nTop = 10;
+topTbl = table(uScaf(1:nTop), freq(1:nTop), strings(nTop, 1), VariableNames=["Scaffold", "N", "Members"]);
+for k = 1:nTop
+    members = ringName(ringScaf == uScaf(k));
+    topTbl.Members(k) = strjoin(members(1:min(3, numel(members))), ", ");
+end
+disp(topTbl); %[output:37ab9a4a]
 %%
-%[text] ## セクション 4: SAR 可視化 — スキャフォールドファミリー間の特性変動
-%[text]
-%[text] R 基特性テーブルが完成しました。次に、ボックスプロットと主成分分析（PCA）を用いて、構造-活性相関（SAR）を視覚的に確認します。
-%[text] スキャフォールドファミリーが化学空間をどのように分割しているかを確認しましょう。
-%[text]
-%[text] ### コンセプト: 構造-活性相関（SAR）可視化
-logSection("A07", "セクション 4: SAR 可視化 — スキャフォールドファミリー間の特性変動", "アナリティクス L3");
-%[text] SAR プロットは、異なるスキャフォールドファミリーによる構造変化が物理化学的特性にどのように影響するかを示します。
-%[text]
-%[text] ここでは、2 つの補完的な視点を用います。
-%[text]
-%[text] **(a) スキャフォールドファミリーごとの ALogP ボックスプロット**
-%[text] 各ボックスは、1 つのファミリー内の ALogP の中央値と四分位範囲を示します。
-%[text] 広いボックス（大きな四分位範囲）は、親油性に影響する多様な R 基を示します。
-%[text]
-%[text] **(b) スキャフォールドクラスで色分けした記述子行列の PCA**
-%[text] 全薬物を 2D 化学空間に射影します。スキャフォールドファミリーが明確なクラスターを形成する場合、スキャフォールドの同一性が全体的な物理化学的プロファイルを予測することを示します。
-%[text] これが「スキャフォールド駆動」SAR の特徴です。
-%[text] 重複するファミリーは、R 基が特性を支配していることを示します。
-%[text]
-%[text] スキャフォールドによる PCA 色付け:
-%[text] - 各「上位スキャフォールドファミリー」にユニークな色を割り当てます。
-%[text] - シングルトンと小さなファミリーはグレーでプロットします。
-%[text] - PCA 空間での分離は、スキャフォールドが全体的な特性を駆動している証拠です。
-%[text]
-%[text] ボックスプロットには、スキャフォールドファミリーが MIN_FAMILY_SIZE 以上の薬物のみを使用します。
-familyMask   = ismember(scafSmi, string(familyScafs));
-nFamilyMols  = sum(familyMask);
-logInfo("スキャフォールドファミリー内の分子（>= %d メンバー）: %d / %d", ...
-    MIN_FAMILY_SIZE, nFamilyMols, nMols);
-
-if nFamilyMols > 0
-    % グループ化ボックスプロットのラベルベクトルを構築
-    familyScafStr = string(familyScafs);
-    [~, familyLabelIdx] = ismember(scafSmi(familyMask), familyScafStr);
-
-    % 表示のためにスキャフォールドラベルを短縮（12 文字）
-    shortScafLabels = cell(nFamilies, 1);
-    for f = 1:nFamilies
-        s = familyScafs{f};
-        shortScafLabels{f} = s(1:min(12, numel(s)));
+%[text] ## セクション 4: 骨格ファミリーの物性表（R 基の効果を見る）
+logSection("A07", "セクション 4: 骨格ファミリーの物性表", "Analytics L3"); %[output:975c8da9]
+%[text] **化学での意味:** 骨格が同じ薬の間で物性がどれだけ違うかは、側鎖（R 基）が物性に与える影響を表す。骨格ごとの ALogP のばらつきが大きければ、側鎖で脂溶性が大きく動く骨格である。
+%[text] **計算機での表現:** 骨格ごとに、CSV の ALogP・TPSA・分子量の平均と標準偏差を出す（groupsummary）。メンバーが 3 つ未満の骨格は、標準偏差が意味をもたないので除く。環のない分子は骨格ではないので入れない。
+%[text] **検算:** 表の平均と件数を、自分で同じ骨格の行を抜き出して計算した値と照合する。
+MIN_FAMILY_SIZE = 3;
+ringTbl = table(ringScaf, fda.ALogP(hasRing), fda.TPSA(hasRing), fda.MolecularWeight(hasRing), ...
+    VariableNames=["Scaffold", "ALogP", "TPSA", "MW"]);
+famScaf = uScaf(freq >= MIN_FAMILY_SIZE);
+inFam = ismember(ringTbl.Scaffold, famScaf);
+gs = groupsummary(ringTbl(inFam, :), "Scaffold", ["mean", "std"], ["ALogP", "TPSA", "MW"]);
+famTbl = renamevars(gs(:, ["Scaffold", "GroupCount", "mean_ALogP", "std_ALogP", "mean_TPSA", "mean_MW"]), ...
+    "GroupCount", "N");
+famTbl = sortrows(famTbl, "N", "descend");
+for k = 1:height(famTbl)
+    x = ringTbl.ALogP(ringTbl.Scaffold == famTbl.Scaffold(k));
+    if numel(x) ~= famTbl.N(k) || abs(mean(x) - famTbl.mean_ALogP(k)) > 1e-9
+        error("a07:familyMean", "ファミリーの平均・件数が、手で抜き出した計算と違う");
     end
-
-    % ファミリー分子の ALogP を取得
-    logP_family = double(rawTbl.ALogP(validIdx(familyMask)));
-
-    % 順序表示のために平均 ALogP でファミリーをソート
-    [~, sortByMean] = sort(familyMeanLogP, "descend");
-    remappedLabels  = zeros(size(familyLabelIdx));
-    for fi = 1:nFamilies
-        remappedLabels(familyLabelIdx == sortByMean(fi)) = fi;
-    end
-
-    % 注意: LabelOrientation="inline" は MATLAB Online でグラフィックスタイムアウトを引き起こす
-    % （renderLabels が多くのラベルで固まる）。数値グループで boxplot を使い
-    % XTickLabel を別途設定する -- より高速なレンダリング。
-    figure("Name", "A07 スキャフォールドファミリーごとの ALogP");
-    boxplot(logP_family, remappedLabels, Labels=shortScafLabels(sortByMean));
-    xtickangle(30);
-    xlabel("スキャフォールド（SMILES 最初の 12 文字、平均 ALogP でソート）");
-    ylabel("ALogP");
-    title(sprintf("スキャフォールドファミリーごとの ALogP 分布（ファミリー >= %d メンバー）", ...
-        MIN_FAMILY_SIZE));
-    yline(0, "--", "LogP=0", Color=[0.5 0.5 0.5]);
-    yline(5, "--", "Ro5 上限", Color=[0.8 0.2 0.2]);
-    grid on;
-else
-    logWarn(">= %d メンバーのスキャフォールドファミリーが見つからない -- ボックスプロットをスキップ。", ...
-        MIN_FAMILY_SIZE);
 end
-
-%[text] --- スキャフォールドファミリーで色分けした記述子行列の PCA ---
-%[text] CSV 提供の記述子を使用し、速度向上のために分子ごとの RDKit 呼び出しを避けます。
-FEAT_COLS = ["MolecularWeight", "ALogP", "TPSA", "HBondDonors", ...
-             "HBondAcceptors", "RotatableBonds"];
-nFeats    = numel(FEAT_COLS);
-
-%[text] 全有効分子の特徴行列を構築します。
-X_pca = zeros(nMols, nFeats);
-for fi = 1:nFeats
-    X_pca(:, fi) = double(rawTbl.(FEAT_COLS(fi))(validIdx));
-end
-
-%[text] 標準化（ゼロ平均、単位分散）を行います。
-mu_pca    = mean(X_pca, 1);
-sigma_pca = std(X_pca, 0, 1);
-sigma_pca(sigma_pca == 0) = 1;   % ゼロ分散列に対するガード
-X_std = (X_pca - mu_pca) ./ sigma_pca;
-
-%[text] PCA を実行します。
-[~, scores, ~, ~, explained] = pca(X_std);
-
-logInfo("PCA: PC1=%.1f%%、PC2=%.1f%%、累積=%.1f%%", ...
-    explained(1), explained(2), sum(explained(1:2)));
-
-%[text] スキャフォールドファミリーメンバーシップに基づいて色を割り当てます。
-%[text] ファミリーは頻度でランク付けし、上位 6 つには明確な色を、残りはグレーにします。
-MAX_COLOUR_FAMILIES = 6;
-palette = lines(MAX_COLOUR_FAMILIES);   % MATLAB colourmap with distinct colours
-colourIdx = zeros(nMols, 1);            % 0 = grey (singleton / small family)
-
-for f = 1:min(MAX_COLOUR_FAMILIES, nFamilies)
-    memberIdx = scafMap(familyScafs{f});
-    colourIdx(memberIdx) = f;
-end
-
-figure("Name", "A07 スキャフォールドによる化学空間 PCA");
-hold on;
-
-%[text] 最初にグレーの「その他」分子をプロットし、背景レイヤーを作成します。
-greyMask = colourIdx == 0;
-scatter(scores(greyMask, 1), scores(greyMask, 2), 30, ...
-    [0.75 0.75 0.75], "filled", MarkerFaceAlpha=0.4, DisplayName="その他");
-
-%[text] 次に、色付きスキャフォールドファミリーをプロットします。
-legendHandles = gobjects(1, min(MAX_COLOUR_FAMILIES, nFamilies) + 1);
-legendHandles(1) = scatter(scores(greyMask, 1), scores(greyMask, 2), 30, ...
-    [0.75 0.75 0.75], "filled", MarkerFaceAlpha=0.4);  % その他
-
-for f = 1:min(MAX_COLOUR_FAMILIES, nFamilies)
-    memberIdx = scafMap(familyScafs{f});
-    col = palette(f, :);
-    s = familyScafs{f};
-    labelStr = sprintf("Scaf %d (n=%d): %s", f, familyFreqs(f), ...
-        s(1:min(20, numel(s))));
-    legendHandles(f + 1) = scatter( ...
-        scores(memberIdx, 1), scores(memberIdx, 2), ...
-        50, col, "filled", MarkerFaceAlpha=0.85, DisplayName=labelStr);
-end
-
-hold off;
-xlabel(sprintf("PC1 (%.1f%%)", explained(1)));
-ylabel(sprintf("PC2 (%.1f%%)", explained(2)));
-title("化学空間 PCA -- スキャフォールドファミリーで色分け");
-legend(legendHandles, ["その他（シングルトン / 小ファミリー）", ...
-    arrayfun(@(f) sprintf("スキャフォールド %d (n=%d)", f, familyFreqs(f)), ...
-    1:min(MAX_COLOUR_FAMILIES, nFamilies), UniformOutput=false)], ...
-    Location="best", FontSize=7);
-grid on;
-
-%[text] **💡 観察ポイント 4 ―― SAR を可視化してみましょう**
-%[text] 同じスキャフォールドファミリーの分子は PCA 空間でクラスターを形成していますか？
-%[text] 形成する場合、スキャフォールドが物理化学的プロファイルを強く決定しています。
-%[text] 形成しない場合、R 基が支配的であることが多く、柔軟なスキャフォールドに見られます。
-%[text] PC1 と PC2 は合計分散のどれくらいを説明していますか？
-%[text] 60% 未満の場合、2D 射影が重要な構造を見逃している可能性があります。
-%[text] 試してみましょう: `sum(explained(1:3))` で 3D PCA がどれくらいを捉えるか確認します。
-%[text] 最大スキャフォールドファミリー内のペアワイズ Tanimoto 類似度を計算し、
-%[text] データセット全体のランダムペアと比較してみましょう。
-%[text] `mean(simMat_family(~logical(eye(numel(memberIdx)))))`
-%[text] ファミリー内 Tanimoto 類似度は A02 のグローバル平均より高いですか？
-% ... （ここにコードを書いてみましょう）
+disp(famTbl); %[output:051969fe]
+logInfo("メンバーが %d 以上の骨格ファミリー: %d（環をもつ薬 %d のうち %d 薬）", MIN_FAMILY_SIZE, height(famTbl), nRing, sum(inFam)); %[output:998d5421]
+logInfo("検算 4: 表の平均と件数が、手で抜き出した計算と全ファミリーで一致"); %[output:6886039f]
+[~, widest] = max(famTbl.std_ALogP);
+logInfo("ALogP のばらつき（標準偏差）が最大のファミリー: %s（n=%d）。n が小さい標準偏差は参考程度に読む", ... %[output:group:228bd4d1] %[output:5e2ffcab]
+    famTbl.Scaffold(widest), famTbl.N(widest)); %[output:group:228bd4d1] %[output:5e2ffcab]
 %%
-%[text] ## セクション 5: スキャフォールド多様性サマリー
-%[text]
-%[text] 可視化が完了しました。最後に、スキャフォールド多様性指数（SDI）を用いてこのライブラリの多様性を数値でまとめます。
-%[text] FDA 薬物データセットは広範な化学空間をカバーしているでしょうか？
-%[text]
-%[text] ### コンセプト: スキャフォールド多様性指数とライブラリ設計
-logSection("A07", "セクション 5: スキャフォールド多様性サマリー", "アナリティクス L3");
-%[text] スキャフォールド多様性指数（SDI）は、化合物ライブラリが化学空間に
-%[text] どれだけ「広がっている」かを示す単一の数値です:
-%[text]
-%[text] **SDI = ユニークなスキャフォールド数 / 分子の総数**
-%[text]
-%[text] **解釈**:
-%[text] - SDI が 1.0 に近い場合 → 各分子がユニークなスキャフォールドを持つ（最大多様性）
-%[text] - SDI が 0.0 に近い場合 → 全分子が 1 つのスキャフォールドを共有（集中ライブラリ）
-%[text]
-%[text] **関連指標**:
-%[text] - シングルトン割合: 1 回だけ出現するスキャフォールドの割合
-%[text] （高い割合 = 多様なセット、アナログなしでは構造-活性相関（SAR）が難しい）
-%[text] - 平均ファミリーサイズ: 全分子 / ユニークスキャフォールド（SDI の逆数）
-%[text] - 最大ファミリーサイズ: 単一の特権的スキャフォールドの支配性
-%[text]
-%[text] **ライブラリ設計のヒューリスティクス**:
-%[text] - 多様なスクリーニングライブラリ: SDI > 0.7、シングルトン割合 > 50%
-%[text] - 集中 SAR ライブラリ: 目標 SDI < 0.5、5〜20 アナログのファミリー
-%[text] - FDA 承認薬: SDI 通常 0.7〜0.8（Langdon 2011）
-logInfo("=== スキャフォールド多様性サマリー ===");
-logInfo("分析分子数合計          : %d", nMols);
-logInfo("ユニークスキャフォールド : %d", nUnique);
-logInfo("スキャフォールド多様性指数: %.3f", SDI);
-logInfo("シングルトンスキャフォールド: %d（%.0f%%）", ...
-    nSingletons, 100 * nSingletons / nUnique);
-logInfo("平均ファミリーサイズ     : %.2f 分子 / スキャフォールド", nMols / nUnique);
-logInfo("最大スキャフォールドファミリー: %d 分子 (%s)", ...
-    scafFreqSorted(1), uniqueScafsSorted{1});
-logInfo("非環式分子               : %d（環系なし）", ...
-    sum(scafSmi == ACYCLIC_TAG));
-
-%[text] スキャフォールドサイズ分布（スキャフォールドの重原子数）
-scafAtomsNonAcyclic = scafNAtoms(scafNAtoms > 0);
-logInfo("スキャフォールド重原子数 : 平均=%.1f、標準偏差=%.1f、範囲=[%d,%d]", ...
-    mean(scafAtomsNonAcyclic), std(scafAtomsNonAcyclic), ...
-    min(scafAtomsNonAcyclic), max(scafAtomsNonAcyclic));
-
-figure("Name", "A07 スキャフォールドサイズ分布");
-histogram(scafAtomsNonAcyclic, "BinWidth", 2, ...
-    FaceColor=[0.3 0.6 0.9], EdgeColor="none");
-xlabel("スキャフォールド重原子数");
-ylabel("薬物数");
-title("スキャフォールドサイズの分布（Murcko スキャフォールド）");
-xline(mean(scafAtomsNonAcyclic), "--r", ...
-    sprintf("平均=%.1f", mean(scafAtomsNonAcyclic)), ...
-    LabelHorizontalAlignment="right");
-grid on;
-
-%[text] **まとめ**
-%[text]
-%[text] - Bemis-Murcko スキャフォールドは環系コアを抽出し、薬物ファミリーを自動でグループ化します
-%[text] - FDA 承認薬では少数の「特権的スキャフォールド」が多くの薬物に共有されています
-%[text] - R 基分析により同一スキャフォールド内の構造-活性相関（SAR）が明確になります
-%[text] - スキャフォールド多様性指数（SDI）を用いてライブラリの化学空間カバレッジを定量評価できます
-%[text]
-
-%[text] **💡 観察ポイント 5 ―― スキャフォールド多様性を評価してみましょう**
-%[text] FDA 薬物セットの SDI は、ランダム多様性ライブラリに期待される値と
-%[text] どのように比較されますか？（Langdon 2011 は 836 FDA 承認薬に SDI ~ 0.75 を報告しています）
-%[text] ヒント: この演習では 200 薬のサブセットを使用しているため、SDI がやや低くなることがあります。
-%[text] サブセットサイズと SDI の関係について何が言えますか？
-%[text] 「スキャフォールド豊富さ」曲線を計算してみましょう:
-%[text] 最初の 10、20、... 200 薬を追加するにつれてユニークなスキャフォールドがいくつ現れるかを調べます。
-%[text] `figure; plot(1:nMols, richness, "-");`
-%[text] `xlabel("追加した分子数"); ylabel("ユニークスキャフォールド"); title("スキャフォールド豊富度曲線");`
-%[text] 曲線がどれくらい速く平坦になりますか？
-%[text] `everyday_chemicals.csv` データセットを使ってスキャフォールド分析をやり直してみましょう。
-%[text] より小さく厳選されたセットの SDI は高いですか、低いですか？
-%[text] データセットサイズが多様性指標にどのように影響するかについて何を伝えていますか？
-% ... （ここにコードを書いてみましょう）
+%[text] ## セクション 5: 図で見る
+logSection("A07", "セクション 5: 図", "Analytics L3"); %[output:9579281a]
+%[text] **図の見方:**
+%[text] - **構造図:** 頻度の多い 6 骨格
+%[text] - **頻度分布:** ほとんどの骨格は 1 回しか出ない
+%[text] - **ファミリー別の ALogP:** 点の広がりを見る \
+figure(Name="A07 top scaffolds"); %[output:81be0387]
+tiledlayout(2, 3); %[output:81be0387]
+for k = 1:6 %[output:group:60853e64]
+    nexttile; %[output:81be0387]
+    emk.viz.draw2d(emk.mol.fromSmiles(uScaf(k)), Title=sprintf("n=%d", freq(k)));
+end %[output:group:60853e64]
+figure(Name="A07 scaffold frequency"); %[output:1a918b9d]
+histogram(freq, BinMethod="integers", FaceColor=[0.3 0.6 0.9], EdgeColor="none"); %[output:1a918b9d]
+xlabel("同じ骨格をもつ薬の数"); %[output:1a918b9d]
+ylabel("骨格の種類"); %[output:1a918b9d]
+grid on; %[output:1a918b9d]
+figure(Name="A07 ALogP by family"); %[output:6d641660]
+famCat = categorical(ringTbl.Scaffold(inFam), famTbl.Scaffold);
+swarmchart(famCat, ringTbl.ALogP(inFam), 20, "filled"); %[output:6d641660]
+set(gca, TickLabelInterpreter="none", FontSize=8); %[output:6d641660]
+xtickangle(30); %[output:6d641660]
+xlabel("骨格（メンバー数の多い順）"); %[output:6d641660]
+ylabel("ALogP"); %[output:6d641660]
+grid on; %[output:6d641660]
+logInfo("図を 3 枚表示した（上位骨格の構造、頻度の分布、ファミリー別の ALogP）"); %[output:4a94c8ab]
+%%
+%[text] ## セクション 6: 多様性指数は、分子の数で変わる
+logSection("A07", "セクション 6: 分子の数と多様性", "Analytics L3"); %[output:638f657f]
+%[text] **化学での意味:** 「200 薬の SDI が 0.7」を、別の 2000 化合物のライブラリと比べてよいか。分子の数が違えば、同じ母集団でも SDI は変わる。分子を増やすほど、新しい骨格は見つかりにくくなる。
+%[text] **計算機での表現:** 分子をランダムな順に並べ、n 個目までに見つかった骨格の種類を数える（豊富さの曲線）。乱数の種を固定すれば、同じ曲線が再現できる。種を変えると、途中の曲線は変わる。
+%[text] **検算:** どの順に並べても、全部を数え終わった時点の骨格の種類は同じ（並べ替えで数は変わらない）。
+rng(0);
+permA = randperm(nRing);
+[~, firstA] = unique(ringScaf(permA), "stable");
+richA = cumsum(accumarray(firstA, 1, [nRing 1]));
+rng(1);
+permB = randperm(nRing);
+[~, firstB] = unique(ringScaf(permB), "stable");
+richB = cumsum(accumarray(firstB, 1, [nRing 1]));
+if richA(end) ~= nUnique || richB(end) ~= nUnique
+    error("a07:richness", "全部を数え終わった時点の骨格の種類が、並べ方で変わった");
+end
+nShow = [20 50 100 nRing];
+sdiShow = richA(nShow) ./ nShow(:);
+for k = 1:numel(nShow) %[output:group:670ab3ea]
+    logInfo("  最初の %3d 分子: ユニーク骨格 %3d、SDI = %.3f", nShow(k), richA(nShow(k)), sdiShow(k)); %[output:7dc3e84d]
+end %[output:group:670ab3ea]
+logInfo("検算 5: 種 0 と種 1 で曲線は違うが、末尾はどちらも %d 種で一致", nUnique); %[output:8f9e8857]
+figure(Name="A07 richness curve"); %[output:1b27c262]
+plot(1:nRing, richA, 1:nRing, richB); %[output:1b27c262]
+xlabel("数えた分子の数"); %[output:1b27c262]
+ylabel("ユニークな骨格の数"); %[output:1b27c262]
+legend(["種 0", "種 1"], Location="northwest"); %[output:1b27c262]
+grid on; %[output:1b27c262]
+%%
+%[text] ## セクション 7: R 基分解 -- 骨格に付いた側鎖を取り出す
+logSection("A07", "セクション 7: R 基分解", "Analytics L3"); %[output:3e765df2]
+%[text] **化学での意味:** 同じ骨格の薬は、側鎖（R 基）がどこにどう付くかだけが違う。R 基を表にすると、「ジアゼパムは N-メチル、クロナゼパムはニトロ、オキサゼパムは 3-ヒドロキシ」と並べて読める。
+%[text] **計算機での表現:** `emk.scaffold.rgroup` が、共通の骨格（コア）と、付いている位置ごとの R 基（R1, R2, ...）に分ける。RDKit の RGroupDecompose を呼ぶ。付いていない位置は \[H\] で表される。
+%[text] **検算:** 重原子の数が、「コア + すべての R 基 = 元の分子」で一致する。行の対応がずれても、ここで見つかる。
+diazScaf = scafSmi(fda.Name == "DIAZEPAM");
+rgIdx = find(scafSmi == diazScaf)';
+[rgTbl, rgUnmatched] = emk.scaffold.rgroup(fdaMols(rgIdx), diazScaf);
+if ~isempty(rgUnmatched) || height(rgTbl) ~= numel(rgIdx)
+    error("a07:rgroupMatch", "コアに当たらなかった分子がある");
+end
+rgNames = string(rgTbl.Properties.VariableNames);
+rCols = rgNames(startsWith(rgNames, "R"));
+rgHeavySum = zeros(numel(rgIdx), 1);
+rgHeavyMol = zeros(numel(rgIdx), 1);
+for i = 1:height(rgTbl)
+    total = double(py.rdkit.Chem.MolFromSmiles(rgTbl.Core(i)).GetNumHeavyAtoms());
+    for c = rCols
+        total = total + double(py.rdkit.Chem.MolFromSmiles(rgTbl.(c)(i)).GetNumHeavyAtoms());
+    end
+    rgHeavySum(i) = total;
+    rgHeavyMol(i) = double(fdaMols{rgIdx(i)}.GetNumHeavyAtoms());
+end
+if ~isequal(rgHeavySum, rgHeavyMol)
+    error("a07:rgroupAtoms", "コアと R 基の重原子の合計が、元の分子と一致しない");
+end
+disp([table(fda.Name(rgIdx), VariableNames="Name"), rgTbl(:, rCols)]); %[output:548c1795]
+logInfo("検算 6: ベンゾジアゼピン骨格の %d 薬で、コア + R 基の重原子数が元の分子と一致", numel(rgIdx)); %[output:34e0d622]
+%%
+%[text] ## セクション 8: まとめ
+logSection("A07", "セクション 8: まとめ", "Analytics L3"); %[output:624a335c]
+logInfo("1. 骨格は SMILES の文字列にすれば数えられる。手で書いた答えと、部分構造・冪等性の恒等式で検算する。"); %[output:31be034d]
+logInfo("2. 環のない分子と塩は例外として扱う。環のない分子は別に数え、塩は最大断片で骨格が変わらないかを確かめる。"); %[output:542657fc]
+logInfo("3. 「同じ骨格」の定義（Murcko か一般化か）で、多様性の数字は変わる。数字は定義とセットで報告する。"); %[output:6f174042]
+logInfo("4. SDI は分子の数に依存する。件数の違うライブラリの SDI を、そのまま比べない。"); %[output:269c558e]
+logInfo("5. R 基分解は、骨格が同じ薬の違いを「付く位置と側鎖」の表にする。"); %[output:6c5ee0f6]
 
 %[appendix]{"version":"1.0"}
 %---
 %[metadata:view]
-%   data: {"layout":"inline","rightPanelPercent":40}
+%   data: {"layout":"inline"}
+%---
+%[output:0384041f]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:11][INFO]  --- A07 | セクション 0: セットアップ  [Analytics L3] ---\n","truncated":false}}
+%---
+%[output:0cbd0dcd]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:11][INFO]  initPython: Python 3.14 already active (Status: Loaded) -- skipping.\n","truncated":false}}
+%---
+%[output:71cb74d3]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:11][INFO]  A07: セットアップ完了\n","truncated":false}}
+%---
+%[output:58615350]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:11][INFO]  --- A07 | セクション 1: Murcko 骨格と手書きの答え  [Analytics L3] ---\n","truncated":false}}
+%---
+%[output:119ec84b]
+%   data: {"dataType":"text","outputData":{"text":"         Name                         SMILES                               Scaffold           \n    _______________    _____________________________________    ______________________________\n\n    \"aspirin\"          \"CC(=O)Oc1ccccc1C(=O)O\"                  \"c1ccccc1\"                    \n    \"ibuprofen\"        \"CC(C)Cc1ccc(C(C)C(=O)O)cc1\"             \"c1ccccc1\"                    \n    \"cyclohexanone\"    \"O=C1CCCCC1\"                             \"O=C1CCCCC1\"                  \n    \"bibenzyl\"         \"c1ccccc1CCc1ccccc1\"                     \"c1ccc(CCc2ccccc2)cc1\"        \n    \"diazepam\"         \"CN1C(=O)CN=C(c2ccccc2)c2cc(Cl)ccc21\"    \"O=C1CN=C(c2ccccc2)c2ccccc2N1\"\n    \"ethanol\"          \"CCO\"                                    \"\"                            \n\n","truncated":false}}
+%---
+%[output:6cda6cef]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:12][INFO]  検算 1: 6 分子の骨格が、手で書いた答えと全件一致\n","truncated":false}}
+%---
+%[output:65760dbd]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:28][INFO]  検算 2: 環をもつ 190 薬の全件で、骨格は元の分子の部分構造であり、骨格の骨格は自分自身\n","truncated":false}}
+%---
+%[output:4b56678b]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:28][INFO]  --- A07 | セクション 2: 環のない分子と塩  [Analytics L3] ---\n","truncated":false}}
+%---
+%[output:3798f6ac]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:33][INFO]  環のない分子: 10 \/ 200（環をもつ分子 190）。例: CARBACHOL, MECHLORETHAMINE, VALPROATE SODIUM, HYDROXYUREA\n","truncated":false}}
+%---
+%[output:21acfe87]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:33][INFO]  塩（SMILES にピリオドを含む薬）: 4 薬。最大断片の骨格と、全体の骨格は全件一致（対イオンに環がない）\n","truncated":false}}
+%---
+%[output:93687e97]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:33][INFO]  --- A07 | セクション 3: 骨格の頻度と多様性指数  [Analytics L3] ---\n","truncated":false}}
+%---
+%[output:82f534e3]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:37][INFO]  環をもつ 190 薬に、ユニークな Murcko 骨格が 134 種。SDI = 0.705\n","truncated":false}}
+%---
+%[output:5446fd10]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:37][INFO]    1 回しか出ない骨格（シングルトン）: 116 種（骨格の 87%）\n","truncated":false}}
+%---
+%[output:1d389241]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:37][INFO]  一般化 Murcko では 110 種。SDI = 0.579（同じ骨格の定義を粗くすると、多様性が下がる）\n","truncated":false}}
+%---
+%[output:36eff790]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:37][INFO]  検算 3: 頻度の合計 = 分子の数。一般化骨格の種類 <= Murcko 骨格の種類。Murcko 1 種は一般化 1 種に対応\n","truncated":false}}
+%---
+%[output:37ab9a4a]
+%   data: {"dataType":"text","outputData":{"text":"               Scaffold                N                       Members                   \n    _______________________________    __    ____________________________________________\n\n    \"c1ccccc1\"                         34    \"AMPHETAMINE, METOPROLOL, DICHLORPHENAMIDE\" \n    \"O=C1CC(=O)NC(=O)N1\"                4    \"METHOHEXITAL, BUTABARBITAL, METHARBITAL\"   \n    \"O=C1CN=C(c2ccccc2)c2ccccc2N1\"      3    \"DIAZEPAM, CLONAZEPAM, OXAZEPAM\"            \n    \"c1c[nH]cn1\"                        3    \"CIMETIDINE, DACARBAZINE, HISTAMINE\"        \n    \"c1ccc2c(c1)CCc1ccccc1N2\"           3    \"IMIPRAMINE, CLOMIPRAMINE, DESIPRAMINE\"     \n    \"c1ccc2c(c1)Nc1ccccc1S2\"            3    \"CHLORPROMAZINE, PROMAZINE, TRIFLUPROMAZINE\"\n    \"C1=CCCCC1\"                         2    \"TRETINOIN, ISOTRETINOIN\"                   \n    \"O=C1CC(=O)NC(=S)N1\"                2    \"THIAMYLAL, THIOPENTAL\"                     \n    \"O=C1CCCC1\"                         2    \"ALPROSTADIL, DINOPROSTONE\"                 \n    \"O=c1cc[nH]c2cc(N3CCNCC3)ccc12\"     2    \"NORFLOXACIN, LOMEFLOXACIN\"                 \n\n","truncated":false}}
+%---
+%[output:975c8da9]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:37][INFO]  --- A07 | セクション 4: 骨格ファミリーの物性表  [Analytics L3] ---\n","truncated":false}}
+%---
+%[output:051969fe]
+%   data: {"dataType":"text","outputData":{"text":"               Scaffold               N     mean_ALogP    std_ALogP    mean_TPSA    mean_MW\n    ______________________________    __    __________    _________    _________    _______\n\n    \"c1ccccc1\"                        34      1.7176        1.2036      59.994      226.85 \n    \"O=C1CC(=O)NC(=O)N1\"               4        0.89       0.33833      70.875      224.26 \n    \"O=C1CN=C(c2ccccc2)c2ccccc2N1\"     3        2.88       0.37643      59.653      295.73 \n    \"c1c[nH]cn1\"                       3     0.19333       0.36116      81.107       181.9 \n    \"c1ccc2c(c1)CCc1ccccc1N2\"          3        3.98       0.50744        9.41      287.22 \n    \"c1ccc2c(c1)Nc1ccccc1S2\"           3      4.7967       0.51637        6.48      318.58 \n\n","truncated":false}}
+%---
+%[output:998d5421]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:37][INFO]  メンバーが 3 以上の骨格ファミリー: 6（環をもつ薬 190 のうち 50 薬）\n","truncated":false}}
+%---
+%[output:6886039f]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:37][INFO]  検算 4: 表の平均と件数が、手で抜き出した計算と全ファミリーで一致\n","truncated":false}}
+%---
+%[output:5e2ffcab]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:37][INFO]  ALogP のばらつき（標準偏差）が最大のファミリー: c1ccccc1（n=34）。n が小さい標準偏差は参考程度に読む\n","truncated":false}}
+%---
+%[output:9579281a]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:37][INFO]  --- A07 | セクション 5: 図  [Analytics L3] ---\n","truncated":false}}
+%---
+%[output:81be0387]
+%   data: {"dataType":"image","outputData":{"dataUri":"data:image\/png;base64,iVBORw0KGgoAAAANSUhEUgAAAjAAAAFRCAYAAABqsZcNAAAQAElEQVR4AeydCdxV0\/rHn9WgQdFEEkrFLYUIkZSQ8RZK3HsRmedycwn38oaQi4prnku4lemfOSkJ11AqTUSJKNKkpLn\/\/q3TPu8+5z1nn2nP+\/d+3nXO2mt41rO+a5+zn7PGSlv5RwIkQAIkQAIkQAIhI1BJ+EcCJEACJEACJFAgASb3mwANGL9bgOWTAAmQAAmQAAkUTIAGTMHImIEESIAE\/CdADUgg7gRowMT9DmD9SYAESIAESCCEBGjAhLDRqDIJ+E+AGpAACZCAvwRowPjLn6WTAAmQAAmQAAkUQYAGTBHQmMV\/AtSABEiABEgg3gRowMS7\/Vl7EiABEiABEgglARowRTUbM5EACZAACZAACfhJgAaMn\/RZNgmQAAmQAAnEiYCDdaUB4yBMiiIBEiABEiABEvCGAA0YbzizFBIgARIgAf8JUIMIEaABE6HGZFVIgARIgARIIC4EaMDEpaVZTxIgAf8JUAMSIAHHCNCAcQwlBZEACZAACZAACXhFgAaMV6RZDgn4T4AakAAJkEBkCNCAiUxTsiIkQAIkQAIkEB8CNGDi09YF1bRZs2YCly2TXVy2PMIIEiiQAO+zAoExeUkEcL\/BlSSEmT0jQAPGM9ThKQgf4Pnz5wsc\/OmaZwpLT8NrEiiVAO+zUgkyfyEEcL\/hOw8O\/kLyMq0\/BOJkwPhDOACl4sNoOqs6Zpj1HfH4AOM9k0Nau\/hMeRgWbwK4Z0xnJWGGWd\/NeITxPjNp8L0YAriHTGfNb4ZZ3xHP+w0UwuVowISrvYrWFh9OOHxoTSG4TndmHN6RFvHww6VfI4yOBPIhgPsIDveQmR7X6Q5xSINw+OlIoBQCuI\/gcE+ZcnCd7sw4vCMt4uGnMwkE850GTDDbxROt8EFNd9aC8SFGvDUM13AIM9\/hpyOBQgng\/kl3pgwzHNfw452OBJwggPsp3VnlZvres8bTHxwCNGCC0xaea4IParqDEvhw4z3dWdMiDtd4pyOBYgjg\/kl3kGMNM6\/xThdfAk7W3Hp\/mX7Iz\/a9hzi6YBKgARPMdvFVK3yo8WGGg99XZVg4CZAACXhAAN91+M6Dg9+DIllEiQRowJQIMAzZrR9Gq99Od6SDy5bGLi5bHobHk4D1XrH686FRaPp8ZBaehjnCSMB671j9dnVBOji7NIwLDgEaMMFpC2pCAiRAAiRAAiSQJwEaMHmCYjIS8IsAyyUBEiABEqhIgAZMRSYMIQESIAESIAESCDgBGjABbyD\/1aMGJEACJEACJBA8AjRggtcm1IgESIAESIAESCAHgcAbMDn0ZzQJkAAJkAAJkEAMCdCAiWGjs8okQAIkQAKRJxD5CtKAiXwTs4IkQAIkQAIkED0CNGCi16asEQmQAAn4T4AakIDLBGjAuAyY4kmABEiABEiABJwnQAPGeaaUSAIk4D8BakACJBBxAjRgIt7ArB4JaALDh4soJXLjjSIPP5zwL1ok\/CMBEiCBsBKgARPWlqPewSYQNO3OOUdk61aRQYNELrkk4d9996BpSX1IgARIIG8CNGDyRsWEJBBBAk8\/HcFKsUokQAJxIEADJpqtzFqRQDmBdetE\/vSn8murb8IE6xX9JEACJBAaAjRgQtNUVJQEiiRQvbrIV19lznzqqZnDGUoCJEACASfgjgET8EpTPRKIPYFlyxIITjkl8c5XEiABEggZARowIWowpZQoFQ0XIuzRUHX8eDFuHhFM5r3pJpEGDURWrxb+kQAJBIsAtcmfAA2Y\/Fn5mrJFixaydevWyLi99trLV56xK\/yooxIrj555RuSWWxL+WrUSGKpWTbzzlQRIgARCRIAGTAgaa8SIEbJy5coQaJq\/ir\/99ps8++yz+WdgSvcIbNwo0ry5e\/IpOUQEqCoJhIcADZgQtFXv3r3ll19+CYGm+au4ZMkSOfvss\/PPwJTOErj88lR58+eLLF6cGsYrEiABEggwARowAW4cqDZ58mRZuHChVKoUraZSSsmiRYtk4sSJqCad1wRGjUot0RielF13TQ3z4YpFkgAJkEC+BKL1VMy31iFKd8QRR8gee+wRIo3zV7Vx48bSpUuX\/DMwpXMEli4VqV07Vd7mzSJlZalhvCIBEiCBgBKgARPQhoFa33zzjXz++efwRtZ98cUX8lW2PUo8r3XMCty0SeTTT8srjV6+gQPLr+kjARIggQAToAET4MbBSp127drZanj66adL0J1dBdq2bSstW7a0S8I4twj88YdI+\/ap0teuFXn88dQwXpEACZBAAAnQgAlQo1hVufjii\/WSaWtYJv+oUaMk6C6T3tYwLA+\/BAcMWgPp94YA5r4YRnCysBo1Eoc9JgPoIQESIIFgEqABE8B2GT16tIwZMyaAmrmn0ksvvRS7OrtHs0DJn32WmgFDS\/vskxrGKxIgARIIGAGLARMwzWKsDoaEorZsOldzYll1r169ciVjvBsEFiwQ6d8\/VfKcOSK\/\/poaxisS8JHAkCFDRKnETuT4jnz00Udly5YtPmrEov0mQAPG7xZIK\/9\/\/\/ufzJ8\/XypXrpwWE+1LLBPHcnEsG492TQNauyefFHnjjXLljKEltdNO5df0kYCPBK666iqBAYPhZjgMm1900UWyYcMGGTx4sHTt2jVp3Cil5KCDDhIYOEjridosxBcCNGB8wZ690MMOO0z23HPP7AkiHIPl4lg2HuEqBrdqK1aInHRSin6bjKGkO+64IyWMFyTgNYE1a9bIsmXL5Pvvv9dFP4PjMLRPpHr16nLdddfJuHHj9JxBGCxwWL0JAwc7mGNI3jRw4vbDcBumyL7RgAlQ06LnBT0wAVLJc1XwxTNv3jzPy2WBInONYaMpU6YkUeDL\/oYbbkhe0xNYApFWrHbt2jJy5MhkHd9+++2U3hacE3fZZZfJjBkzkmlMT926dQVD06aBwyEnk0w03mnABKQdN2\/eLM2bN5f26ctaA6KfV2pg2fjee+8t+PXvVZksJ0EAy9nR9Z64SryuXr2aZ1YlUPDVBwKdO3eu8F3w3HPPpfS2YL+sBx98UPbbbz+ZMGGCXH\/99VKnTp2kkVOtWjWZOXOm1h69OHGbX6grHtEXGjABadgqVaroD2VA1PFVDXQBV+UJyb60Adhbz6iqVauW4CyuBZjom00jhpOACwR23HFH3XuCnsB8xWNnbwx7YugI9zLc+vXrpU2bNlrE7rvvLg0bNtR+voSfAA2YALTh2LFjZSm2dg+ALkFRAWPer732WlDUiZUekyZNSqkvut2bNWuWEsYLEnCTwLBhwwTD6VdccYXjxZxxxhmOy6RAfwjQgPGHe0qp3bt3lwYNGqSExf2iXr160q1bt3wwMI3DBL777jtJn\/uCVR\/Lly93uCSKI4HMBPr16yetWrXKHFli6AsvvCAvv\/xyiVKYPQgEaMD43Ao8Cyh7A2BsG5N6s6dgjBsElFLywAMPyDvvvJMUj4mQ9evXT17TQwJuEcCWChj6cUs+5Pbo0QNvdCEnQAOm1AYsMf+BBx4omLRaophIZsek5oMPPlh+\/\/33SNYvyJVatWqVHHfccSkqbty4Ue69996UMF6QgJMElFKC+StOyswkC3vEcMuGTGTCFUYDxsf2WrRokbz\/\/vs+ahD8oj\/88EPZiRuq+dJQWLkBt3btWr2iAxOr+\/fvr\/1KJXZEVcr5d0zC9KXCLNRXAp9++qmMGDFCdthhB9f1uPDCC4WbZrqOOWcBpSagAVMqwSLzY2IkZsR36tSpSAnxyNahQwf5xz\/+wS3Dxfu\/1q1by7777ivbb7+9XiGHbn0vXPr8G+9rzhL9IIC5gGeddZZnRT\/77LOelcWC3CFAA8YdrjmlYmkgjJicCZlABg4cGLujFYLS7NjFFCvCvNQHRtLRRx\/tZZEsy2cCSinBeWheqnHmmWdKzZo1vSySZTlMgAaMw0DzFXfeeefprvh808c9XZ8+feKOwJf6Y\/IuVoR5Xfh7773ndZEszycC+CF3wQUX+FL6H3\/84Uu5LNQZAjRgnOFYkBSllDzxxBMF5Yl74ieffJIGn8c3Afbh8OtYB\/TCRN1o9bg5A1scVh09\/vjjWj8MH2LjRH3hwctPP\/0kcB4UxSJcIEADxgWodiJnz56d8cwOuzyMSxCYNWuWfPnll4kLvrpKAAfo4WBRnDPjakE2wrGMm\/MUbABFKOrf\/\/63rs3tt9+uJ\/LqCw9eGjVqJI0bN\/agJBbhBgEaMG5QzSJzw4YNYk6MzJKEwTYE9tlnH33eCbYGt0nGqLwI2CfCAXroBbFP5W7sjz\/+qI8xcLcUSg8CgWuuuUZ23nlnrcrixYsFba8vPHg588wzPSiFRbhBgAaMG1SzyMRy4LfeeitLLIPzITB+\/Hguq84HVAlpcLDooEGDSpDgXNYffvhBJk6c6JxASgosAfM4lV122UUOPfRQ1\/WsXr26LgO9fAMGDNB+voSLAA0Yj9oLv2YvvfTSCpuDeVR84IopVqGjjjpKwBE8i5XBfPYEqlSpUuEoAfsc7sWie79Lly7uFUDJgSEwbdo0wZ5DUMjtYyuUUmJO4FVKyZ133oli6UJGgAaMRw2GiWr8kDgDe\/DgwQKezkijFCuB118X+eWXX6xBvvthrJ500km+60EF3CWw\/\/776z2HUAp2337++efhddyh5wX3lFJKOnbsKJs2bXK8DAr0hkBMDRhv4FpL+dvf\/ma9pL9EAn\/9619LlMDsmQj8+c8SyCG6N954I5O6DIsYAaXKjxJw4zsTS7YPOOCAJDWctYY9uZIB9ISKAA0YD5pLKSUjR470oKT4FPHcc89xWbXDzW304MvcuQ4LdUgcfjFfcsklDkmjmKASwEKHunXravWwC7eT200sXLhQb4j58ccf652llVKybt06XRZfCiAQoKQ0YFxuDHRXfvbZZy6XEk\/xU6dOlWrVqsWz8g7XGvt54Yfpn\/7ksGAHxb300ksyZswYByVSVNAIYP7Vn9ENaCiGc9Cc3OCuZcuW2nAxROshaBjF8NOFlwANGJfbbrvttpODDjrI5VLiKR5dwTVq1Ihn5R2uNc7LnDjRYaEOi8PyWuwM7LBYigsYgVdffVWwBxDUOuaYY\/BmdUX5mzdvnpy0269fv8DN8yqqUswkNGBcvAkaNGggv\/32m4slUPTKlSvFj63uo0R+yxaR\/v1FOncOdq0wVwHDAJMnTw62otSuJAKYoH\/cccdpGePGjZNS58Jg64UHH3xQy8MGjZikji0tdABfQk2ABoyLzeflyaouViPwos8+++zA6xhkBStXFhk4MMgaluu2xx57yBFHHCG+\/bFgTwgMGTIkWU4pq5EuvvhiOf\/88\/X2FZj7ssMOOwjmzyWF0xNqAjRgXGo+pZQMHTrUJekUayUwbNgwTui1AinAjzMTf\/qpgAwBSIq5Cz179gyAJlTBLQL9jGEes5cE7V1MOeidRb7vvvsOb9KjRw\/BKiR9EeCX77\/\/XnD225577imPPPJIgDX1XzUaMC61QI2rCQAAEABJREFUAT4sLomm2AwETj311AyhkQtyvEJHHy3SqJHjYl0XiAm93L\/Ddcy+FvDrr7+WVD5WM5kGQJ06dQRzqEoS6EBm7HKNYTH0MGGyMhZ5KKX0DzClEu+HH364fPDBB3LCCScIV97ZQ6cBY8+nqFillLz44otF5WWm4gjggaaUKi5zTHNVrSoS1rMx8au8KioQ07aLQ7Uxt00ppR\/uWG3YtWtXGT16dN5Vxz2CxPfff7989NFH8HrqWrVqpVc7Qe++ffvK2LFjdQ8Qrq+++mp57bXX9DJu6Gl1OD7jqaeeEszbQTjOz\/NU8RAVRgPG4cbafvvttfXssNhgiAu4FhjjjvOqpP\/+N7WBVq4U+eKLRFim7\/3nnhNp0yYRH8bXZcuW6YeAZ7pv3SrywAMiL7zgWZFxLahmzZry888\/62XPeIivX79e0HOBVWjz58+XAQMG6NWdSiUMHKWUwDCAgWPtmcNkYMyh2WeffTxFicUbc+fO1QYL9MYwd7du3cRqdOMoAxg12FkcumPyslLl9TEV\/stf\/iJuH61glhW2dxowLrQYtqd2QSxF5iCAA+Cwj0SOZJGNNr7nUupmfM\/L008ngk4\/XWTXXRN+8xVhpj+M7\/iFjoeCJ7rPmSPGz2mRO+4Q6dNHjG4B4Z87BDDJ9oorrpBsn+VmzZoJjmXBLrowbkyHPWPQa4GtK5RSRhMpwQokv3pfzKXgWGSw7777an2USuillJKGDRvquS4wZG6++WZt7Jh1wbts+\/vXv\/4l9evX33bFNyuBMBkwVr0D6ccyT5zhEUjlYqLU6tWrjecMb+tMzb1qlcghh2SKCW\/YvHnzKjwYlCp\/SChV0W9kkLyd0e0vOMYAv+DRA7NokQh2\/du8OSFD+OckAaWUoGftrrvuKljsGWecIRMmTEgxBDBp15zEW7DAEjKYQ14QMWLECGOo9kuBUWJ16KV5+eWXpaysTJ\/JhLTZ3NKlS41bVmWLjm04v+kdbPqWLVs6KI2iiiXAdshM7vffRaK2KXSLFi10ZTHh0\/pwsPMbTxLJ2xnd\/oKDJNNPxK7Er04N3sEXpZTRLFvlyiuvdEwqDBis5nFMYB6CMGyFYa48kuadBHuKoacGc2nyzpSSMJoX\/BQ61K6Y8T5r1ixbaW3btrWNZ2R+BHJxnD17tqA98pMWrVTnnSdiukx7u6ATwXhORKrSmBC5++67u1sn9MC4W0KspeOehNHpBgTI9XJPLvQCuVEPrFiaMWOGG6JDK5MGjENNt2LFCsk1UWz69OmcjFUib+ztAI52YjD7H+1hlyaqcU8+Kca4esLdfHNUa5laLyxJXbt2bWqg01dTpzotMVby7Cp7wAEixkigXZKS40aOHFmyjHwEYJffL8yZ8\/lkKDANjKPatWsXmCu6yWnAONi2X331la00\/BLgZCxbRDkj0bMCjnYJv\/76a7vo2MdFqRfmlVde0e2plNJzBJTK\/W4klLwd5sBMmiTy8ceS8rdpU8olL4ojYDSXvPuuyLaRwOKE5JEL3xnnoWsyj7SlJMHEXLeXPWPezKefflqKmpHJSwPGwabEJkVYRm0ncuPGjXLvvffaJWFcFgL33HOPbNiwIUtsIrhWrVqCdkhc8TUbge7ds8WEKxwbGOLhZO+2ijXeuJC8HebA4OiCb78VbfQ0bixSrZoI9qCBJSj8K5YAjBcg9GqBDXovHn744WLVzZmvTZs2ggm7OROWmOCYY46Rzp07e7uFQIk6u5W9kluC4yzX7rA5LA3sj5Pz4gyoyLpfc801xnOjatbc2AcmzsbL+vWpaNA1b9rKeFBYY199NfEMt4aFzT\/VGNbJ1evpWJ2aNUsAu+EGkWefTfgdEx49QaNGldfpsccSfqxEhw\/L9z\/5RIwfGrjyzi1YsEAuvfRS1wrEHEiv5tpgtatnWwi4Rqx0wTRgSmeYIgE3Vq7D5latWlXQjpIpBcT0YpTxjZhrXkuHDh0EM\/WDhsgrfbbbLrUk\/MKtXDk1zHqFfWHCuicb2rldu3ay9957W6vkvv\/yy0V69XK\/nJCXYBorqMa0aXgVOf\/8xDs2VWzfXsSPhVzYZgHnDCU0ce51jlFhzH9xTqK9JGx6h17Fgw8+2D5hxGNpwLjQwLix7M5Cwomo2LMAh3a5UHwkRYIXzjPJVjlzKCFbPMMrEsAhjn\/7W8XwMIRgp1Z8zsKgaxx1LCsTPeIGI1q2\/WE3\/3333Xbh0xuGmN04XwgLOMzDJ72sGoaSgnDGk5d1tpZFA8ZKw0E\/JlrZiVu4cKE0bdrULolDceEXg6EhdP\/a1cSczGmXhnEVCXz\/vQjmqFaMCW4I9vYYmGmNeHBVjp1mZWWJUbb0ocvq1f1HgT2DnsUwoIOqnHjiiQ5Kyy3KPC7h7rvvliZNmuTOENEUNGBcalj8OrTbdAj7VgwfPlywG6NLKkRCLLp8MTRkZ+xdddVVAt6RqLDHldhtN5HOnT0utMTisOP1TTfdVKIUZveDQBA2UkQP+Lnnnqt3x3WCATZTfP31150QlZcMGPBjxozRaTGfMtfCBp0woi+uGzAR5ZZXtXLtPYAJXzvuuGNesuKaCF82uYwTp39NxY01fiWffHI4av3OO5tlyZIl4VA2xlrefHN55XH+pXl1\/PEiuN\/Ma7\/e0YOx3377OVL8unXrHJGTrxAY8H\/ZdvBZ3Fe00oDJ964pIh26KvEAtsuKU1ZxAJldmrjGPWB882Gypl39MS+GJ7XaEcovbu5ckfvvzy+tX6mWLxc57rjK+hA8v3RguaURePvt0vI7mRs\/jI499tgKIrGP1CuvvCI4UBLHkiilRKlyhwm0Xbp0kUGDBglOkzbnoGAVklKqgrwSAjJmxc7TiHjhhRcEhhj8cXU0YFxueXTvfWbTb7rddtvJ5VjZ4LIeYRSPLxBsn51Nd+x4mcvAyZaX4akEsAejMRKXGhiwq4YNxej2D5hSVCfUBMaNG5dinCilBPNZnn76aYHxgrmMMHSsDkM42FPmxhtvFCxlxmo4QMAGdkcffbTRw7QVl644fCeavS5\/\/etfBb0xrhQUEqE0YFxuKHQvHpLjCGCcvgpL3mVVQiX+\/\/7v\/wQnsNopfeCBBwp6sOzSMC5\/AujhMH545p\/Bw5TY4+a++0TatPGw0LgX5UL9jY+sC1ILE5m+Fb\/VOIH\/m2++EbMHBseS5JKOXXGVSvS8vPvuu4Iemlx5io1HrzTy9urVS6677jp4Y+1owHjQ\/PhQ\/M1mvWq9evWke\/fuYnZFeqBSoIvAfgonn3yyNGjQIKue+PUBrlkTMKJgAnXripx6asHZPMmA1Ssu7kHmSR1YiIjRQeE7BvN7Az8cf8JeAg5oBJlmTwz8zZs3d0BqqohnnnlGzI06X3rpJbnzzjtTE8TwigaMR43+\/PPP25YEq383LAmxTRWPyEaNGkmuHVYx\/hsPGt7W0vjxKXZDnh5qkywKkz6xAW4ygJ7QEvB7HxgM\/7z22muaH7bkx3eNvnDgZfr06fL+++9rSfgxOho79ukrZ16wcgq9O1i5+uGHHzojNORSaMB41ID44Nh1+cFif+SRRwQ7+XqkUiCLwZyWRx991HaH1WuvvVbAM5AVCLlS+OGYa8jT6ypix9ZBg7wuleW5QeCYY9yQmr9MDB8deeSR+ky1adOm5Z8xj5SYUPvnP\/9Zp1y7dq2jxxagh97cOgArVw899FBdTtxfaMB4dAcopQQGyts20\/AvuOACwU6RHqkUyGKww+r55p7jGTQcP3684EA2pRJjzhmSOBMUYynoAsfOx0FAMHmyyMKFQdCEOjhBwOhclZkzZzohqmAZWF2Es+iQEd+z6CWB30mHfauUSnw3YRWqUgl\/qWW88cYbMnDb5o3mPJhSZUYhPw0YD1sRczuOx0YINmXefPPNse1dQK8K6i82f+j2zTW51yY7o\/IkgLOnzPH2PLO4kgwHQe+xhyuiKdQnAjNmzPCl5D59rhIYAih848aNsssuu8DruMMPMCzegOAbjLFPDPnAX6zDNhHmsC6eH5dddlmxoiKXjwaMh02KJdOzZ8+WL7\/8MmupZWVlWBqXNT7KEVgSiPpnqyPY4cuvWrVq2ZIw3CEC6IUxf606JLJgMdttJ\/L55wVnY4aAE0Avqh8q\/u9\/b8nhhx9uDB+JTJvm3lLnxx9\/XGrUqCErVqzQe8VgyOeHH34ousr169eXAw44QOd\/77339DtfEgRowCQ4ePaKZXm5doD8+eef9d4EnikVgIKUUpJrRQD2WdjX71mAAWDllQq4D998801PijO+6yuUs3SpSLt2YjwIKkRlDKuYiiFBJIClxl7rNWuWyJo1iVJr1hTZf\/+E361X\/ADA6lLIh3+PEroRMScQcv71r38ZxtcG4V85gcwGTHk8fS4QwA193nnnZZW88847630IMIaaNVGEItBF+uqrr4rdioA+ffoIuEWo2oGvCu5DbOrlhaL16olgsq61LHOnd8RZw+HPFIZwuuAT+B4niHqsJvYPMjpFdKk2uzPoeKde8H1VHev\/DYHwo4fZ8Bb8f+GFFwqGvG677baC80Y9Aw0Yn1r4qaeesn0gYx8Ut8Zofapy1mIbNmyo98HJmsCIwM6Yxhv\/PSaApaFwXhSL5dJelMMy4kegSpVEnf\/4Q2TcuITfrVer3KZNmyYvS5lTVrduXcHQVFIYPZoADRiNwfsX3MxY029X8tChQ8WcDGaXLsxxOGoB9bSrA5YPgpddGsa5Q2B\/o6+9bdu2ntyHMGCMkUR3KkKpvhPo0KGDYAmz14p88UX58FHt2iJejkLPnTvXdjrAJ598Ik8++aSceeaZ+owvpZROr1TiHfNnevToIVdeeaVgcrDX7IJeHg0Yn1oIxsuiRYuSGx9lUgPnXmAyWKa4qIRhQq7dWVDYsOnuu+82hhd4q3rd5jhNfeXKlbqnEPehUokvVaXyeRfjizg\/Z53\/ss8+IuavZbH8YY9Hq7NE0ZtCIHgX7du3N+4FJR999JFMnDhR309Y0DB48GBPlMX8V8z7nzRJxKWFR7b1wPCRUonPzEEHHSQDBgyQ4cOH6zl\/YIPpBPisYc4Z0lrdqlWrBLvu3nHHHbZlxDWyUlwrHoR6N27cOOcvEmx+hxs6CPo6rQPqhQ+zndyOHTtKXOYC2XHwI+6ss84S\/AJE2WirJUuWCPYxgj+3E+NBlZ8zesdRhHaYbLl5s\/amvBi2vlhdSiQvAkugTp06gk3XcL9ASczlUEoJlhc\/+OCDUlZWhmBPXKdOou8hTwpLKwT1h\/v8888FRwD07t1bdt1117RUvCyUAA2YQok5nB4nKtttm4+bHb01DhcbCHGol90vCxyvgP0PsLldIBSOkRJom++++y6lxpiTdeyxx6aEpV84cb1pkwi6+p2QRRk+EUADbr+9rDR68IYNG6aVwC64gwYNMgzbrdpwWbhwoWBXbUxunTp1qk7jxothL8n\/\/peQDH\/Cx9coEKAB43MrYn5By5YtbbXAUOamP4QAABAASURBVJNSyjZN2CLxgMQXmJ3ee+21l6DL1S4N45wngN1EcdZUkyZNksKxhNOreUiVK4uYK0aSCtATDgLDDGPFMFxk9WqR33\/XOmP4EZNQcV+l97jgxwnuKxwhUrVqVZ3ejZe+fd2QSpl+E6AB43cLGOWPHTvWdpgEQ01NmzY1UkbnHwdX2u2NgKXV5qFr+deaKZ0gsNNOO8npp5+eIgpLOGF0pgQ6eJG+MsQYrZKRIxMFGB+PhMfyminMEk2vHwTwI+uhh5KGi1bBCJswYYJgUzd9neUFG8xNmjRJYMSsX78+S6rCg829Xz75RIzhz8LzM0ewCdCACUD74AAwPDTsVFmwYIFg4ptdmrDEVa9eXXLtBYHdJ0866aSwVCkyeuJAOnTzWyuklDJ+TCd+TVvDnfSnH\/KHPWE6dkyUsO18vMTFttdMYdui+OY1Aew4eOCBiQlPc+cmSjfuGaP7VIdhDkwi0P71sMMO0\/ud4DgR9L7ap84cizlUrVqJoPjhw0Vq1ZLkn0dzhpPl0eM+ARowDjIuRRQeHErZDxNhvggmwZVSjt95Uc\/bb7\/dVg2llP4is03ESFcI4Bdw\/\/79k7IxDwkTD9HVnwykhwSMz6gYPSZyySUiW7aImHNYYHUecogI1sR\/Xtw5EJj3N2\/ePMMIUXLxxRfnZI1NLqFO8+YiWMU2Z06i+N69E1mhCnzYhd\/045ou\/ARowASkDTGRbf78+YJ9AbKphAdL2Hth8ID8+9\/\/nq2KMmXKFMGXl9\/n8GRVMMIRL774YoWhTPwSbof9\/CNcb1atCAKwBLCs5+GHRcy1yV26iOD48E8\/LUJgxSxYtYOTl5VK\/WGH4eXqRi+uUkpPBk5sCiry7bdiGD3Cv3ASKEprGjBFYXMn05577qmXHNpJ79u3rxx11FF2SQIbhxUs\/fr1s9UPk3ZbtGhhm4aR7hDoedppgqE7U\/pSY2jg9ddfNy\/5TgL2BCZMsI8vIhY\/ZNDrrJQSfHfghx6OuMAKORg4ZWVlRUhllqgQoAETsJb8+OOPBd322dQaOnSo4BdItvggh+OwxiFDhmRVEfN8Pvjgg6zxjHCRAJb+GN321hLwoPDqLCRrufSHgMDNN5criXGb8ivHfTBiYKzguw8rljAMjSX9jhZEYaEkQAMmYM2GCW\/otseHNJtq06ZNC93OtFjBMnPmzGxVEnwxNWvWTLBxXdZEjHCHAJZqPPWUiLXny\/jFu3XjRnfKo9TwEygrEzn\/fJFHHxXBzNnw14g1CCEBGjABbLTRo0frczHsVLM7udkun19xOLDRrmz8ohozZoxdEsa5RWCnnUTMGY9mGcZwUsY9\/c14vjtJIHyyDANXnnhC5KKLwqc7NY4MARowAWzK04yHR69evWw1+\/HHHwUT2WwTBSQSG1ktXrzYVhvUuWfPnrZpGOkCAezb\/89\/pgrGw8kwolMDeUUCJEACwSJAAyZY7ZHU5uGHHxalUmffJyO3ebBN9zZvoN9ybWKllJKHsAFWoGsRUeVwcuKNN5ZXbv58Se67Xh5KHwmQAAkEjgANmMA1SblCuSZQhqUHJpee3LCuvM099Z14ouh9PKyFYjON9u2tIfSTAAmQQCAJ0IAJZLMklMISVqXse2ESKcP7qpQSHhngU\/stWCBG11d54StWiLz4Yvk1fSRAAiQQYAI0YALcOFBt8uTJObfdR7owOszjmThxYhhVD7\/OGDrClqXWmtSrJ9KjhzWEfhIgARIILAEaMIFtmoRiOOSsSZMmsgXbdSeCIvGK+uy2227SuXPnSNQndJV48MFUldHTt2FDahivSIAESCDABGjABLhxTNVGjBgh2FTMvI7CO5ZNP\/vss1GoSjjrkL78FacjVq0azrpQaxIgAV8I+F0oDRi\/WyCP8s866yypW7duHinDk6ROnTpy5plnhkfhKGuK3pexY6NcQ9aNBEggggRowISkUXHAoVJKL61WKvzvX3\/9dUjIR0RNGCjGfaN3T73lFjFuJJFffxX9h4P5tIcvJBAmAtQ17gRowIToDsB5IFFxIcIeDVW7dxeBoYLdU2+6SWT5chHswBuN2rEWJEACMSRAAyaGjc4qk4AxJpmAMHJk4p2vBRNgBhIgAX8J0IDxlz9LJwH3CaxbJ9KyZeZy3nknczhDSYAESCDgBGjABLyBqB4JZCZQQGj16iJz52bO0K1b5nCGkgAJkEDACdCACXgDUT0ScJXAaae5Kp7CSYAESMAtAjRg3CIbcbmsXsgIjBkjeuXRddeJPPBAwr90qfCPBEiABMJKgAZMWFuOepNAIQR69kysQho8WOTyyxP+Bg0KkcC0JEACJBAoAiE1YALFkMqQAAmQAAmQAAl4TIAGjMfAWRwJkAAJkAAJ+EYgQgXTgIlQY7IqJEACJEACJBAXAjRg4tLSrCcJkAAJ+E+AGpCAYwRowDiGkoJIgARIgARIgAS8IkADxivSLIcESMB\/AtSABEggMgRowESmKVkREiABEiABEogPARow8Wlr1tR\/AtSABEiABEjAIQI0YBwCSTEkQAIkQAIkQALeEaAB4x1r\/0uiBiRAAiRAAiQQEQI0YCLSkKwGCZAACZAACcSJgJcGTJy4sq4kQAIkQAIkQAIuEqAB4yJciiYBEiABEiCB0glQQiYCNGAyUWEYCZAACZAACZBAoAnQgAl081A5EiABEvCfADUggSASoAETxFahTiRAAiRAAiRAArYEaMDY4mEkCZCA\/wSoAQmQAAlUJEADpiIThpAACZAACZAACQScAA2YgDcQ1fOfADUgARIgARIIHgEaMMFrE2pEAiRAAiRAAiSQgwANmByA\/I+mBiRAAiRAAiRAAukEaMCkE+E1CZAACZAACZBA4AnkNGACXwMqSAIkQAIkQAIkEDsCNGBi1+SsMAmQAAmQgAcEWITLBGjAuAyY4kmABEiABEiABJwnQAPGeaaUSAIkQAL+E6AGJBBxAjRgIt7ArB4JkAAJkAAJRJEADZgotirrRAL+E6AGJEACJOAqARowruKlcBIgARIgARIgATcI0IBxgypl+k+AGpAACZAACUSaAA2YSDcvK0cCJEACJEAC0SRAA8addqVUEiABEiABEiABFwnQgHERLkWTAAmQAAmQAAkUQiD\/tDRg8mfFlCRAAiRAAiRAAgEhQAMmIA1BNUiABEiABPwnQA3CQ4AGTHjaipqSAAmQAAmQAAlsI0ADZhsIvpEACZCA\/wSoAQmQQL4EaMDkS4rpSIAESIAESIAEAkOABkxgmoKKkID\/BKgBCZAACYSFAA2YsLSUj3o2a9ZM4HxUgUXHjADuN7iYVZvV9ZkA7jk4n9Vg8XkSoAGTJ6i4JsOHef78+QIHv7scKJ0ERBvLuN\/geM\/xjvCKAO413HNw8HtVLsspngANmOLZhTInPpims1bADLO+Ix4fZrzTkUCxBNLvKVOONdz0I473HCjQlUrAvKfwbpWF63SHeN53oBAuRwPG0l5x8eKDCocPsVlnXKc7Mw7vSIt4+OlIoFACuHfgcB+ZeXGd7sw4vCMt4uGnI4FiCOD+gcO9ZObHdboz4\/COtIiHny7YBGjABLt9PNMOH9p0Zy0cH2jEW8PoJ4FSCOB+SndWebznrDTod4pA+j2Ha6ts3ndWGnn7fUlIA8YX7MErFB\/adAct0z\/cCKMjAScIpN9vuIZc3nOgQOcWAdxn6Q5l8b4DhXA5GjDhai\/PtcUHHR9sOPg9V4AFxo4A7jPcb3Dwxw4AK1w4AQdy4F7DPQcHvwMiKcJlAjRgXAYcNPHWD6bVb6cn0sHZpWEcCWQjYL13rP5s6RGOdHDw05FAMQSs94\/VbycL6eDs0jAuOARowASnLagJCZBAOAlQaxIgAR8I0IDxATqLJAESIAESIAESKI0ADZjS+DE3CfhPgBqQAAmQQAwJ0ICJYaOzyiRAAiRAAiQQdgI0YMLegv7rTw1IgARIgARIwHMCNGA8R84CSYAESIAESIAESiUQfgOmVALMTwIkQAIkQAIkEDoCNGBC12RUmARIgARIgARKJxB2CTRgwt6C1J8ESIAESIAEYkiABkwMG51VJgESIAH\/CVADEiiNAA2Y0vgxNwmQAAmQAAmQgA8EaMD4AJ1FkgAJ+E+AGpAACYSbAA2YcLcftScBEiABEiCBWBKgARPLZmel\/SdADUiABEiABEohQAOmFHrMSwIkQAIkQAIk4AsBGjC+YPe\/ULc0GDRokIwYMcIt8ZRLAiRAAiRAApoADRiNgS+lEOjdu7copaR169Zy4403ynnnnVeKOOYlARIgARIggZwEfDJgcurFBAEnsGzZMunWrZs2XNq1aydbt26VWbNmaa03btwoVapU0X6+kAAJkAAJkIAbBGjAuEE1ojIXLFgglSpVkpo1a0rVqlVl7Nix2nDp27dvhRqPHj1apk2bViGcASRAAiRAAiUQYNYkARowSRT0pBPYsmWLlJWV6V4WDBPttttugrC1a9fKDjvskJ485frUU0+VDh06pITxggRIgARIgAScIkADximSEZKzefNmadSokVSuXFlWrFihe1mGDx+ue10KqSYMnfbt2xeShWlJgASCTYDakUBgCNCACUxT+KsIhoOUUrq3Zd68ebJ48WJtuAwbNqwkxY4\/\/nhBz01JQpiZBEiABEiABNII0IBJAxKny86dO2uD5YQTTtATcjERF65ly5aOYRg4cKDcd999Mn36dMdkUlCMCbDqJEACJLCNAA2YbSDi8jZnjhhGS8JddtllupflzTffFDf\/evToIW3btnWzCMomARIgARKIGQEaMDFo8LIy0UbLTjuJtGghhtGScGeccYZ49YeenSOOOMKr4twqh3JJgARIgAQCQoAGTEAawkk11q0T2Xln0UYLVjiXlSUMlqVLRapWFVf+lFI55R555JGy++6750zHBCRAAiRAAiSQi0ClXAkYXziBxYtFHnggc76nnhJ54onyuEcfFVm9uvza9L36qshjj5lX295t3oYPF22wVK4ssmiRyC+\/JIyWEufgSr5\/6GGpVauWbfJbb71Vhg4dKjNmzLBNx0gSIAESIAESyEWABkwuQkXEf\/utyBVXZM543XUi115bHnfxxSJ165Zfm7677hK59FLzKvs7DBR0fsAQ2rpVZPPmxDBR9hzuxeSz2qhnz56y\/\/77u6cEJZMACZAACcSCQCEGTCyA+FFJGB1LluRXMnbrb91adG8Lel0wRATDZfJk8f1v7ty5hl7KMKIMK8pGG2yG16lTJ5sUjCIBEiABEiABewI0YOz5eBI7dapIo0YimLuSqUD0xKCXpUkTkVatRGDEwGjp3TtTan\/DMJSU6xwkpZRgQi\/nw\/jbViydBEjAKwIsxw0CNGDcoFqgzAMOSGTYccfEe\/orVg\/BYFm4UKRSCFrsm2++kaeffjq9GinXgwYNkt9\/\/z0ljBckQAIkQAIkkC+BEDwO861K8NIZHQ3GkIqkOKwEkgx\/kyaJbNggsmLVvy7HAAAQAElEQVRFxchbbqkYFuSQ5s2byx133JFTxeXLlxtsVM50TEACJFAaAeYmgSgSoAHjYqui1yTdoTclU5HYIuW++0Tq1csUG76wr776Ki\/jBPNhsCNw+GpIjUmABEiABPwkQAPGT\/ppZV95ZSLghhsS72F\/xXwY9MbY1UMppU+tRm+MXTrGhZkAdScBEiAB5wnQgHGeaUkSsfdLHqMvJZXhZealxpjZiBEjbIvEcFP9+vVt0zCSBEiABEiABKwEaMBYaQTAf8EFCSU++ijxHvbX3377TW677bac1VizZk1eQ045BWVIwCASIAESSCewcuUrsn79N+nBvA4RARowAWwszJsJoFpFq5TPfJjtt99eMB\/myCOPLLocZiQBEiCBfAjMmNFI6tQ5RapVa5FPcqYJKAEaMC40TMeOog9MTIhOfcUW\/8uWlYdlM1YQvmlTebqw+9544w355JNPbKuhlJIPPvjANg0jo0PgpZdS65J+nRrLKxJwkgBXPzpJ0y9ZNGD8Ih+zck844QTp2rWrPPvss7Y137x5M4eSbAkxkgTCTUAppT\/jn332mW8Vad16tnz1VSeZMsW\/RyDqr1SChW8ggl5wDv38a70cisUxunPnaNca82FuuummnJXkfJiciCKTYK+9REwXmUqxIhkJtGjRQrp162b0Tm\/VbpdddtGGzHCciZIxh\/OBq1aN1UIrV64jf\/rTJGnS5HF9vWzZcP3uxcvYsWN1vevVq6c5YLVm7969ZY899vCi+EiVUSlStWFlAk9g\/vz50rBhQ1s9MR\/m3\/\/+t\/z000+26RjpPIELzFnkzovOKHHePBHTZUzgUqDX9XSpGqEQu2LFCqlatapceeWVgoe3qTSOEkGP6zXXXCN4gJvhbr1PnVpVFiw4R4v\/9dfHZcuWNbJwYWLVxKJF1xi9MZV1nOXFcW\/fvn3lnHPOkY0bN4p1iwkYcVjsoJSSXzDPwPGSoymQBkw02zXQtXr66afl008\/tdURX2r4grNNxMiSCcCgrFy5ssCVlZXJPffcI7Vq1SpZbpAF7LjjjgIDediwYfrBqpQyHl5TgqxyaHVTSsm7776rH9h4eJsVOeuss7S3UqVK+oGNB7hSSmbPnq3DnXyZP\/90mTlzLznwwI3Stu1yLbpBgwukUqVa0q7dFn29\/\/6\/GP7NMmtWa8Og7qrDnHzB8SpKKcE9hz2vzPPiTA4oC0YcemNmzJihe2gQRmdPoJJ9NGNJwHkCmA9z9NFHy8iRI22F49eZUso2DSMLJ3D66afrL0g8UNBtDc5wMGDwcMcQHh4shUsuLAd2n7ZOaMd1YRIKTw1DbdWqVVK3bl1B\/fFLGA+NAw44QFB\/pZSeqxWI3r\/CqxeYHEopad++vR4i6dWrVwW9MBeuRo0amrkZiXZYt26dvjedmMw\/d+5hMnfuIdKs2Shp08bo6jMLsnlv3XqWMaQ5Ts+PmTOnnU3K\/KLwQ00pJdgPC\/Uzc8GQ2W677TLOCTzmmGM0t06dOmkWZh6+VyRAA6YiE4Z4QGD16tXyz3\/+M2dJSKcUjZicoGwS4BewUkqwWSB+6Y4aNUp\/QeJL1PwlaGafNm2a9mJJe82aNWX9+vX62o0XGC977inGr\/OEdFwnfM6\/btiwQapXry4w1CB91qxZeEs6GGwwYPCQGTdunDZwGjVqpB8go0ePTqajx57AnkaDmvNccq06\/OOPPwRz4nbeeefkENKBBx6o781mzZpp9rhf7UusGIthqilTlLRs+bHh7Ht6K+ZOhGB+TKtWU4yeuUpSrA5KKUHdcE8ddthhWjCMZsx9ufzyywX3pA7M8jJp0iTNAj0zu+22m\/ZnSRrbYBowsW16\/yu+YMEC2WWXXWwVwXDGnXfeKYsXL7ZNx8iKBLDqSymlexrwJbrMsBDwZVgxZXkIeiK2XcnatWv1Q9+8duMdw\/3GiI4bolNkVqtWTfDr3gxs06aN6c34jt4B3HPgBkNPKSUHHXRQxrQMFMG9pZSSfv36pcxzycUGhiPmfCB\/y5Ytk8kbN24sMKKvu+66pHGTjLTxwCDv06ePMRy01SZV\/lEYYoIO0DPfXDBSoMOmTZukadOmyWz77befMZQ1U6xDSMlIGw8MqNtvv90Y8qokS5YssUkZvygaMPFr80DV+Mknn5QvvvjCVid8geALzTYRI+XGG2\/Uv1rxK\/i9994T9CTgAZze22CHCumtX9a4VkoJxuXt8hUbZ3SKyJdfimEsFSvBPt+cOXM0E9TDTIn6Wa\/N8GzvkydP1r9+P\/\/8cwFX8FVKad7Z8sQpXCml93gCUzy8i6n766+\/bgz3zBUYIA0aNNAilFL6hwse4EopwbCzjsjwctJJJwkMIBgNv\/76a4YUxQfBkIUxBQMklw5KKT3PBTpguBKloicP9xw+Q+PHj0dQwQ4\/PMAXc4SUYo+0CZAGjEmC774QOPHEE6Ujdv5LLz3tGl8gSvGDm4Yl5RK\/0vAlh56to446KiWukAuw3mGHHaR79+46G2Ted999gqEnHVDiizG0bxgV5UKaNxfZfvvENZoY8Ymr0l5fffVVMZlAEuZioEcP9cN1MQ5cwRdMILsYGVHJo5QS8AALfI6dqJdpgNSuXVsGDBiQFIky8PBXSsmbb76ZDN9\/\/\/21DqYBlIxwwWMaIKhrq1atkiVMmDDBuJ+VQAfoaUYMHjxYMAxrGkBmeCnvVt5K8fuQBkwpdxPzOkLg999\/l0MOOSSnrDPPPDPnuHFOIRFOsO+++zpWO+zZg54xTD6E0Mcff1zOOOMMeIt2W7aI8UUvxgOn4k7VP\/wg+g87UPfsKTqd0QMvpfydcsopYh4kiqW86EnBBOVSZFrz5hqGsqaNkh9DPkopwRwW9Ei5UTfMfXv\/\/feN+0CliIeB8Je\/\/EUuu+wywTDfqaeeqnvFUhK5fIFdxS+55BLBJNzrr78+ubeNtVillDb4MQxrDXfKDx0wh0YpJT\/++KNTYkMnhwZM5iZjqMcE0AWMiWp2xWLlAuYycBw4M6WXX35ZRyiV+qWvA4t4+cGwKvCAgCGD7Hh44JcxDANc5+uGDRPjQSSCTZhhoJSVif6zTHmQ3XYTYwhAB0vfvgkDBz+0UZWyskR4vq8wtLCXEPRFnpkzZ8rxxx+vhyNwXapTKsHX5F2qvLDlxz5OYFsd438uKv\/xxx\/roTusmtsLux1uKwuryB566CFtQGHi9bZgT98wVAYDAvPzrEZx69at9So28JkyZYqrOmFvHZST63vTVSV8Fk4DxucGYPEJAjfffLM88sgjMm3atERAlld8YHfdddcssfENvuiii5IbY+2zzz6OgUCvBdoFcxMgFL+MhwwZIviixrWdw5d848abkgZJ7952qSvGdeuWMGTKykQaN16U12TOtm3byq233iro1YNE\/ErG3ja5VsQgbb7OHD7AzrIXX3xxvtkimQ49IW5XDEOX8+bNM+4jw7J1u7AS5GOeCuabYe5ZCWLyyuoF97wUyZjIu0AaMN6xZkk5CKAXxroKJltydF2fe+652aJjGf7EE08k641NAJMXDngefvhhuffee5NzEjCJFfvFTJ8+PaN0fIkrpQSb5P34Y5WMaQoN\/PFHo4vGyKSUkqlTpxq+iv+Y4IhfpXvvvbeOxByE2267TZ566il97dSLle9jjz3mlNhQykFPiFeKYzWYV2UVUw4mGxeTr5g8XnIvRj+v8tCA8Yo0y8mLAHpYsAGWXWIMI2EDMnTh2qWLU5w5MRXDbH369HG86ldddZUehsEeHxD+0UcfyQMPPCD\/\/e9\/camduWwbm8ShHbEfh45w6AUPCMjFDs1KqZTJ36+88oqgOx8H5KG40047TWAMX3vttbh01J133nnJTRihj6PCKaxkAhQQHwI0YOLT1qGpKXbqzTWui118YchwPowIVgiZPVLmuxuNfeSRR8p\/\/vMfUSoxB+TRRx+VlStX6mMImjRpkly27fYQ30477SQwHDC8hXKxXPXnn39ObjimlBL0vhx77LFuYNAycZ4NPHi\/\/\/774aUjARLwmAANGI+Bs7jcBDAxDw\/lbEMUpgQ8xNx+WJplBfkdc03MISRzp1m39IXBAO5YvooyMAcEvT8LFy7EpecO5aJ86IHC27Vrp40b60F5CHfamZwxPIXeqXL59JEACXhFgAaMV6RZTkEEevToIZiQmSsT5sOgSz9XuqjHY6Ms1BHzU\/DutjONS+zJcfjhh7tdnK38Dh06yFtvvaXTuL3yQxdivDRt2tR4lWRvlPCPBEjAcwI0YDxHzgLzJYBf+kfkOOEPw0jYIt5cdZKv7CilQ6+DWR+vl\/ZiieuYMWPM4n15R50x58XLwlGmWR7O7zH9fCcBEvCOAA0Y71izpCIIdOnSRTBp0y7rc889J9hh1S5NVONg5JkP0\/79+4s5tONVfbEHxi45zrNyWxccmOe1AYveQXM1EvhjGMvtelI+CZBAKgEaMKk8eFUSAecz33LLLZLPbpY4pwbDTs5rEGyJ2CHXNPAwwdZrbXHkgNdlZioPy7ozhbsZhnlakL\/HHnsIzvSCn44ESMA7AjRgvGPNkookgJNqc2XFL3BzXkKutFGKNyevok5+LCtH7wPK9tu9+OKLnquApfxmodhI0PTznQRIwBsCkTJgvEHGUoJI4LjjjtObrUnM\/jCEZFa5Jw4RMi88eMdhhjhczoOichZx9NFHyx133CFe\/ll7\/Kzt4KUOLIsE4kyABkycWz8idVcqcbBcRKpTUDUuvPBCnR6HFWIukL7w6OXGG2\/0qKT8irnhhhvyS+hQqueff16WL1+upV1wwQX6nS8kEFICoVSbBkyAmq1p038FSJtwqIIH90033RQOZV3Q8h\/\/+IeWevfddwvO\/dEXfPGEAHjjiAUUZrYD\/HQkQALeEKAB4w3nvEr57rtJeaVjogQBnLlTr149GThwYCIgZq9t2rQR85TeQYMGeV577MzreaE2BXbu3Nkm1p0onLUEyTh\/Ce0BP10RBJiFBIogQAOmCGjMEgwC2P8kznMPTjzxRDnllFN8aQxMYPVj4qxdZTGh2I+JzNAJ7YD2gJ+OBEjAGwI0YLzhzFIcJoDJo9iF12GxoRJ31113yYcffii\/\/fab53rj\/B\/0fnlesE2BOEQSB0zaJMkWVVI4VsC9\/\/77gvYoSRAzkwAJFESABkxBuJg4CARwgCC2r1cqcahgEHTyS4elS5dKp06dxOsl5Ng0z68625X797\/\/3S7a8bgWLVrIIYccIpiL5bjwEAjEWVBeqYnPvFdlFVPOQQcdVEy2ovJ4yb0oBT3KRAPGI9AsxhkCs2fPFvzSvvXWW50RGAQpJeowbdo0+frrr6V69eolSmL2Qghsv\/32MnPmTMFcrELyRSntueee63p1mjVrJt26ddO9ja4XVkIB2Eyzd+\/eOXcOL6GIZNZzzz036Y+zhwZMnFs\/hHVv3bq1L0MmQUeFFTEDBw6UIUOGeKJq+\/btPSmn0ELQG1JonmLSp6cGaQAAEABJREFUP\/TQQ3LllVfG0mjEcRU4vqEYboXkwRL1KlWqSN++fWXs2LHJrO+99572K+VvD6xSifJNfaDU8OHDBRPqK1euLD\/\/\/DOCXHVoB7SHq4UEWDgNmAA3jkeqhaYYbFaGM2dq164dGp29VPS6664T\/Fo9++yzHSsWm8MppQRfyBi6E+MPbRC0CbyGWvofE3k3b96s\/dAXeiulHN3kDnu+NGjQQO68805dTtxe0OP3yy+\/6Hti1113daX6SikZP368bNq0SRswKAQT9pVSgmE7+OGwEzV0wD2JNG47lNmkSRPBIabww7Vq1UqUUmLqgF4Y3INffvmlDndDJ+hQqVIlQTugPdwoIwwyacCEoZWoo6xcuVIOPfRQ174QooL45JNPFmzoplTi12Gh9fr1118FBqJSSj84rr\/+esGXNL6Q69Spo8Wdc8450rhxY+0P2gseZn369NFqQV\/oDf1Rj7KyMn3\/1KhRQ3766SedptAXpZRcddVV0qtXr0KzRi492IJjzZo1BWydqKBSSo488kh9z5mMsbJMKSX9+vXT4Th7yizrkUce0W2JM9MwpGeGu\/GOc7+gw8KFC2XUqFHJIho1aqT1gg5KKTEXFxxzzDE6\/Pjjj9f3XTJDCZ5hw4ZJtWrVZKGhg2kwlSAu9Fn9N2BCj5AV8IIA5r2ga9aLssJeBn4R4qGtVH5GDLrolVJSv359vRne6tWr9RcvvixNFvArpQQTFS+77DI599xzzahAveNMItSna9eu+qFhfbDCDy54wOB+woNHKSX4xZxPJZRSmst+++2XT\/LYpMFhq9hMUimVN8t0OE2bNk32akycOFFHm0NIGK5Du+Ee1BEZXsrKygSrwTCkgmGnDEmKDoI8yMVqv1w6QM\/Ro0fr3ilzCOmtt97S9w16i4o1\/HFPK6XkiiuukPXr1xddl6hlpAETtRaNYH0w1wBfHhGsmqtVwl4t2Sb2LliwQBsrSik9KRpfvDg0E78yTaXwoDcf8lOmTNFfwpioeNhhh8kzzzxjJgvU+2OPPSbYH2jcuHFaX6wOUiphnFnvIfTCLF68WKdBeqWUfujMmTNHMv2hlwE9AZniGCaC4QzcQ+CNTf3yZYI2wDAfeg2tvRrvvvuuNqinT5+uewLzlYchFUysNpoz3yy26SAH8iDXNqElEgbx3LlzZZdddhEYM2YUeouGDh2qWX3\/\/fdmcM53bJCIxQvgC1bWDHH304CJ+x0Q8PqjG\/abb77RwxoBVzVw6uGX47p16\/SD2aocDn3cfffdBQ9kfCni16sZD79SStCDgYcRHjBIg8mJZhq8I0wpBW9gnFKJHhKrQvjFDF1hnKG+mLuglEp5KOLXLdJgSAQ7G4OPVQYezuhlqFq1qjWY\/gwEMNkWK+Jw76FHL0OSZJBSSjB\/A9zRc4YI3GdKKdl33321cYlJ+wgvxLVs2dLIK0Ybi2EEiWybEpW3iC1bxDA+xOhNEi0H8vLOvC0h7iPcU5i3p5QS3IeIwrAYhn6+\/fZb3UOIsGwOBhAMFhhQMMizpYtzOA2YOLd+wOu+atUqOfjgg+XNN98MuKbBVg8PiB133DE5No8JuHjAQOv58+cLHsxKKYHxAocvXnxhYj4J0mRzSJcrTba8TofDIIM+dnIx8Ra\/8pEODxQ4PCDg8AsXecEFfOBHV32tWrWSkzMRRmclkN2PybcwGtGjBwMxPSVWy6EdTjjhBB0FA1EppecWIbxhw4Y6vJSXYcNEli0T+c9\/RKpVy09SzZoit9wismSJyPDh+eWxS4XNHlGfSy+9VBssGJ5F+i5duhjG0daMqwbxGcR8niWGEvjsIj1dZgI0YDJzYWgACGASJlbBBECV0KsAYxDDIPh1jMrgoaKU0gYiHjT4ksUXJ+IKcXj4Y1JrIXmcToshxmK+6MEA+dasWSPY2Vmp1Dkc1atXF8Q5rW+c5GHYDsOOSqX21l199dVJDBiexAMb9yCG9pIRDnn69hX58EMxDAiRjz4SueIKkREjJPmHa2OEVMe\/845IWVkyyjEPtjlA\/WDQfQQltkm2ckBQx44d5bXXXtPzeXBNZ0+ABow9H8b6RKBfPxHz14pPKkSuWHyB4kGN7nr0PuAaxgu+VIut7A8\/\/CCYa1PIHIFiy0rPh2voDyMEq2FwXYzDQxO\/dsEDQxjgA8MM18XIY55UAjjuAiwxN8S6ggjDTUopwQ8VxKfmcvYKm+Ru3ZoYGoLkgQMTxgz8cHXrJoaLDPsBl6451BO9hUopo4envIsHS8OxWd\/kyZMFBp9rCkRMMA2YiDVoFKrTtavI3Lki6L6PQn2CVIdFixbJo48+6qhKWCVifTA5KjyHMEwyfvDBB3OkKiwafGAUFZaLqXMRgHGIyatKKaO3Q+ltEfBAb968ea6sjsU3a5YQ9c03IkcfnfDj1QyH320HAwb1hsGiVIIF5vnBoHO77KjJpwETtRaNQH3Gjxd5662gV4T6WQlgsjA217KGue3Hgw8Tc90uh\/KdJYCHN9xOO+3krOACpS1fLvL22wVmcjA5lvKDA5yDYmMligZMiJobW0YrpSR93DREVcipqlE9wSqAnAmZIHAEXnjhBf3L2gvFlFLCA+28IB3dMmrUEOnZM7r1i0PNaMCEqJWxJwKsdczgx4RLpZTewwMbOIWoGllVxby+VauyRjMi4ASwPwx6YrD03U1VTzzxRMGqlU6dOrlZDGVHlMC115ZXbM0aEet1eQx9YSBAAyYMrZRBRxgwMGawVwd2rMRSWCwBxeTMDMkDH3TssSKzZ4vssEPgVaWCNgSwzXn37t0F58DYJCs6ChvNYektJt4WLYQZY03grLNSq59+nRrLqyATKNKACXKV4qcbJoWZK0Gwg6VSSgYPHhwqEO++K76OR4cKVsCVxbJqbLfv9ERYbAC2zz77CJZNBxwB1SMBEvCAAA0YDyB7VQQ2TcJMdvTM4GRi+JVSgsmOWJ7nlR6FlmOoyHkvhUILeHrcg+gRdFJNLm12kma8ZeE7x3Sek2CBjhGgAeMYytIFYY7L448\/XrqgbRKwTA8PEmxb3aFDB8H21kopgWGzLYnvb\/37i3Dei+\/N4IoCuPeUUnL22WfLtddeW7RDfqWU3rnUFUUpNHYEsCeM6WJX+QhVmAZMgBoTm3KZW05fcskljmqG81zmzZunHwIDBgzQq0VOP93RIooSdu+9nPdSFLiQZHr55ZcFW\/iX6iAnJFUOuprUjwQiQ4AGTICaEl3kmMuCX64PP\/ywPgBMKSXoScGW3E6pOmvWLG3IjBolgj3NcEZdlSqJ8z+cKiMfOTifBL+C8knLNOEkcMopp+jzXkrpgcGqO8gJJwFqHTQC11yTqlH6dWosr4JMgAZMgFsHZ7XAmMGQDwwbrPCAkePkSqOLLhLZuFFk06ZET0jv3mL0zoiUlYmrf4ZdJtOnu1oEhQeRAHUiAZ8JdO+eqkD6dWosr4JMgAZMkFvHolv9+vVl\/fr1+nwgHH6mlDKMjDJLitK9OIkVJ7CiV2TxYtGGDHb5xrU4+AeDqVcvkZYtHRRKUSRAAiRAArEiQAMmZM2NE4Vxpgh6ZrAXDFYXKaWkadOmgmWmTlXnkUcSh5t9+63I1KmijRmjGBk7Vkr+2247EQxflSyocAHMQQIkQAIkEBECNGBC3pAdO3bU81m+++47wSZf2CdDKSWjR492rGbt2iWMGfTEdOsmYhSpDRr4Cy2E814KJcb0JEACJEACmQjQgMlExa0wl+W2bt1aZs+erQ2aXsYYzT333GMYGkquuOJtWbHCucInT04YNOiNwZDTn\/6Un2zDruK8l\/xQMRUJkAAJkEAOAjRgcgAKc3T\/\/v21MbP\/\/sdKw4YiWGn044\/O1giTfr\/6KrdMTBI+7TTOe8lNiilIgARIgATSCWS6rpQpkGHRInDhhUo2bEisNKpXT6ROHTF6ZkQGDBDP\/rBU28FRLc\/0ZkEkQAIkQALBJEADJpjt4ppWNWqIrFyZGAK6806Rvn1FGzM775xYTi0u\/WH+jEuiKZYESIAEXCZA8UEkQAMmiK3ioU7DhiWMmQkTRLA6CPNU2FPiYQOwKBIgARIggaII0IApClv0MrVunTBk0FPSq1f5SqOuXXPXFUYPHPZ3saZ+803RvTvCPxIggZIIMDMJkEBFAjRgKjJhiEHAXGk0bpwIVhrBQIH7+msjMsM\/ViKhBydDFINIgARIgARIwHECNGAcRxo9gVhphJ6ZP\/4QOeQQ0b0qMHDE8temTeJizZrEO1+jRIB1IQESIIHgEaABE7w2CaxG1auLrFyZGGo67DCR1atTVX36aZHatUW2bEkN5xUJkAAJkAAJOE2ABozTRGMir3LlhLFire455ySuEJfwOfNKKSRAAiRAAiSQToAGTDoRXpdEwOx9GTq0JDHMTAIkQAIkQAK2BGjA2OJBJF0hBDDR9+qrReAKyce0JEACJEACJFAIARowhdBi2rwI3HtvIhlWMCV8fCUBEiABEogdAZcrTAPGZcBxFb92rciQIXGtPetNAiRAAiTgNgEaMG4Tjql8HFkQ06qz2iRAAsEgQC0iToAGTMQb2IvqYY+YMWMqloRwuIoxDCEBEiABEiCB0gjQgCmNH3OTAAmQQGYCDCUBEnCVAA0YV\/FSOAmQAAmQAAmQgBsEaMC4QZUyScB\/AtSABEiABCJNgAZMpJuXlSMBEiABEiCBaBKgARPNdvW\/VtSABEiABEiABFwkQAPGRbgUTQIkQAIkQAIk4A6BqBow7tCiVBIgARIgARIggUAQoAETiGagEiRAAiRAAiQQBALh0YEGTHjaipqSAAmQAAmQAAlsI0ADZhsIvpEACZAACfhPgBqQQL4EaMDkS4rpSIAESIAESIAEAkOABkxgmoKKkAAJ+E+AGpAACYSFAA2YsLQU9SQBEiABEiABEkgSoAGTREEPCfhPgBqQAAmQAAnkR4AGTH6cmIoESIAESIAESCBABGjABKgx\/FeFGpAACZAACZBAOAjQgAlHO1FLEiABEiABEiABC4FAGTAWveglARIgARIgARIggawEaMBkRcMIEiABEiABEggFgVgqSQMmls3OSpMACZAACZBAuAnQgAl3+1F7EiABEvCfADUgAR8I0IDxATqLJAESIAESIAESKI0ADZjS+DE3CZCA\/wSoAQmQQAwJ0ICJYaOzyiRAAiRAAiQQdgI0YMLegtTffwLUgARIgARIwHMCNGA8R84CSYAESIAESIAESiVAA6ZUgv7npwYkQAIkQAIkEDsCNGBi1+SsMAmQAAmQAAmEn0DpBkz4GbAGJEACJEACJEACISNAAyZkDUZ1SYAESIAEokGAtSiNAA2Y0vgxNwmQAAmQAAmQgA8EaMD4AJ1FkgAJkID\/BKgBCYSbAA2YcLcftScBEiABEiCBWBKgARPLZmelScB\/AtSABEiABEohQAOmFHrMSwIkQAIkQAIk4AsBGjC+YGeh\/hOgBiRAAiRAAmEmQAMmzJsBhs0AAADMSURBVK1H3UmABEiABEggpgRowPjU8CyWBEiABEiABEigeAI0YIpnx5wkQAIkQAIkQALeEkiWRgMmiYIeEiABEiABEiCBsBCgAROWlqKeJEACJEAC\/hOgBoEhQAMmME1BRUiABEiABEiABPIlQAMmX1JMRwIkQAL+E6AGJEAC2wjQgNkGgm8kQAIkQAIkQALhIUADJjxtRU1JwH8C1IAESIAEAkKABkxAGoJqkAAJkAAJkAAJ5E+ABkz+rJjSfwLUgARIgARIgAQ0gf8HAAD\/\/\/lB0aMAAAAGSURBVAMALSXc0p\/soW0AAAAASUVORK5CYII=","height":337,"width":560}}
+%---
+%[output:1a918b9d]
+%   data: {"dataType":"image","outputData":{"dataUri":"data:image\/png;base64,iVBORw0KGgoAAAANSUhEUgAAAjAAAAFRCAYAAABqsZcNAAAQAElEQVR4AezdzY4dyZke4MSQav5suwmKgBYEb6JqVTAMeDXwBYgLiXfAhaE74K4uwdyoF3UZ3kta2x7AMOEZFhucbm80DQKaAac4ems6OMnsPKeyzslzMjLzEfApIiPyJ+L5ksxPVWrpbz75FwECBAgQIEBgZgJ\/0\/gXAQIECBAgcEsBp08toICZOgOeT4AAAQIECNxaQAFzazIXECBAYHoBKyCwdgEFzNrfAPsnQIAAAQIzFFDAzDBplkxgegErIECAwLQCCphp\/T2dAAECBAgQ2EFAAbMDmkumF7ACAgQIEFi3gAJm3fm3ewIECBAgMEsBBcxOaXMRAQIECBAgMKWAAmZKfc8mQIAAAQJrEhhxrwqYETHdigABAgQIEDiOgALmOM6eQoAAAQLTC1jBggQUMAtKpq0QIECAAIG1CChg1pJp+yRAYHoBKyBAYDQBBcxolG5EgAABAgQIHEtAAXMsac8hML2AFRAgQGAxAgqYxaTSRggQIECAwHoEFDDryfX0O7UCAgQIECAwksAiC5hnz579jCdjie5ExhLdcccECBAgQIBAvQKLK2D6ipGMvXnzpnnz5k2TfklH+hlLpF\/GtQQIECBAgEDdAosrYFKM1E1udQQIECBAYE4Cda51cQVMH7Oipk\/FGAECBAgQmK\/AKgqY+abHygkQIECAAIE+gVUVMPnvuezy05jLy8tGMPAOeAe8A96BOb4DfR\/\/JYytpoDZp3j53e9+15ydnQkG3oFVvgP+7Pv7b97vwK9\/\/evr\/xC+hKKlvYdVFDC7Fi+BSrX9hz\/8oTk\/P28uLi4GxcuXL3Ppra4Zeu+azrPPYe9DTTnbtpa15DMGa9mrffozmncg37Drj9LC\/m0VBUxyliKmRI4T+XVSGUs\/Y5vi5OSkOT09HRQ5N\/dJO\/SaOZ6X\/dnnsHdin\/we69q15DOea9mrfS7nz+eu7215B\/J39dJikQVMtxjJcTvaSSzj7TF9AgQIECBAoG6BRRYwU5P\/8pe\/bH7zm980aadey\/7P33yH7M8+N\/vMbWYt+Uxe1rJX+0y2lxNryefQjClghkrd4ry8ZL\/97W9vccU8T7XPeeZt06rXks\/sfy17tc9kezmxlnwOzVj1BczQjTiPAAECBAgQWI+AAmY9ubZTAgQIEFiPwOJ3qoBZfIptkAABAgQILE9AAXPknL7788fm2z\/9ODj+7h\/\/5cgr9DgCBAiMIOAWBA4soIA5MHDf7X\/8y1UzNPquN0aAAAECBNYuoIBZ+xtg\/wSWKWBXBAgsXEABs\/AE2x4BAgQIEFiigAJmiVm1p+kFrIAAAQIEDiqggDkor5sTIECAAAEChxBQwBxCdfp7WgEBAgQIEFi0gAJm0em1OQIECBAgsEyBwxQwy7SyKwIECBAgQKASAQVMJYmwDAIECBAgQGC4gAJmuJUzCRAgQIAAgUoEFDCVJMIyCBAgML2AFRCYj4ACZj65slICBAgQIEDgJwEFzE8QGgIEphewAgIECAwVUMAMlXIeAQIECBAgUI2AAqaaVFjI9AJWQIAAAQJzEVDAzCVT1kmAAAECBAh8FlDAfKaYvmMFBAgQIECAwDABBcwwJ2cRIECAAAECFQm0CpiKVmUpBAgQIECAAIEtAgqYLTimCBAgQIDAjQJOmERAATMJu4cSIECAAAEC+wgoYPbRcy0BAgSmF7ACAqsUUMCsMu02TYAAAQIE5i2ggJl3\/qyewPQCVkCAAIEJBBQwE6B7JAECBAgQILCfgAJmPz9XTy9gBQQIECCwQgEFzAqTbssECBAgQGDuAgqYfTPoegIECBAgQODoAgqYo5N7IAECBAgQILCvgAJmX0HXEyBAgAABAkcXWGQB8+zZs59BZizRnchYojvumAABAgSWLGBvcxdYXAHTV4xk7M2bN00i\/ZK09DOWSL+MawkQIECAAIG6BRZXwKQYqZvc6ggQINA0DAgQ2E9gcQXMfhyuJkCAAAECBOYgoIAZmKXLy8umxMePH5td49PVp+bq6mpw7Poc1+2eo3XY8ZFn78BS34HyrUo78BM3y9MUMAPT9vz58+bs7Ow6Xr161bx9+3Zj5KV5\/\/597\/y77941Hz58GBzf\/\/BD7322Pf9Yc9v2eaw1HOM59rn5XT+G\/yGeIafLyql8fpnP169fX3+r8s3Kt2vgZ252pylgBqbs\/Py8ubi4uI4XL140T5482RiPHz9uHj161Dv\/zdffNA8fPmwePHgwKHL+tmdNObdtnzeta07z9rn5XZ9THttrldNl5VQ+v8xnvlHle\/Xy5cuBX7n5naaAGZizk5OT5vT09DqePn3a3L9\/f2OkOLl3717\/\/IP7zZ07d5q7d+8Oiq+++kX\/fbY8f9vaxpzbus8K1jfWXu1z87s+lvGx7yOny8qpfH6Zz3yjyvcq366Bn7nZnbaKAib\/ZFL+MelE+k3z73lKP2OJ9P991L8TIECAAAECtQsssoDpK0YylugmJGOJ7rhjAgQIECBAoCNQ0eEiC5iKfC2FAAECBAgQOICAAuYAqG5JgAABAgcRcFMCnwUUMJ8pdAgQIECAAIG5CChg5pIp6yRAYHoBKyBAoBoBBUw1qbAQAgQIECBAYKiAAmaolPMITC9gBQQIECDwk4AC5icIDQECBAgQIDAfAQXMfHI1\/UqtgAABAgQIVCKggKkkEZZBgAABAgQIDBeYUwEzfFfOJECAAAECBBYtoIBZdHptjgABAgQILFNAAbPMvNoVAQIECBBYtIACZtHptTkCBAhML2AFBA4hoIA5hKp7EiBAgAABAgcVUMAclNfNCRCYXsAKCBBYooACZolZtScCBAgQILBwAQXMwhNse9MLWAEBAgQIjC+ggBnf1B0JECBAgACBAwsoYA4MPP3trYAAAQIECCxPQAGzvJzaEQECBAgQWLzAwQuYxQvaIAECBAgQIHB0AQXM0ck9kAABAgQI3CjghBsEFDA3AJkmQIAAAQIE6hNQwNSXEysiQIDA9AJWQKByAQVM5QmyPAIECBAgQODnAgqYn5sYIUBgegErIECAwFYBBcxWHpMECBAgQIBAjQIKmBqzYk3TC1gBAQIECFQtoICpOj0WR4AAAQIECPQJKGD6VKYfswICBAgQIEBgi4ACZguOKQIECBAgQKBOgf4Cps61WhUBAgQIECBA4FpAAXPN4N8IECBAgMD+Au5wPAEFzPGsPYkAAQIECBAYSUABMxKk2xAgQGB6ASsgsB4BBcx6cm2nBAgQIEBgMQKrKWCePXvWJLqZy1iiO+6YAIHbC7iCAAECxxJYRQGTAuXNmzdNIv2Cm37GEumXcS0BAgQIECBQt8AqCpi6U2B14wm4EwECBAisRUABs5ZM2ycBAgQIEFiQwCoKmPIrovyaKP1d8nd5edmU+PjxY9MXQ8Y+XX1qrq6uBseQezpn93ywY+cd8A4s7R0o36q0u3zv5nLNKgqYUrikeEl\/l+Q8f\/68OTs7u45Xr141b9++3Rh5ad6\/f987\/+67d82HDx8Gx\/c\/\/NB7n23PP9bctn0eaw3HeI59bn7Xj+F\/iGfI6bJyKp9f5vP169fX36p8s\/Lt2uWbd+RrdnrcKgqYnWQ6F52fnzcXFxfX8eLFi+bJkycb4\/Hjx82jR49657\/5+pvm4cOHzYMHDwZFzt\/2rCnntu1zynWN\/Wz73Pyuj219rPvJ6bJyKp9f5jPfqPK9evnyZedrtpxDBczAXJ6cnDSnp6fX8fTp0+b+\/fsbI8XJvXv3+ucf3G\/u3LnT3L17d1B89dUv+u+z5fnb1jbm3NZ9VrC+sfZqn5vf9bGMj30fOV1WTvfO50z+vhq6z3yjyvcq366Bn7nZnbaKAqb86ii\/Pkq\/ZCn9jCXSL+NaAgQIECBAoG6BVRQwSUEKlET67chYoj2mT4AAgSMKeBQBAjsIrKaA2cHGJQQIECBAgEClAgqYShNjWQSOJuBBBAgQmKGAAmaGSbNkAgQIECCwdgEFzNrfgOn3bwUECBAgQODWAgqYW5O5gAABAgQIEJhaQAEzdQY8nwABAgQIELi1gALm1mQuIECAAAECBKYWUMBMnQHPJ0CAAAECBG4toIC5NZkLCBAgQGB6AStYu4ACZu1vgP0TIECAAIEZClRRwOT\/iyh2aTdF5hOZTysIECAwpYBnEyAwrUAVBUyboPz\/EnXbnJPipYznWBAgQIAAAQLrFKiugFlnGuyawG0FnE+AAIF1C1RTwOSnKzelwk9fbhIyT4AAAQIE1iFQTQEzpDgZUuSsI23T79IKCBAgQIDAlALVFDAFoRQp3TbzKXLKeI4FAQIECBAgsE6BKgqYFCbhT7spMv8foUeAAAECBAisWaCKAqb8VKXblsSU8RynwEkrCBAgQIAAgVsKLOj0KgqYdlGSYqV93LbOXPtYnwABAgQIEFinQBUFTAqTRElB+okct9tNhU3OEwQIECBQvYAFEhhNoIoCJoVJouwq\/USO220pZjIuCBAgQIAAgfUKVFHAtAuTFCzt43Zqts21z9MnQIBAr4BBAgQWI1BFAZPCJKLdNmOJMt7t51gQIECAAAEC6xOoooBps2\/66Us556b5cp6WQIUClkSAAAECIwlUUcB0i5IctyN7zXFaQYAAAQIECBCoooDppqH8yqi03XnHOwq4jAABAgQILESgigImhUp+wpKI601tzhEECBAgQIDAegWOWcDcqJxCJifd1OYcQYAAAQIECKxXoKoCZr1psHMCBAgQILBJwHifQJUFTPdXSH0LN0aAAAECBAisV6CaAqb9a6P025H05DitIECAAIHjCngagRoFqihgyk9cArSpn7mEQiYKggABAgQIrFugigImKUjhktjUz1yJnCMIEFiLgH0SIEDg5wJVFDDlpyrdNsvNWDcyLggQIECAAIH1ClRRwPTxl6LFT136dIwdU8CzCBAgQKA+gWoKmBQs4Slt+okcJ9LfJzYVQpvG93mWawkQIECAAIHDClRTwHS3WQqL0nbnb3Oce6QISqRfrk0\/Y4n0y3hdrdUQIECAAAECXYHqCpgUEokUFe3IWHfxuxznnrtc5xoCBAgQIECgHoEbC5gpltpXZGRsnyIm1yam2I9nEiBAgAABAuMKVFXApMBIobJpi5nLOZvmt43n2sSu12+7tzkCBAgQINARcHhggaoKmAPvda\/bX15eNiU+fvzY7Bqfrj41V1dXg2PX57hu9xyxY+cd8A7M+R0o36q0e334Kr+4ugImPyFpR9cvP0Xpjh3j+Pnz583Z2dl1vHr1qnn79u3GyEvz\/v373vl3371rPnz4MDi+\/+GH3vtse\/6x5rbt81hrOMZz7HPzu34M\/0M8YxU5\/evfUfa5rHd3aD5fv359\/a3KNyvfrmN8I6d4RnUFTAqUdmwrZo4Jdn5+3lxcXFzHixcvmidPnmyMx48fN48ePeqd\/+brb5qHDx82Dx48GBQ5f9uzppzbts8p1zX2s+1z87s+tvWx7ieny8qpfH6Zj6J5GgAAEABJREFUz3yjyvfq5cuXx\/xUHvVZVRUwKVxSsLQFMlaiO9c+b1s\/1+faRPrl3PQzlki\/jPe1Jycnzenp6XU8ffq0uX\/\/\/sZIcXLv3r3++Qf3mzt37jR3794dFF999Yv++2x5\/ra1jTm3dZ8VrG+svdrn5nd9i3G1723WLKfLyql8fpnPfKPK9yrfrr5v2hLGqipgAppCIgVFIsdjRe6b6N4vY4nuuGMCBAgQIECgXoHqCphQpaBIpIhpR8YyLwjcKOAEAgQIEFi0QJUFTBFPwdKOMq4lQIAAAQIE1i1QdQGT1OQnMGlnFpZLgAABAgQIHFCgmgImhUqivddynLYd7XP0CRAgQIAAgaUIDN9HNQVMlpxfF6VQST9tjtNPWyLHggABAgQIEFi3QFUFTFKRQqVdvGRMECBAgACBYwh4xnwEqihgUrAUsvRLEVPGtAQIECBAgACBtkAVBUwKlkQpXrLAcpx+xkvkWBAgQGCZAnZFgMBQgSoKmLLYdtGSsRyXNv0SGRMECBAgQIDAegWqKmCShhQpaRP5qUv7OGOCAIHDCbgzAQIE5iJQVQGTgqXApa94KRpaAgQIECBAoC1QRQGTYiWRhaVNtPs5bkfmxBIF7IkAAQIECAwTqKKAyU9aElly2kT6ifS7kXFBgAABAgQIrFegigKmj78ULeUnL33njD3mfgQIECBAgMA8BKoqYFK0dNkyluiOOyZAgAABAgSqEJhkEVUVMJMIeCgBAgQIECAwO4EqC5jya6O0sxO1YAIECBA4roCnrVKgygImmcivjRLpCwIECBAgQIBAW6CKAiY\/aWlHFtg+7vYzLwgQIFCJgGUQIDCBQBUFTPZdftqyrS1zOV8QIECAAAEC6xWopoAZmgJFzFAp561GwEYJECCwQoHqCpj8umiFebBlAgQIECBA4BYCVRUw+elK4hbrd+r0AlZAgAABAgSOLlBVAXP03XsgAQIECBAgMEuBagqY\/OqoRCTT77YZS2T8c+gQIECAAAECqxOoooDJr43akSy0j7v9zAsCBAgQIEBgd4G5X1lFAdOHmJ+0JPrmjBEgQIAAAQLrFqiygGn\/xGXd6bF7AgQILFXAvgjsJ1BlAbPfllxNgAABAgQILF1AAbP0DNsfAQK9AgYJEJi3gAJm3vmzegIECBAgsEoBBcwq027T0wtYAQECBAjsI6CA2UfPtQQIECBAgMAkAgqYSdinf6gVECBAgACBOQsoYOacPWsnQIAAAQIrFZiogFmptm0TIECAAAECowisqoDp+1\/2zVhiFE03IUCAAAEChxRw788Cqylg+oqUjJX\/1d\/0P6voECBAgAABAlULrKaAqToLFkeAAIF5CFglgWoEFDDVpMJCCBAgQIAAgaECqyhg8uuh\/KpoKIrzCBCoVMCyCBAg8JPAKgqYn\/a6V3N5edmU+PjxY7NrfLr61FxdXQ2OXZ\/jut1zxI6dd8A7MOd3oHyr0u714av84tUUMPkpTHJR2vRvE8+fP2\/Ozs6u49WrV83bt283Rl6a9+\/f986\/++5d8+HDh8Hx\/Q8\/9N5n2\/OPNbdtn8dawzGe09pntbkYw2Et+4zVWvZqn5v\/ns57MLcYms\/Xr19ff6vyzcq36zbfujmdu4oCJr8+SiQxpU3\/NnF+ft5cXFxcx4sXL5onT55sjMePHzePHj3qnf\/m62+ahw8fNg8ePBgUOX\/bs6ac27bPKdc19rPtc\/O7Prb1se4np8vKqXx+mc98o8r36uXLl7f51M3q3FUUMJsykmImP5FJpL\/pvIyfnJw0p6en1\/H06dPm\/v37GyPFyb179\/rnH9xv7ty509y9e3dQfPXVL\/7jPlueuW09h5rbus\/K1rqPgX1uftf3cZ3yWjldVk7l88t85htVvlf5duUbtsRYVQHTV6RkLLHE5NoTAQIECBBYqsBtCpilGtgXAQIECBAgMDMBBczMEma5BAgQIDA3Aes9hIAC5hCq7kmAAAECBAgcVEABc1BeNydAgMD0AlZAYIkCCpglZtWeCBAgQIDAwgUUMAtPsO0RmF7ACggQIDC+gAJmfFN3JECAAAECBA4soIA5MLDbTy9gBQQIECCwPAEFzPJyakcECBAgQGDxAgqYg6fYAwgQIECAAIGxBRQwY4u6HwECBAgQILC\/wA13UMDcAGSaAAECBAgQqE9AAVNfTqyIAAECBKYXsILKBRQwlSfI8ggQIECAAIGfCyhgfm5ihAABAtMLWAEBAlsFFDBbeUwSIECAAAECNQooYGrMijURmF7ACggQIFC1gAKm6vRYHAECBAgQINAnoIDpUzE2vYAVECBAgACBLQIKmC04pggQIECAAIE6BRQw\/XkxSoAAAQIECFQsoICpODmWRoAAAQIE5iVwvNUqYI5n7UkECBAgQIDASAIKmJEg3YYAAQIEphewgvUIKGDWk2s7JUCAAAECixFQwCwmlTZCgMD0AlZAgMCxBBQwx5L2HAIECBAgQGA0AQXMaJRuRGB6ASsgQIDAWgQUMGvJtH0SIECAAIEFCShgFpTM6bdiBQQIECBA4DgCCpjjOHsKAQIECBAgMKLAogqYEV3cigABAgQIEKhYQAFTcXIsjQABAgQIHEFglo9QwMwybRZNgAABAgTWLaCAWXf+7Z4AAQLTC1gBgR0EFDA7oLmEAAECBAgQmFZgNQXMs2fPmkSXO2OJ7rhjAgRWI2CjBAjMUGAVBUwKlDdv3jSJ9Eue0s9YIv0yriVAgAABAgTqFlhFAVN3Cqxu9QIACBAgQODWAqsoYPITllvLuIAAAQIECBCoVmAVBUy1+nUszCoIECBAgMDsBFZVwOS\/57LrT2MuLy+bEh8\/fmx2jU9Xn5qrq6vBsetzXLd7jtix8w54B+b8DpRvVdrZVSW3WPD0BcwtFrvPqfsUL3nu8+fPm7Ozs+t49epV8\/bt242Rl+b9+\/e98+++e9d8+PBhcHz\/ww+999n2\/GPNbdvnsdZwjOfY5+Z3\/Rj+h3iGnC4rp\/L5ZT5fv359\/a3KNyvfrnzDlhirKGD2LV6S+PPz8+bi4uI6Xrx40Tx58mRjPH78uHn06FHv\/Ddff9M8fPiwefDgwaDI+dueNeXctn1Oua6xn22fm9\/1sa2PdT85XVZO15rPTX9e8o0q36uXL1\/mE7bIWEUBk8yliCmR40R+nVTG0s\/Ypjg5OWlOT0+v4+nTp839+\/c3RoqTe\/fu9c8\/uN\/cuXOnuXv37qD46qtf9N9ny\/O3rW3Mua37rGB9Y+3VPje\/62MZH\/s+crqsnMrnl\/nMN6p8r\/Lt2vRdm\/v4KgqYFCftaCetjLfH9AkQIEDgJgHzBKYVWEUBMy2xpxMgQIAAAQJjCyhgxhZ1PwIEjiLgIQQIrFtAAbPu\/Ns9AQIECBCYpYACZpZps+jpBayAAAECBKYUUMBMqe\/ZBAgQIECAwE4CCpid2Ka\/yAoIECBAgMCaBRQwa86+vRMgQIAAgZkK7FjAzHS3lk2AAAECBAgsQkABs4g02gQBAgQIzELAIkcTUMCMRulGBAgQIECAwLEEFDDHkvYcAgQITC9gBQQWI6CAWUwqbYQAAQIECKxHQAGznlzbKYHpBayAAAECIwkoYEaCdBsCBAgQIEDgeAIKmONZ7\/Skd3\/+1+aPf\/+XQfF3\/\/gvOz1jRRfZKgECBAgsREABU3kiU5T86R\/+uRkSf\/zreZVvx\/IIECBAgMAoAgqYURgH3sRpBAgQIECAwCgCCphRGN2EAAECBAgQOJRA330VMH0qxggQIECAAIGqBRQwVafH4ggQIEBgegErqFFAAVNjVqyJAAECBAgQ2CqggNnKY5IAAQLTC1gBAQI\/F1DA\/NzECAECBAgQIFC5gAKm8gRZHoHpBayAAAEC9QkoYOrLiRURIECAAAECNwgoYG4AMj29gBUQIECAAIGugAKmK+KYAAECBAgQqF5AAXNjipxAgAABAgQI1CaggKktI9ZDgAABAgSWIHDgPShgDgzs9gQIECBAgMD4AgqY8U3dkQABAgSmF7CChQsoYBaeYNsjQIAAAQJLFFDALCirP\/7lqrlNLGjrtkKgPgErIkDgoAIKmIPyHv\/m3\/7px2Zo\/PHv\/3L8BXoiAQIECBAYQUABMwKiWxCoUMCSCBAgsGgBBcyi02tzBAgQIEBgmQKrL2CePXvWJJaZ3gl35dEECBAgQOCAAqsuYFK4vHnzpkmkP5bz+\/fvm9\/\/\/vdN2rHuWeN9sj\/7rDEzu61pLfmMzlr2ap\/J9nJiLfkcmrGlFjBD93+Q8\/KSffvttwe5d003tc+asrH\/WtaSz0itZa\/2mWwvJ9aSz6EZU8AMlVrgeT\/+86fm3Z8\/Do4FEtgSAQIEjiKQ\/4mLefx9exSOUR6igBnIeHl52QyNcsu+8\/\/p\/3\/X1BJ\/\/J\/\/r\/n2f\/yfwfG\/\/+8\/fGGwbZ99e5\/rmH0Of\/fnkmM5XVZO55DP\/\/XXvz9v8\/ftH\/7693P3z9Mu+yzXLLFVwNyQ1V\/96lfNyclJ8\/z58+bs7GxQ5NzcNm33mr\/9L\/+p+e\/\/7W9nGVl7ez\/Z36Z9ts+be98+h733c8qznNab013eoznk89f\/9T\/f6u\/9nN+12GWfuSbfsHzL8vf1kkIBc0M2k\/Tz8\/Pm4uJCMPAOeAe8A96B2b0D+Ybd8Kmb5bQCZkDaUsScnp42goF3YOnvgP15x5f3DuQbNuBTN7tTVl3AlH98Ov8Idfqzy54FEyBAgACBlQqsuoBJzlO4JNIXBKYW8HwCBAgQGCaw+gJmGJOzCBAgQIAAgZoEFDAHykZ+LZU40O0PdNvb3Tb7a8ftrp7H2dlfd6UZS3TH53zc3U+O2zHnvZW1l\/2U49JuGi\/zc2v79lPGSju3PfWtd9NeNo333WMOY337KWOlncM+DrFGBcwBVPNS5ddSifQP8Ihqbpk9lqhmUSMtpC93GSv7TX+kR016m037KPtMO+kCR3h49ph9JNIvt0w\/Y4n0y\/hc2+whe0mk395Hxkq0x+fYz97KXtIve0i\/b7zMz63dtp+yz7Rz29dY662qgBlrU+5DYAyBtfzFsJZ9jvFOuAcBAvUIKGDqycUsV5L\/hJCY5eIteqtA8prYetJMJtdSpG3bZ3KZmEnKti5z2z63XjizyW37TC4TP21plY0CZpVpH2\/T+QOWWPsfpPFE67lT8pqQ23pyss9KksvEUvKZfSSyp31car82e0x095njROZq38Oh1qeAOZTsCu6bPzwr2OYqt7jU3OYv+6Xurf2idvd58D23H36kfvaUyF6P9MhJHpM9Jtr7zPEki6nsoQqYyhIyp+W0\/0DNad3WerPAEnObPa3hL\/6+fWbs5qzP54yl7WeT\/KZ9bhrfdJ+ljitglppZ+yKwHoEbd5q\/8NdavNyI4wQCMxVQwBwgcfmLMn9hJtI\/wCOquGX2lj0m0q9iUQdeRPaZ\/SbSP\/DjJrt99pY9JtKfbCEjPjh7KVFum72VsfTL+Jzbsp+0ZR\/ZW44T6bZQXs0AAAULSURBVJfxubbZQ\/aSSL\/sI\/2MJdIv43Nts4fsJZF+2Uf6GUukX8bX1ipgDpTxvFSJA92+mttmj4lqFjTyQvr2lrHE50ctoNO3n4wlFrC9JvtoR3tPZbw9Ntd+2Utp2\/voG2vPz62\/aT+bxue2v7LeTfvZNF6uW0OrgFlDlu2RAAECBAgsTEABM\/+E2gEBAgQIEFidgAJmdSm3YQIECBAgMH+B\/QuY+RvYAYGqBfJf1BuywO553eNN99h03qbx3KdvLmPtyHndyHx3rO946Hl915ax3OM2Ua67bZtndK\/pG+ue45gAgf0EFDD7+bmawCwEyge1tJsWnfkSfee059Iv56Rf\/kuFact42syV6DvOWDtybvce7fluP+eXaM+Ve6QtkfnSL20ZS9uOcs\/StufSb4+3+5lLlLHSZkwQaAvo7yeggNnPz9UEjiZQPoR97ZiLaH\/Yu\/dtz6Wf+awn\/bTt4\/QTmUu0+zlOZKxErk\/kOG0i\/U2R+UTuUyLH7fMzXsbabbufc9rXpJ\/5Mp42kbFE5hMZS1uiHOec9EtkPv20ggCB8QQUMONZuhOBgwrkI7gpdnlwPrSJXJs2sa2fub7ImjKeNvdIm+N2ZDzHaRPpdyPXJTKeNpF+N3J9IvOJ9nyOM9cdax+3+zm\/fZx+ru8b7461z8tcjnP9fMJKCcxbQAEz7\/xZ\/coE8pHsxhCCfGBzXmnTT5TjtN1oz6dfIs9Pv7TpJ3Kce6TNcTcyVyLnlGifl7Gc0x7r9jOf6I5vOs49y1yuS5Tj9lwZ29bm2nJN+u1zc5y50rbn9AkQGF9AATO+qTsSOKhAPpAlxnpQPrzduOneWUOuyXlpc5x+2hynn0g\/Y+kncpw2Y4n0t0U5f9s5m+ZybfsZOU6U8zPXPk4\/Y2X+prZ7\/m2uvene5gkQ2C6ggNnuY5bA4gTy0c2m2h\/b9LuRcxIZT5vIte3j9DNW5tJPlOO07chcrmmPlX7m0k9bIsc5P8fp3zZybbmm9NMmuuPluLR5Zvu8Ml7azKefth0ZK5Hxbfco52kJELi9gALm9mauWISATbQF8qHtRnt+W798oNOWyPnpt9vcv4xlvBtlLm2J7jm3Oc7zupHru2PlOHO3iawx56dNlH5pc9\/0BQEChxFQwBzG1V0JHEwgH8YSYz0kH+Bu9N075\/SN3zSW9bavbfdvunbX+TyjHe37tMdLvz2\/qd\/dx6bzjBMgcHgBBczhjXufYJDALgLlY9tuN90n5+SD257PccbbYzX1s7assb2mHGe8Pbap33duxhLlHmlznOjepz2Xfns+53fHcpzxRPrl\/HKcsfTLuJYAgfEEFDDjWboTgckENn0kywc084kcD1lkzh1yXvucXFOiPZ5+nlvmum3m29E9N8ft+Xa\/e6\/2uWUuY4n2dTlOlHPSlvmMJ8px5hLtscxlLJHxRPplPMfpJ9IvczkWBAjsJfD5YgXMZwodAnUK5AN408pyTqLvvIyX2DTfHd92fs7NfNoSOe5GmSttd74cl\/l2W+bStse7\/cy3oz1fxrtj3eO+8\/rOaY+l370ux2U8bTvKXHtMnwCB\/QQUMPv5uZoAAQIE1iRgr9UIKGCqSYWFECBAgAABAkMFFDBDpZxHgACB6QWsgACBnwQUMD9BaAgQIECAAIH5CChg5pMrKyUwvYAVECBAoBIBBUwlibAMAgQIECBAYLiAAma4lTOnF7ACAgQIECBwLfBvAAAA\/\/9pJP2JAAAABklEQVQDAHAOvfwyo4g6AAAAAElFTkSuQmCC","height":337,"width":560}}
+%---
+%[output:6d641660]
+%   data: {"dataType":"image","outputData":{"dataUri":"data:image\/png;base64,iVBORw0KGgoAAAANSUhEUgAAAjAAAAFRCAYAAABqsZcNAAAQAElEQVR4AeydC5weVXnG34nRbIRAQEIIctkkWg2IJYWwS1cCiIpAkTslEWSBEm5yEwpYQQNEW4iIIImVigYviVxECiqgVqAGRAETpRQtZIlkkeUiiYoaaard\/4SzzPdlZr\/Z3e8y58zDj5OZOXNm5rz\/M\/vNM+e8551Rf9F\/IiACIiACIiACIuAZgVGm\/0RABERABERABIZIQMVbTUACptUtoOuLgAiIgAiIgAgMmYAEzJCR6QAREAERaD0B1UAEyk5AAqbsd4DsFwEREAEREAEPCUjAeNhoqrIItJ6AaiACIiACrSUgAdNa\/rq6CIiACIiACIjAMAhIwAwDmg5pPQHVQAREQAREoNwEJGDK3f6yXgREQAREQAS8JCABM6xm00EiIAIiIAIiIAKtJCAB00r6urYIiIAIiIAIlIlAHW2VgKkjTJ1KBERABERABESgOQQkYJrDWVcRAREQARFoPQHVICACEjABNaZMEQEREAEREIGyEJCAKUtLy04REIHWE1ANREAE6kZAAqZuKHUiERABERABERCBZhGQgGkWaV1HBFpPQDUQAREQgWAISMAE05QyRAREQAREQATKQ0ACpjxt3XpLVQMREAEREAERqBMBCZg6gdRpREAEREAEREAEmkegTAKmeVR1JREQAREQAREQgYYSkIDpxztlyhRzqX9T\/4uACIiACIiACAwQKOZK6QUMwqWnp8dcKmYzqVYiIAIiIAIiIAJJAqUXMMBAxJBYVxIBERABESgWAdVGBNIISMD0U3G9L1kipre315Jp3bp1piQGugd0D+ge0D3gwz3Q\/5gL8n8JmBrNinD5x3\/8R5s5c+ZAmjdvnq1atSq49OSTT9qjjz5qLEO0bzCbsFm2PxncPT1Ym7MvX7uH97cu28v1W7d69eoaTzo\/d0vA1Gg3BMyPfvQjmz9\/vi1evDhO3d3dNmnSpODSFltsYWPGjAnOrjxtJdvV7nnuk5DK6J4vzz0\/bty4Gk86P3eXXsAwfMTQEYn1rGbs6Oiwzs7OOLW3t1tbW1twaezYsbGACdG2WjYV2fZadR\/pftk+Jri\/5Tz3hNq9PO0+evTorEeb1\/mlFzC0HsKFxLqSCIiACIiACIhA8QlIwBS\/jVpcQ11eBERABERABIpHQAKmeG2iGomACIiACIiACNQgUHgBU6P+2i0CIiACIiACIlBCAhIwJWx0mSwCIiACIhA8geANlIAJvolloAiIgAiIgAiER0ACJrw2lUUiIAIi0HoCqoEINJiABEyDAev0IiACIiACIiAC9ScgAVN\/pjqjCIhA6wmoBiIgAoETkIAJvIFlngiIgAiIgAiESEACJsRWlU2tJ6AaiIAIiIAINJSABExD8erkIiACIiACIiACjSAgAdMIqq0\/p2ogAiIgAiIgAkETkIAJunllnAiIgAiIgAiESaAxAiZMVrJKBERABERABESgIAQkYArSEKqGCIiACIhA4wksfWKN3bTseXv46bWNv9gwrqBD8hOQgMnPSiVFQAREQAQ8JnDZXU\/a+xYuszNvesLm3NJnh3zuEY+tUdUlYHQPiIAIiIAIvEIg3AU9L5fdtbLCwPtWrDHyKzK14Q0BCRhvmkoVFQEREAERGC6B+1asTj00Kz+1sDILRUACplDNocqIQLkJyHoRaBSBrqmbpZ46Kz+1sDILRUACplDNocqIgAiIgAg0gsA73jTeuqaOrzj1rBlbGfkVmdrwhoAEjDdNpYo2noCuIAIiEDKB20+bbssv3N3O2Wcbu\/bQreyqI95s+s9fAqUXMFOmTLFk8rcpVXMREAEREIFaBLbbvK1fwGxru7yxrVZR7S84gdILGNqnp6fHXGK7VUnXFQEREAEREAERyEdAAqafk+uB6V\/V\/yIgAiIgAiIgAh4QSAgYD2rboCq63heETNYlent7zaV169aZkhjoHtA9oHtA94AP90DWc833\/NILGMRLnkacPXu2zZw5M07z5s2zVatWBZcQaH19fcHZlaetZLvaPc99ElKZstzztz7wuC38zmPG0rVf3W0v+PNg9er0GDh5nn1FLlN6ATNYr0uy4ebPn2+LFy+OU3d3t02aNCm4NHHiRJswYUJwduVpK9muds9zn4RUpgz3\/Jd+tjb+ZMDc770QL0+97YX4960Mtifv1XHjxiUfZ8Gsl17A0AODiCGxntWyHR0d1tnZGaf29nZra2sLLo0dO9bGjBkTnF152kq2q93z3CcFLTOsv9nQ7\/mHetfaVff2Vfyk\/+iXLxn5odtefZ+OHj26gkMoG6UXMDQkwoXEupIIiIAIiID\/BLI+EZCV77\/F5bNAAqZ8bS6LRaC+BHQ2ESgggS59OqCArVLfKknA1JenziYCIiACIlAAAnwioEufDihASzSuChIwjWOrMzeHgK4iAiIgAqkE3KcDzt+33W47dbotmDUttZwy\/SQgAeNnu6nWIiACIiACOQjw6YDz952sjzbmYOVbEQmYkbaYjhcBERABERABEWg6AQmYpiPXBUVABERABERABEZKQAJmpAR1vAiIgAh4QmDpE2tsyYN9xtKTKquaIpBJQAImE412iIAIiEA4BC6760l738JldtqSx+LlIZ97JBzjhmWJDvKdgASM7y2o+ouACIhADQL0uFx218qKUkSlffjptRV52hABnwhIwPjUWqqrCIhAMASaaUhW9FnC6jezHrqWCNSTgARMPWnqXCIgAiJQQAJdGVFpd92mrYC1VZVEIB8BCZh8nFRKBAIjIHPKRCAtKu0hO423Xd4oAVOm+yA0WyVgQmtR2SMCIiACKQQUlTYFirK8JiAB43Xz+Vt51VwERKD5BBSVtvnMdcXGEZCAaRxbnVkEREAEREAERKBBBEoqYBpEU6cVAREQAREoPIEHVr5ktz\/2kgL6Fb6lBq+gBMzgfLRXBERABEQgIAIE9Dv02kds7vdeMJYHLlgWkHVNMKVAl5CAKVBjNLsqSxVWvNnIdT0REIEWEuA3rzqg330r1qgnpoVtMpJLS8CMhJ7Hx\/IWkgwrrrcQjxtTVReB8hAYkaVZAf2y8kd0MR3ccAISMA1HXLwLZL+FrC5eZVUjERABEagTgayAfln5dbqsTtMgAhIwDQJb5NNmvW3QlVrkeqtuItByAqqA1wTSAvrNmrGVke+1YSWtvARMouGnTJmS2Ap3Netto2vq+HCNlmUiIAIi0E+AgH4PnDvd5uw23m6Zs5MtmDWtP1f\/+0hglI+VbkSdyyJeYMfbRrVYWf8Wshm7lYpLQDUTARGoAwEC+p3UMV49L3Vg2cpTSMD000e89PT09K+V53\/eQpZfuLudv2+73XbqdL2FlKfpZakIiIAIBEFgVBBWjMCIvOKlt7fXXFq3bp2FkLbeZLSds8+21tm+cT57ArE7hLaTDWH8Daod1Y7NuAdG8Igs9KGlFzC0DiKG5NZZVqfZs2fbzJkz4zRv3jxbtWpVcAmB1tfXF5xdedpKtqvd89wnIZVx9\/ytDzxuC7\/zmLEMyb7BbHG2D1YmpH2rV4c5w9QnAVOtKeqyzdCRS5yQdZbVaf78+bZ48eI4dXd326RJk4JLEydOtAkTJgRnV562ku1q9zz3SUhluOdv6XmtnXrbC3FU2jm39MXrIdmYZQu2l+m3bty4cdWPtCC2Sy9g8rZiR0eHdXZ2xqm9vd3a2tqCS2PHjrUxY8YEZ1eetpLtavc890lIZR79dWTX\/\/SPFT+BP\/rlS\/ZQ79rgfwPK9vc+evToinYOZUMCJtGSWb0viSJaFQEREIEgCGTHgwpzuCGIRpMRFQQkYCpwaKMWAaL4LnmwT98OqQVK+0Wg4AQ6tk8fVuiaWv9wCgVHoep5SkACxtOGa0W19f2kVlDXNUWgMQSYfbjLG9sqTr4+HpQCWlZA0UZhCUjAFLZpilUxel70FdditYlqk5eAymURuPbQreyhC2YoHlQWIOUXmoAETKGbp\/6VQ4gMZwhI4+X1bwudUQSKQICotOfvO1lRaYvQGKrDkAhIwAwJl9+Faw0BPbDyJbv9sZdS\/VuyxsWz8v0mVd\/a62wiIAIiIAL1JyABU3+mhTwjPS+DDQEhbg699pE4HgTLAxcsq7Aj+\/tJGi+vAKUNERABERCBphCQgGkK5lZeZP21lzz4zPqVqn8ZGqolbtwh+n6SI6GlCIRFgN+A4Qwth0VB1vhGQALGtxYbRn3dj1PaoQwBIWLS9qXla7w8jZTyRMBfAvS+vm\/hMjttyWPGsrr31V\/LVPPQCTRcwIQO0Af70oQI9XZTJhExbFenrPzqctoWARHwk8DDT6+1K\/6jt6Ly961Yk+oHV1FIGyJQAAISMAVohEZXIUuIzJoxKb60\/FtiDPpHBEpHgM8GpBmd9dKTVlZ5DSOgE9cgIAFTA1AIu9MEStfU8RXTJvFveeDc6TZnt\/F2y5ydbMGsaSGYLhtEQAQGIbDrNpWB7FzRLkXjdSi0LDCBUQWum6pWRwIIlFkztho4I93E1WPd+Lec1FEpbAYO0IoIiEBwBIjE27H9xhV28TvBS49V5GpDBIpHQAKmeG3SkBqlOfIiYshvyAV1UhEQAS8I8HKz\/MLdFY3Xi9ZSJZMERiU3tB4ugawx7az8cEnIMk8IqJpNJEDvq6LxNhG4LlUXAhIwdcFY\/JNkjWln5RffItVQBERABESgzAQkYErS+oxpd02tjJqrse5BGl+7REAEREAECk1AAqbQzVPfymmsu748dTYREAEREIHWEZCAaR37wa7csH0a624Y2qBPjLO3Qs0H3cQyTgS8IyAB412TqcIi0FwCCjXfXN66mgiIQD4C6QIm37EqVRICevsuSUOnmEnbX3bXyoo9mn5fgUMbIiACLSIgAdMi8L5cVm\/fvrRUej0RICMZ+smaZp+Vn14L5YpAeQjI0uYRkIDpZz1lyhQj9a\/q\/wQBHn56+04A8Wy1HuKzKyOkfFa+Z4hUXREQAY8JlF7AIFx6enqMxLrHbVn3qme9ZWfl170COuGwCdRLfGr6\/bCboEUH6rIiUB4CXgoYhIZLI20qhMtIzxHq8Vlv2Vn5oXLw0a4skZmVP5iNmn4\/GB3tEwERaBUB7wQMwgXR4RLb9YDHeThn1rl6e3vNpXXr1lkZUmf7xtZVFfzuiOlbGPllsN9nGzu2H5d6K5M\/HLu23mS0nbPPtjXbfjjn1jHl+D1RO7eunVN\/DALI9E7ANIo54gURk3X+2bNn28yZM+M0b948W7VqVXAJgdbX11dh19X7j7fbj93G5uw23q49dCu74B0bV+wPhUOa7T7btv2Y39kub2yruJ0PnLaxkV9tV2i2V9s32LZsr\/x7H4xVSPvK1u6rV6+u+C0IZaP0AmYw0ZJs5Pnz59vixYvj1N3dbZMmTQouTZw40SZMmLCBXbu8ZVube\/A0+7tdJ2+wr1gcht8mWbb7bB9DPw9dMMPO37fdbjt1un3umJ1S2y9E2\/O2m2zf8O89Lzufy5Wt3ceNS++RZ1X9fQAAEABJREFUTT7jfFz3UsAgOlwCult3S\/LyJtfzwrGsZx3X0dFhnZ2dcWpvb7e2trbg0tixY23MmDHB2ZWnrUK1fcqWG\/cLmMmGM24Wh1Btz7I3mS\/b9feevB9CXR89enTWo83rfO8EDCKjVhpqi7jzDfW46vLaFgEREAEREAERaA4B7wRMc7DoKiIgAiIgAiIgAk0iMKzLeC1gGPaptjotr7qMtkVABERABERABPwm4LWAAT2CheTWGQ5y2+QpiYAIiIAIiMCgBLTTSwLeCxgEi5fkVWkREAEREAEREIFhE\/BewAzbch0oAiIgAsUgoFqIgAgMg4DXAobeFzdclFySPwwWOmSIBPjezpIH+4zlEA9VcREQAREQAREYEQGvBQyWI1aqE\/lKjSVQjy8dN7aGOntuAiooAiIgAh4S8F7A0POSTB62gXdVpsflsrtWVtT7vhVr1BNTQUQbIiACIiACjSTgtYBBuFT3vpDXSGA+nhvBUc+hnqwvGmfl12Cm3U0kUO97oYlV16VEQAREoIKA1wKmwhJtpBJoxFBP19TNUq+VlZ9aWJlNJ9CIe6HpRuiCIiACIvAKAQmYV0CEuOBtuxFDPXxXp2vq+Apks2ZsFX9vpyJTG4Uh0Kh7oTAGqiIiIAKlI+C1gGH4iCGjZCKvdK2YYXDWkE5WfsZpUrP50vHyC3c396XjBbOmpZZTZjEIZLV5Vn4xaq1aiIAIFJlAq+s2qtUVGOn1ESzJNNLzhXR8V4OHerbbvK1fwExWz4sHN02j7wUPEKiKIiACgRHwXsBUtwe9MdV5Zd3WUE9ZW35Du3UvbMhEOb4TUP3LTiA4AVP2Bq22X0M91UTKu617obxtL8tFIEQCEjAhtmqVTRrqqQJS4k3dC\/VrfJ1JBESgtQS8EzAMEQ2WWotTVxcBERABERABEWgGAe8ETNJhN2u9GeB0DRFoLQFdXQREQATKTcA7AVPu5pL1IiACIiACIiACEAhCwFQPKWGYUmMJ6OwiIAIiIAIi0EoC3gqYpGgBYHI4iW0lERABERABERCBcAl4J2DWC5cpVk\/B4s4ZbjPns+yBlS\/Z7Y+9ZISdz3eESomACIiACIhAawh4J2DqjQnx4sQQ6\/U+f7PPh\/hY8mDfkEUIH\/o79NpHbO73XjCWBy5Y1uyq63oiIAIiIAKNJhDQ+b0TMEmxgeAgBdQewzJl6RNrDNGCCHnfwmV22pLHjGVeEcLxjfjo47CM0UEiIAIiIAIikIOAdwLG2eSEDEvyEDIusZ03ueNrle\/t7TWX1q1bZ0VJSdGSJkLu+fkLNeua9UG\/e3\/xfM1ji8JB9SjOPam2UFsMcg\/oN6UFz49azzdf93srYJLAESHJlNyXdx3xwzmyys+ePdtmzpwZp3nz5tmqVatanm594HGrFi3V9b9zee16rl69pvqwePt3v3up5TY2izPitK+vrzT2JrnKdrV78n4ow3rZ7vnVq1fHv+mh\/ROEgBlpo9QSL5x\/\/vz5tnjx4jh1d3fbpEmTWp5+8ZvRVG3Q9N6dt61ZT8qknYT8ItjZjDpMnDjRJkyYUJNVM+rS7GuUyvaqv1vZrnu+2X9vrbjeuHHj0n7ivc+TgHmlCRExpFc2N1h0dHRYZ2dnnNrb262tra3lac+3TNignsmMWTO2sr3eukXNelKma+r45KGW59iHetfaNx5ZYyyLwGMkdRg7dqyNGTOmJquRXKOox8p2tXtR781G1ats9\/zo0bVfdiseAJ5sSMD0NxRDRy71b3rz\/zveNN7ShMf5+7bbbadOtwWzpuW2hS8VP3DudJuz23i7Zc5Oqcfi7IuzMMuk781QHIZzVyjMgrJKBERABESgTgRG1ek8Ok2LCCA8ll+4uyVFy\/n7TjbEzVCrtN3mbXZSx\/jUY6sFS7XvzX0r1uSeuo0AckJoqHVUeREQAREQARGAwCj+UfKbAMIjl2gZppkIjmrBknaqrNlMybLVQijvVO\/kObQuAiIgAiIgAhIwugdqEsgjTDhJ19TNWGSmNCE0lJ6bzBNrhwiIgAiIQOkINFPAlA5uKAbXEibYidNvrWGrLCGUlc95lURABERABEQgjYAETBoV5Q0QoNdk1eq1xjDVQGb\/CoKl2vemP3vQ\/7OEUFb+oCfTThEQAREoDQEZmkZAAiaNSknyECeDOdMm\/VWeenG9iDl\/31dnOCFqzh+CwzA9NF1V07XZRiBRl5Jgl5kiIAIiIAJ1ICABUweIPp4iKU7SpkEjKKoddxExXVM3S52llJdBctZUV7+YwQdmqN9uynstlRMBEagPAZ1FBIpIQAKmiK3S4DqliROExNInXg03neWXkpU\/lCrTc9PVL4S4ZvI4tqlbMk\/rIiACIiACIpBGQAImjUrgeVkiBAHhTEdguPXkMis\/WSbPenYdXhVRec6jMmUgIBtFQAREYEMCEjAbMgk+J0uEdPUP6Tjj0\/xVcNwl35UZybKrvwcm7fis\/LSyyhMBERABESgvAQmYANqeYZfBnHGrTUSEdCXECvvXi5PKOC5Jf5WhfpqAcw6WsutQ+U2mwc7RrH26jgiIgAiIQPEISMAUr02GVKNazrhZJ8srTvBXGcpMo6GIqbx1yLJB+SIgAiIgAuUlIAFT+LbPriBioXqmEH4s5Gcf9eqeoYqTV49MXxuOmKp3HdJrplwREAEREIHQCEjAeNyiSx58JrX2WQ6yqYXrlIloGomYqlM1RnSah59eazDFlhGdSAeLgAiIgAg0nEBNAdPwGugCwyJAbwd+L2kHd2U4yKaVrVdelmjKyq\/Xdet1nqvufcbm3NJnZ970hKXFxanXdXQeERABERCB+hCQgKkPx6aehR6C6t4OV4H1zrjNd4TNEk1Z+a6+RVim8RzKUFwRbFAdREAECkdAFWowAQmYBgNuxOmzejUQLwtmTWvEJWue0+dZRVk8s\/JrwlABERABERCBhhOQgGk44vpfIKtXY9aMSfW\/2BDO6OusoiyeWflDQKKiItA6ArqyCAROQALGwwYerLeD4RB8Y1i2wjQfZxUNxrMVDHVNERABERCB2gQkYGozKmSJtN4OHHtxQB3JxxGTM3HqIYQQUvU4T6Mb4aYTptntx25j5+yzjdU7aF+j617Q86taIiACItBQAhIwDcXb2JMnezsQCtWOvUN1RK2eiTMSIYTl9RBUnKdZaetNRttQgvY1q166jgiIgAiIwIYEJGD6mUyZMqX\/X7\/\/z3I4zcqvtjZNALkyQxVCHJd2vuGch3MNK+kgERABERCBoAmUXsCEIF64Q7McTrPyOSaZagmdWvuT52I9q3xWPscoiYAIiIAIiEBeAqUXMD09PXlZDaVc08uO1BG1ltCptb\/a4KzyWfnVxzd7+4GVL9ntj71k9Bw1+9q6ngiIgAiIwNAJlF7A5EXW29trLq1bt86KmL5x0k720AUzYkfUW+bsZFcd8ebc9exs39i6pqYHwDti+hbG\/qHYTPnq8w3nPEO55nDL4qtz6LWP2NzvvWAsD1ywLDe34V5TxxXzb0jtonYJ8R7I+5wrRrn8tZCAyclq9uzZNnPmzDjNmzfPVq1aVcgU\/f55m73DaNt+zO+GXL\/5+4y1f9v3NXbCLhvbtYduZXN2Gx8vL3jHxkM+F3yu3n98PLNnpOfhXI1Ktz7wuKU5P5PfqGsW7bwI876+vmG1cdFsGWp9ZLvafaj3jI\/lV69enfNJ51cxCZic7TV\/\/nxbvHhxnLq7u23SpEnBpYkTJ9qO229pHztomv3drpNt7sHrlyOxdZe3bFuX84ykDoMd+4vfjE69A8gf7LiQ9tHuEyZMCO5+ztNGsl3tXn2fhLg9bty41N853zNH+W5As+rf0dFhnZ2dcWpvb7e2trbg0tixY23MmDHB2TVYW+35lgmptxD5gx0X0r4ytrtrP9lerr\/3srb76NHpL2qpP34eZUrA9DdWKI68\/abo\/xQCS59YY1nB9Ebq\/JxyOWWJwAgI6FAREIG8BCRg8pJSOS8J4KBbKzoxUY0fOHd67POD83OrPojpJWBVWgREQARaRGBUi66ry4pAwwnQ85LmoEt+9cWJanxSx3ijR6Z6X5m2ZasIiIAI+EJAAsaXllI9h0wgK2heVv6QL6ADREAEREAEWkZAAqZl6HXhDQnUN6dr6mapJ8zKTy2sTBEQAREQgUISkIApZLM0vlIMo2Q5tjb+6s25AsNBXVXB+WbN2ErDRM3B78VVFIHZi2ZSJUUglYAETAJLWVbzOLaGwgIH3eUX7m7n79tut5063eSgG0rLjtwO\/g6IvJyMwDzys+oMIiACzSIwqlkX0nWKQYCel7yOrcWo8chrgYPu+ftOVs\/LyFEGc4Yy\/h0E03gypIgEWlInCZiWYG\/dRbMcWLPyW1fTxlyZB1foQ2eNIRfWWbPu96z8sKyXNSIQBgEJmDDaMZcVPLyfenFtatmuDIfX1MKeZjJkUCsmjKemqdpDJJB1v2flD\/H0Kt5sArpeKQlIwJSk2d3Dm96HapNxbCXvpmXP28NPpwsc9vucEG9lGzrzub0aXXc5eDeasM4vAo0nIAHTeMYtv0Law5tKdU0dHzu24iNCz8SZNz1hc27ps0M+9wi7g0pZQwNZ+UEZL2NSCeDgXacIzKnnV6YIiEBjCUjANJZvIc6e9ZDmLZQKlqFnoitjiCwrHy5K4RNAvCsCc\/jtLAvDJCABE2a7VliV9ZAmP0vcZOVXnNijDcRaV3+PU7LKDJ2Rn8zzcl2VFgEREIESEpCAKUGj85DOenh35eyZYBgK\/xmWviJjyEAxYXxtPdVbBERABCoJSMBU8gh2K+vhPZi4cTCcA\/BpSx4zfGUOXLDM7WLpVWLIQDFhvGoyVVYEREAEUglIwKRiCTMz6+HtxM05+2xj1x66lV11xJsHANDjUgYfmQGDtSICIiACIuAFAf8FjBeYi19JxM05+2xru7yxraKyWb4wWfkVB2tDBERABERABBpEQAKmQWBDOW1eH5lQ7JUdIiACIlAWAr7bKQHjews2uP55fGQaXAWdXgREQAREQAQ2ICABswGSsDPwaRnqbCLnI3N+yhedh3O+sAnLOl8IcO+GHH26+O2gGorAyAhIwIyMn1dHj2Q2ET4y5+872eiRcUaP5HzuHFqKQCsIuHs35OjTreCqa4pAMwlIwPTTnjJlirnUvxnk\/7xt1nM2Ub3PFyR0GVVIAu7eTVbuvhVrjPxkntZFQASKTaD0Agbh0tPTYy6xXewmG17tsmYNZeXXukrWcVn5tc6n\/SLQLAJZ92hWfrPqpeuIgAgMjUDpBczQcPlbut6ziep9Pn\/JDrfmOq5VBHTvtoq8risC9SUgAZOTZ29vr7m0bt068y11tm9sXVXfAjpi+hZG\/lBtoat91eq1hl9MEt9wzzfU66u8f\/dfkdqMez7tb4F72Tm4F6m+qovu95HeA9zbISYJmJytOnv2bJs5c2ac5s2bZ6tWrfIuXb3\/eLv92G1szm7jjYi7F0uqSJsAABAASURBVLxj4wobEGh9fX0VedV2XnjzI\/HnBPiswFMvrrWtNxmdeb7qY4u8ncf2Itd\/JHUro+3ub+GEXTa2j+\/xGttk1NqB+5rPZex31YOD\/h2MhHdRji1juzv2ZbN99erVOZ90fhWTgMnZXvPnz7fFixfHqbu72yZNmuRl2uUt29rcg6fZ3+06eYP6T5w40SZMmLBBvrN1xe\/b7Nofr6kg9qvfrrN3vW2r1PO543xY1rLdBxuGW8ey2s7fwj\/t\/ybbZJNN7LqHX6q4rx9+eq1xvw+XqQ\/HlbXdaZuy2T5u3LiK+zuUjRYJmOLgw3kXx12X2E6rXUdHh3V2dsapvb3d2tragktjx461MWPGZNrFj3oaG\/J951HLdt\/tG6z+Zbf9kef\/knZbWwj3tdo9\/Xe6bPf86NGjU+9x3zNLL2BoQESLS2wrrSeAr4vzCSCna+pmLDZIWfkbFFSGCBSQwK7btKXWSvd1KhZltpqArj9AQAJmAIVWkgRcoC98XfAJOHDBsjiIXdfU8cliNmvGVnF+RaY2RMAjAnzAtGP7jStqrPu6Aoc2RKCQBCRgCtksra0UPS9ZQe8G+6xAa2utq4vA8Anovs7NTgVFoDAEJGAK0xTFqUhWQC+Xz\/Tp6s8KFKf2qokIDI+A7uvhcdNRItAqAhIwrSJf4Ot2ydelwK1T8qrJfBEQARF4hYAEzCsgtHiVAB9s7JKvy6tAtCYCIiACIlA4AhIwhWuSYlRIPgGp7aBMERABERCBghCQgClIQxSxGvIJKGKrqE4iIAIiIAIQkICBgi9J9RQBERABERABEYgJSMDEGPSPCIiACIiACIiATwSGImB8skt1FQEREAEREAERCJiABEzAjSvTREAEREAEikBAdWgEAQmYRlDVOUVABERABERABBpKQAKmoXh1chEQARFoPQHVQARCJCABE2KryiYREAEREAERCJyABEzgDSzzRKD1BFQDERABEag\/AQmY+jPVGUVABERABERABBpMQAKmwYB1+tYTUA1EQAREQATCIyABE16byiIREAEREAERCJ6ABEzDm1gXEAEREAEREAERqDcBCZh6E9X5REAEREAEREAERk6gxhkkYGoAKtPuvr4+u\/76641lmezGVmyW7X2gKFVSu+vvvVQ3fGDGSsD0N+iUKVP6\/9X\/\/Jh\/6UtfKiUI2a52L9uNr3u+5j1ftlvCO3tLL2AkXry7Z1VhERABERABEbDSC5ienp5ct0Fvb6+FnhyI0O1Ms0+2W\/D3t3ft3uDfHN3z5bnnXVuHtiyNgKGnpTrlacxtttnGOjo6bPbs2TZz5sygEzbChGXotlbbh82yPfx7XO3+6m+Y7nkrxe869\/xVV13Fz1twqTQChp6W6pSnNREw8+fPt8WLFyuJQZnuAdmq+133QCD3wGGHHZbnceddmdIImJG0DCKms7PTlMRA94DuAd0Dugd8uwd4ho3kGVjUYyVgitoyZa+X7BcBERABERCBQQhIwPTDYWipf6H\/RUAEREAEREAEPCEgAZPeUMoVAREQAREQAREoMAEJmAI3TjOr9uSTT9q9997bzEsW5lqyvXztXtY2\/8tf\/mJ33HGHHXjggXbppZfaSy+9VJi\/w0ZXpMy2N5pt5fmbtyUB0zzWhb7SM888Y5\/85Cft6aefLnQ9G1E52V6+di9rm\/\/P\/\/yP3XrrrXbttdfab37zG7vlllsa8SdVyHOW2fZCNkgdKiUBUweIvp\/ixRdftF\/\/+tfxLKuvfe1rxpuK7zYNVv\/\/\/d\/\/NX7M1q1bZ7K9PO3u7okyt\/lvf\/tb23jjjW3ChAn23ve+1372s585LMEsswwps+1ZTHzPl4DxvQXrUP\/NN9887lKeM2eOLVu2zB599NE6nLW4p6DbnO7zhx9+2GT7gVaWdnd3ZJnbfNq0abbffvvFLyn8HWy11VYOS1DL\/\/u\/\/7OlS5faxz\/+8XhonJeystgeVEPWMEYCpgagMu3mrezQQw+1z33uc0YvRUi2r169emC8f7PNNosf2p\/\/\/OcH8mR7mO0+2D3cmDYf7IrN25d1v1ODd73rXfba177WfvrTn9qOO+5IVlCJ366Pfexjduedd9oBBxxg99xzj\/3qV7+Ke55Ctz2ohsxhjARMDkghFmEI5UMf+pBddtllAw9x7HzPe95ja9eutQceeIBNbxM\/Ys8\/\/7zx5vWnP\/3JPvzhD9vuu+8ej\/3\/8Y9\/jIfL2tra7Dvf+c6AjaHYPmBQ\/0qZbe83f+B\/nHaPPvpoO\/bYY+25554byC9rm9P7gr\/btttua\/fff7+deeaZxhDLABiPV5YvX24MD9PLuvPOOxti5o1vfOOARSHbPmBkSVYkYErS0EkzV61aZVdffbWdcsop8RvKa17zmoHdjI8zpPBf\/\/VfRjfswA7PVhBhX\/\/61+3444+3xx9\/3E466STbYYcdjDfTww8\/PBYu\/\/AP\/xA7MSJ0MC8E27GDdsPPAxE3ZsyYUtmO\/cmEWP3qV79qixYtsk9\/+tN20EEHGdsIW8qF0uY8sEnYlKfN\/\/CHPxiOzPPmzbPvfve78YykTTbZhMO9S9hNchV\/wxveYCtXrrRvfOMbduWVV9oFF1xghNL\/0pe+FPcsh2S7s7msSwmYErb8L37xC3vTm95kb37zm+1tb3ub3XTTTcZbi0MxY8aMWNwkhY3b58ty3LhxdvLJJ9vChQvtrrvuit+66S7fdNNNbcmSJfbjH\/\/YLrnkEuPHnh8290Dz3Xa6yvlIH+L0iCOOiLvOeQsN0XaEmhOfWfclvWx9fX32+9\/\/3rbYYgujx4XAlYhad4zvbY4d\/\/mf\/2lf\/OIXWY1TrTbn72PPPfeM\/wboofBVvGBste18tBeb+Nveaaed7PTTT7crrrjCvv\/979uPfvQjC8l27C9zkoApQetXDxdtt9129t\/\/\/d9xbwQP7hUrVsTrI0fRujNgB8ME3\/rWt+yRRx4Z6D0aO3asnXHGGXHeu9\/9buPHjhlXF198sc2fP98Qabfddlv8xta62tfvynfffbftsccexmwyHmJsR1EU90SFZDv3ND1o55xzjvX29lYAZJ8bHkW4HHXUUfa73\/3OEDv0uDCUtHjx4oF7pOJgDzcY+qEXBWHO3wAmRNHgbY6oO\/fcc+2v\/uqvKO5tSrMdY3DYxf8FnxeGj\/gWEAKWffwmhGA7tpQ9ScAEfgekDRfR8\/KOd7zD3v\/+98eJNxK2fUVB9\/Hll18e+\/MwZEA8m7POOit+aGETDosE7vr5z38eD5n927\/9WzxGzpsaDsv8+E+ePJmi3qftt9\/ennrqKfvzn\/9szDDhwY1R\/IDzgx6K7S+\/\/LJdddVVdtppp9kNN9wQ+zphZ9r9zgNs5syZ9pWvfCUu19HRYXPnzo3FK8f4nnggI8hnzZoVfz0aMY9NobU5NlWnLNspx72OkKXHmR6ZjTbayGh79imFQSAoARNGk9TXCv54q4eLmH3wgQ98IB4jJqAVbyM85Ot75eadDXvoVfnMZz5j+LcwuwhRhm3ux5yHGH4he+21l\/GQ4xhqGEWRve51r2M1iISjMlNH6VlCyLzlLW8ZsGv\/\/ff33nbaE7toT4Y9dtlll1iM4rOFoWn3O8Oj+L4wfRr\/B8qFlPjb5R7m3kekMzzq7AuhzZ0tacvBbKenbdddd417I2GDaKV82nmU5yeBUX5WW7VOI4BPAGHCu7u743Dh\/NgPNlzEGDFd6mnn8inviSeeMHpT3I8TyxNPPNEefPBBo6vcEv\/hA4OwYXglke39KkMltDfCBfuJsvrss88ab+HcFwyfMH08BNvx2frCF74Q96aMHj3ajjzyyPghRe9b1v3Ofc4MJN7CvW\/sVwxwbf7KptG++D\/h0wUL8skLoc2xJZny2E7vDDzofZk+fbpFUZQ8hdYrCXi5NcrLWqvSqQS+\/e1vx74tvGnQ60Kh0IaLsKk68TaOiGEoye1jemh7e7u98MILLiteRlFk\/LDxoI8zPP8Hp13eNHFOPf\/8842hFUxyU4XXrFkTTx3Gzwc+PtrObCpnVxRFRu9hMuDi5P7hv6lTp9o999wTO6YzHBrK8ChtWZ2y2pxy+HzwYvK9732PzTj52OZxxVP+GartKadQVkAEJGACakx6HPbqHyLhwT1x4sTYSZWYB\/zgM6WQNzEfh4uIV8HQQLKpyCO2C0MHzLCht4HIuq4M06h5C6XHhTwEC+PfIb2BYxe9EfS43XfffYYfEA97emJYwub666+PfYNOOOEEo7eCY3xLfK9n7ty58VARdWcoiDdq\/Jewk7xDDjnEfvjDHxqCzff7HXsGS1ltzjH0vvF3wb3OtjcpZ0XLbHtORKUqJgHjaXPzcKar2A2VYAb+Dsw04QFGADN6JXiQs4+3MrrRWfct\/eQnP4lnkFBvZh0w\/fm6666Lg9MxDZxucmaj8JBjFhLiZsGCBfEUcXpiOI63UN7MWfc9JbvPGRrioYVNDBsR84JeJ3reiIODXxA9VOz3NeHHQZsiUJhhxFAQwoWYPi7gIvcA\/j8Idez0+X6n\/tUpT5u7Y4gwvOWWW7pN75dltt37xmuwARIwDQbcqNPjqMq5\/+mf\/skmTZrEqr3vfe8zAjgdddRRcQwUZiXwYxbv9PgfRAs9KTjhIl6w76Mf\/ajRm8LQCH4\/+LTA5LHHHos\/hUBsD4LYRVE4495p3efMrkLI8oCnlwrxilhD1OD\/EkX+249DNlOmmQ5PAEaiRyPUiO9BryJChtubqbOIHFiwPYRU2KJDafPCGjHMipXZ9mEiK91hEjAeNjnDQsR72GeffYzxf0xgSikPLpY8yIkDsvfee7PLu4RthPh3DyKGDOhJYskUaWJX8CbOQw3j8P9gSU8DQ2SInHe+853BTJPFNlJa9\/luu+0WR9rF\/4WYL5\/4xCfib75Q3odEGzPVFduq68t9jmhFlHV2dtq+++5rtCvtTFlmIOG0i92Ew\/\/yl78cD6O5\/ZTxPcGleojQ9zbP2yZltj0vo7KXk4Dx4A7gRx5P+o985CPxUAo9D4TLJqok1aeLleEiho3Y5o2VN3DWfUoMC\/AAJqYFX8Q+5phj4tlUzDDCnwNbmFFzzTXXxLE\/EGv0OuHfwj5vU0bFeXDTtm531nARDzRinCBimFrsyhd9iVPxZz\/72dgpl6jByfoSNfWDH\/xgHBGaYSHuZ3rUbrzxRuPvgbL49CBW8X\/527\/9W7vooovimTjs8zWF3uaDtUuZbR+Mi\/ZlE5CAyWbT9D30PNx7770V1yUQ2b\/8y7\/YwQcfHAedY2w\/iiI77rjjjB9zHBYRN3zrB2FTcbBnGwgy\/DcIQHX22WfHU2O7urqMGSY4Z9LrgljhwcbDyqeH9VCbAsHG8BC9S\/ixcDzbacNF7PMxIUD+\/u\/\/Pv7UA2IGG5hthBMqUWURqJ\/61KfsP\/7jP2Lhjl8PQ4O8mVOWxP0QRf4Pk2FLGdocO9NSmW1P46G8fAQkYPJxakopPq7GEIl7w+Si+LRf+k2JAAAQAElEQVTwoH77298ef4yQ2SYMr2y99dbxN314uPFxOpxZKT+M1NJDsJWeBSrBjxjDQ7xts40jIusPPfSQdXd3G7E\/8HFhX8iJhzkP8H\/+53822hvBRk8MPS0IVXpaGDaht8pXx2zXfty3CBk3g4yAbMTucL2JDAfRu3LzzTfHh+AHc+qpp8brIf1Tpjavbrcy217NQttDIyABMzReDSvNWD\/RZBnrx3+F7lQuRjh4nNmIPso2D3siybIeRZHh3MpbKNs+JnpdGAZg+IjYNTii8oPmbOGNnB4ZemYuvPDCOHowPhN8y8mVCWGJ\/diKLTy8cVzmYc427U2PE1FkETE+DhdhR1qKoshwyuaDm8ysowyi5q1vfWv83Sq2iaKLozp8ELSOC\/t8TmVtc9qszLZjv1J9CLRewNTHDu\/PgoMqQwRz5syxZJAuZhExTITDKr0QP\/vZz+LIo74ajA8L0XGdQNtvv\/3iiKoMnf31X\/91\/GE+9zaOjYgzhs1Yp7eBWVf0TOC8SZ7vCQ4MCxGAjITtDAXuvffe8WwqpkbTA4VQdRx8t5n6Yze9SqzTy0IIAHqV2I6i9cHqmBKPYKfdGUINxX5sL2Ob07Zlth37lepLQAKmvjxHfDYEy6GHHho\/vHhL4YQ8zO68805juIghJpx0yfcl0XtCrwL1dcH2sBGfFmZO4axLwDWGEnDUnDt3riFoOI5gZTBxs604Bw8yHmqs+574kvLy5cuNhzUxfBgqpKeBXgdmmcEDP6jzzjvPu0B0iFV3DyfbiaFCxHrSv4dYL8R0QbBQlingl156qSHs2Q4phdzmtdqpzLbXYjOc\/WU\/RgKmhXcAD3CGQ4hrwZRRVxV+2Jk2zA+6y6Pr3Dfh4ur+y1\/+0gg0h1MmUXN5m8YZk1guxPPAn4eZRnwKgR4ZyhGEDUdlhhIoh7hx5\/N9iUBxD3bECQ96epqwCyHDdGC2DzjgAIMDgdsQeuz3KTHMhxNuckiQ9TT\/Hu7td7\/73Xb77bcbw2e33nprPB0cDj7ZnFXXsrR5mv1ltj2Nh\/LqR0ACpn4sh3Qm\/BoIynXKKacYD6rkDzW9Cwwl8abKw21IJy5gYeJ1MPV5r732MoZ\/mHnCUNgVV1wRB9\/DKRP\/DpyRmYmFIy9seJhVsymgealVoscJvya6zF0BRAvh\/ollQg8Lfk3MrEGcEZCPBzeidfvtt3eHeLvEn+Wee+6JBRjDYs4QuGCn82Ph7wD\/HoaT8P9C9BDLZ4cddoi\/WeWO82HJgzrZ3tQ57DbHwvWpzLavJ6B\/W0FAAqYV1PuvibMqTqs8wHBaZGooQwn9u+L\/6aFA3CSFTbzDg3\/oTfrBD35gfFDORUml2vi4EO\/jxz\/+se25557xNGnCvzMdfNdddzU+QMh3byjrc8JuYpPwQcGLL7544Bs+iDaEGmzobcJBGzuZBs9sM4QcQ2sMHZHvc0Kg4LfFTCl6lBA02DOYfw+9jPRGMmyIiKW8T4m6E78oWeeytHmZbU+2t9abS0ACprm8B66GEypvmzzgeWtbsWKFsT5QwNMVpjnzdWSGx37+858bD2SCkjlzdt55Z6NXiamx+MPQy8TwCL0yhIE\/66yzXFEvl\/Qw0HNETxOOmnCgVwlj6HmgrVkn4dO0dOlSY5o8U6OZXcQsoyiK2O11QnjTrgjVKIrigITOIHqfEGlp\/j0cF0X57HfnK8KS+x5na8QXvS6uTmVo8zLb7tpZy9YQkIBpDXej54WPC\/KWTsIHgO0WVacul8W\/gYc2gchOOOEEI37JlVdeafhBuId4FEVGzxPDK0ceeWQc24XjqABv4DzAWPc14WBMlGScFXmA0674M2EP4o18nHVxVkXc4KDMvlASD2+GE5w9tCnDofSyYTP5tDFDgz7792BHMrW3txsClLZmGNDtK0Obl9l2185atoaABExruFsURXEIdcKk80E6xv35sW9RdepyWRxSiWWTnDHEsBGzqIjz4S4yatSouBeGN3GGGPABcfv8WWbXFAH33ve+1xg24YHmhoo222wzI+bNHXfcYUwHx7GZ4cPsM\/mzh54lxCtTwUlJvxdsZEiUYHSU88eq\/DV1YpVhM\/6eXW9qyG3u6JTZdsdAy9YQkIBpDfeBq\/LGjtPuQIbHK69\/\/esNe3DMdGZEUWQzZ860ZN6f\/\/zn+EOLvInz4+fK+rDET4dehrS64ojKAxohim34tdADwxARfkEMJxDzhE9DEJzPRz+PNLvJo2cJHy5mUdHD5KaDsy+KImO4iO9WRZF\/w0PYkJVcm7v9OKxvu+22ho+Tywu1zctsu2tbLVtLQAKmtfyHffVWHMjDGZ8N\/Dzc9fFnYQYND2Ue2vS2LFq0yJIPeYKxJeN58APv48MbW3HKPPHEE+2GG26Ie5HgQKRk\/H6Y\/o4vixtCYYgIW+l9IhghjtuUDzHR+wYf7gHsQ8jgvMs6iZ4IHuSs+5S45\/FVwzHb9apQ\/6w2pzeR+wP7EXWU9TlxL9OjSK+hs6Mstjt7tSwuAQmY4rZN4WpGDwKh\/6kYP+z333+\/0WW+xRZbGA9ufrwJUEaPA4HX8HvBH4BPIxAunuNI06ZNMx8fZjycGR754he\/aPi5zJ8\/PxZqzCDr7u6Ov1vENGnEG3wYPsJ2Ig8zRZxhFOwPMeHTRfsjZrlPaHffp4Mjys4880y77rrrDAfzww47zOhlov2y2px9DKEShI97hG2fE7PJ8FXjPnYCriy2+9xuZan7qOEZqqPKSMD1vDBMhAMmU0YXLlxozCjirYy4LgyV4OdBbwTDJMw0ws\/FR8FCGyNG8O0gUiz2sB1FkSFkGCYhQjLOqQwbUZ7eJoLzEUWYGVjf+c53DCdW34bKsGUoCftDmw6OGEOEEf2aWDX0KPHJA7hktTn7SFOnTvUujg31JjGLjhcOwh0gxHFExh56Hdkfsu3Yp+QPAQkYf9qq6TXlxyvZfY5w4Y2MWUOHH3640VVOpXiwI1740WOogJ4KIuoiXE4\/\/XTjq9KU8zHRywQD3sLx7WDb2cFwGcNETAlG5PBlbYaJ4IZggUVos4yc7WlLet7oiWM2TgjTwfkmGU7oUbTebwcRjoDlwU5PY1qbp3Epeh73K5\/yINwBw4CItGeffdboReLvl6EwPvfx3e9+1+hVDcn2lrSNLlo3AhIwdUMZ1onSus97enpi59tnnnkmNpaHN3Fb+DwAAoYf+HhHQP\/Qbc4Q2aRJk6yrq8uIeeHMQ6QgUBBoJ510UjyMxgcJEW6hOGY7W0Nf4nDNtH96DhEmCBWm+xOnKGn7mjVrbMGCBXEogFDaPIoimz17dhxw8eyzzzac8YnLxJDnaaedZnzuZNGiRXGvI0sclUOxPdm2WvePgASMf23WlBqndZ\/zXSJmFBEtl7c2HHEJ3MUQUhStf0ttSuWaeBFsI8Q99jI85qZEuyrQ28SsKnoc6HmgB4KeCLdfy+ITQKTwkD755JONBzSO6vS08ckHPipKr4OzAj8fwgBEUWSetrkzxXDQ5b4mgyFAxBuRoz\/72c\/Gw8L0PNLbiv8LogU\/LsI+MEXed9uxWcl\/AhIw\/rdhQyzI6j4nFD7ChbdQ4pw05OIFOim9KwQY5MeeqeA4aCarR5c7IiaZp\/ViE6ieCo8fE7PEiFfDh0WJ40IEYRyT8X1C3CBycMbGHwZRm5xVV2xrs2uXFv6fYU8+HspwKct\/\/dd\/jYUOU+AZQiLC9DbbbJN9Uu0RgSYSkIBpIuwiXoo3MMa++XYPPiw43VLPwbrPOzo6jG8X0eX+hS98IQ7YxjEhJAQJU0a7u7vj8PfwwS4C9BE9eOLEiUbvFF\/IRtQwo0o\/6BDKmVpcjPatngpP2+LflawaQ4UXXnih4fvBNGKEC8Ol\/I0w8y5Z1sd17Ev79AG2INzoeeHeZvuee+5hETslE0E5xKHi2ED94x0BCRjvmqy+Ff785z9v3\/zmNw1HXH6gr7nmmvijioN1n1MDhlU4lqmlOPaSF0IiABld53Pnzo39HJxNPOTwf+CDi7yJ81DDbvwENGTkKBV\/SW8ZM8iSU+ER5LQ7fi\/OAqZAM3TElHCGSxhaYiiF9Sjyf7i0PePTB9gfRZHh24UfHC8pbW1tZCuJQOEISMAUrkmaVyGm\/NLjgnDBURVRwmwEhk14C6vVfR5FkW266aaxY2\/zaj2iK9U8GB577bWX8QNPbwuxXvghx\/eFoaTPfOYzpZgWXROUZwXw3cAh21U7il6dCk94AKYGE6zO7WdGGSKGSMouz6clPSikrDrjgI5t9CYxZJZkkzyGXhhm2yXztC4CRSEgAVOUlmhCPeg+T75lMgSCHwuOicnLMwuDOC\/8uNHTEFr3ubMV27GV6eAIF\/KZQsr4P0NHPNieeOIJIyAdb6Q46Kr7HEp+Je55oiG7OCbJ2vNwZpow9znilB4H4hgxhZiZNjzok+V9Wf\/BD35gDA0n68s9Tfj\/ZB7OuUSLpgcqmc\/LDS8nyTyti0DRCEjANLNFWnwthkY+9alPxdMlqQoOe\/S8EDWVbZdwZCQvitbPtFi0aJGF1H3u7GQIjHU+rMg0adZxVmRKLb4OzEqZNWtW3J3OPiU\/CTCjiKCCOKEyLJS0AoGCOGUWzr\/\/+7\/HsY34ECdiB6feZFmf1gks6e5p6o0TMvFbmGmEUCOPxMsLAr760wfkSaxDSKnIBCRgitw6dawbvQ333HOP0bPCNEhOzY8XD2oijNJlTh5vaY8\/\/rgRZZbtUBNTonmYEYTOzSy66qqrYkdFlogbRBtv6KEyKItdzCjiwY2IQYxXD63gF0PvJCKGwHX4ubDuMx\/+tl39sXfJkiXGDKL77rvP6GVK9sRw\/9PjxJCZOwb74eK2tRSBVhNIu74ETBqVAPJwPmRM\/5FHHok\/OojDKUNCBFlDsCBoMJMfa2ZaIGToOj\/jjDMMAcOsJPaHkhBohLr\/yEc+Yvg7bLTRRvH3jNy3nfhBZ7iIYSNsxj+AH3HWlYpNgLYlAnKtWuLTRTBGJ+BdecRLaA9rek\/oScRG7ml+D\/gNYJtwAHwagXuebRKfCqA3inUlEfCFwChfKqp65ifA2DeRNZkq+fGPf9z4sSLYGj9QvI1GURRPEeaMURQZb6aMgdPbQMwLouryAGd\/CAknXL6WffDBB9v73\/9+Y8psFEV23HHH2Y033mjEAEHc4POAsAnB5jLZ8JOf\/CQWpc5mxHm1bxP7GDIltklSwJOPo2poU+HpSeLlhXufe3rvvfc2gk7i28L0afxb+DvAfqU8BFSmiAQkYIrYKiOoE7FK+PFmnJvvmDAUQpex601gyccFeXDTE+EuhWDZY489jO7kKPJ\/mqiziyVvokx1Zlhshx12MLrR+cgivj50rcOKKKM++zxgZ1kTvQs8kJ393POsJ32b2CYh4HFapReCbVIIU+HpRUrGL+JTFsRsYVYhTswHHXSQMVx6\/PHHG6LmvPPOs+QwExyURMA3AhIwvrVYjfrSnc6bFY6JFOWHTXj\/egAAEABJREFUDGe+n\/70pwNvqTyo+dG++eabDZ8XyoWU+EYTPUlEGsXXhSnQODU+9dRTsZkIN\/cAi6LwpoLHRpboH6LiMlMMk2nvNN8m\/EDYj4BnNhnRpNn2Jbl6cu9ecMEFxhAvjvYunx5UnPTnJuIX0QvzN3\/zN8b3jOiNxTkZHzh6oeiNdcdqKQK+EpCA8bXlMurNrCLeSJNxHaIoMmZg0OvAYVEUGW9izLiJorB6WxAmV199tZ1yyinGGyi+DYg5honwAeru7jYisR555JGgUAqAwJQpU4xZNpjCcAnOqFm+TZTxNfGyQWh\/PmVA7xJDvQga7CEMwF4p8Ysoy8xDRD3hASirJAKhEJCACaAl6T4mvD1+HjysGdNniIgfPGdedTRN\/AFw9HP7Q1nizMlnEAjER0\/TTTfdZMuXLzd8APjmDcNFxLVhyCwUmxtvRzGvgBMq9zgOqERJ5iEdReH6NvF3jp30qPI3Ts8TUaFpnaz4ReyjFxY\/N\/4G2FYSgVAISMB43JL8eBPjgp4Fel7oGmdc+4QTTrClS5cab2svvPBCHNCK7RB\/wHhoJYeLtttuO6MrnR4o+KxYscJYp5kZPpBwgYQ\/iSEhehSTNWY48OijjzamRnPP46DO3wDf5WKoJFTfJv62sZu\/dcQM97fz\/aE3FV8vZhMqflHybtF6yAQkYDxpXR7CTIsmwiY\/6lSb8exHH33UFi5cGH\/+nh92upVf\/\/rXG857+AUwdEL3MuHC+WHnON8S3eRp4\/5pw0X0vBDyn9lGJAQL277ZrPqaIUgY6sPfg3XHhF41hgJxxr788ssNJ1V6Gfj4Ip8MQNAiZHi4M4TojgthOX369NjR\/rnnnoudcOmFwS7uc8UvgoRSmQhIwHjQ2vfee2\/ss8KPFlOkjzjiiHjM\/\/DDD48jh2ICH2NEvPAGxvAQs27OPvtsw7mPt1S2Kedb4i2TniTG8qvH\/dOGi3BWRrTxIEO0nXvuuUbPi292l72+zKZDrDOjCIGODxd5cEHQujZlWjDilp5GRAz3CAHb6ImjrO8pa0o4MYsQaPQ+Eb+JIWRsRcg4NmwriUDIBCRgarZuawsw5ZE3ThzxiO1CvBKCzc2bNy8eGmEI5ayzzrIdd9zREDCh+bXQVb5mzRpLG\/fnIZU1XMRMLB5orW09XX24BHDGRXQj2hHkURQNfAKDkPiECmDGHSIWkZucVRNS2yPgYIgw42+AddIvf\/lLQ8TQE\/Wud73LYEK+kgiUiYAETMFbmzfLKIoqvsfDDxbOukQUZTooAarooYiiqODWDL16g437a7ho6Dx9OQIRwpfAmQrM3wBDJYga6k\/0aIIO0rN49913G9GlQxSrDBVnTQnfeeedbb\/99jPiF4X6t09bK3lOoMHVl4BpMOCRnp5uYn7I8IFx56KLmKBUvIG5PJ+X7k06y4ascf8oiuIouhouyiLnXz7+LC+\/\/HJccULfR1Fk9DIi2BEw\/B3g24WI+cpXvmKIGHpq4gM8\/4e\/A3pY83zuorOzMx5WTvY8eW6+qi8CQyYgATNkZM09gO5zpgNXT4tm+iQB2ppbm8ZcLW8oeAQbgq563J+39RDfwBtDu5hnZRiIYSF6F0n0Lrqa4tfENGF8mogujQ+M2xfKkqFiwiDocxd1bVGdLHACEjAFb+AoiozQ\/wRfY8YFb2m33367MfuIXpiCVz9X9ZgmizBxhTXu70iUZ9nb2xvH6\/nWt75lBFzjsw+uJ4Yel09\/+tOGYGd2Hb5PoZFZuXKl0ZOE3frcRWitK3saRUACplFk63heZhYwE4dvuCxYsMDwCeAjjeTX8TJNOxXj+kQFRoxxUfwbeEixznAZ+xFnkydPJsuYHkooeI37xziC+Sc5XEQPBA7bbtozQoaPLmIss+m4X4h14vaTX\/g0SAUZFmO6tz53MQgk7RKBGgQkYGoAKspuxrqZhYTD4nHHHRe\/rRWlbnnrwQOL+l988cVxD9IxxxxjfIAubyh4jfvnJV3scmnDRThk47DNdGB65PjOz\/bbbx8bsuWWW3p5v1N5\/LPw22HdpbT4Rfj4MP2fgHzMLKLHlRg47hgtRUAENiQgAbMhE+U0iADfp6H3iJg1vFV\/7Wtfs66uLitLKPgGYc06bWHz04aLEDU4sDKUcuqppxqh7+mFK6wROSqGYL\/rrrvshhtuqCjN1G997qICiTZEYFgEJGCGhU0HDYcAH9xj2jezqDieN2vWH3roIeOtk2irRFAlYvCSJUuM7xYxTRQnZsor+UsAfxYe6FiQNVyEDwiziphdxCyjKPI7LACf+UCIEYSPYVFsJ+HDkxW\/iL8HX4eGsU1JBJpJQAKmmbTLdK0UW3nr5O0Tfxa3mwcbPTL0zJQhFLyzO8QlbUlPStI2RAvO5+985zvtoIMOsqeeesoGGy5KHuv7+p577hl\/rwkRs2jRooFAfNjP5y341AUJwcK27\/aq\/iLQbAISMM0mXrLr4c9w6aWXGt9xIigZwwfJKbI4ZTINGixMhSbiaEih4LGrLAmHVGbHJe3Fl+MPf\/iD8VkAPmvBTCL2hzZchE1Zaf\/997eenh5z930UKX5RFivli8BQCIQqYIbCQGXrQIA3b96uncMi33ChZ2Xu3LlxwC1ie+CoePzxxxt5fN+JXheiCJPvZhxRFQQNYoZ1JT8IMPTHUCDtSa+LqzUClnvDbTMsuHTp0tgpN6ThIuxjFhVO6QyHsnR2E8vp2GOPNWZV8XdBWZLucygoicDwCUjADJ+djqwiwDeb8GPhR5phA\/d9Jnxa8AcgUBnhz5kW\/fWvf92YTfXWt77VPvrRj8Zf1q06nTY9ItDe3m74rjAdnhlErupMfafXjdguBKBj+jCC1e0PaUkPE74tCHSGS5O2MZxEGARmICXztS4CxSPgT40kYPxpq8LVFKFCLwoVi6L13eLLli2zFStWGEMEfKPlV7\/6lZ1zzjnxtOkjjjiCooYj79VXX20E5DvggAOMYaR4h\/7xlgDT\/PHlYBowEXNdTxy9D5dcckk8XZ7hQe6FUJ2yH3zwQdtrr70MMTdx4kTjW044LNOoOOfS48S9z7aSCIjAyAlIwIycYWnPQMwORArTXglKx5s1DotuGOHmm2+2K6+8MhYwJ554ovGQKy2sAA1niOT3v\/99hWW77LKL0dNAb4TbwRfSCZPPkGLID3A+d0BPE1z+9Kc\/xV+LpkfKcdAyHwGVEoG8BCRg8pJSOeOHmS5yHHJ5w8Y5EQFDHJcPfvCDRpC63Xff3fjRZhjh8MMPt09+8pPGA0z4wiLAlPgDDzwwnmWDX4uzjmB0iFUi6TJ05PLLsCRSMHFsjjrqKDv55JNt1qxZhqgvg+2yUQRaQUACphXUPbwmXeFnnnmmXXfddfbDH\/7QDjvssHio6IQTTjBmmuDfwtDA0UcfbW94wxts4cKFhsjx0FRVuQYBpsETp4fZYvfdd58hXpM9MThkM\/OM+6DGqQq4e\/hVYggN\/y6+5UWQxr333nv4J9ORIiACNQlIwNREpAIQYLiI0O70qFx00UXxjAq6zAnvP2nSJCNYF2+ghE5nm+m0d999N4cqBUaA4RFmF73uda+LLcMxlXsiKWLolSvrkCFCBp+XGI7+EQERaBgBCZiGoQ3rxDjnEsclitZHR2VYiOmy5DM1+sYbbzT8YIimSk8NU2oPOeSQsCA0wRofLrHRRhsZvQv4Ov3mN78x2nrTTTc1pgX7UH\/VUQREIAwCEjBhtGNdrSDsOXFakidlWih+D8m8NWvW2IIFC+IhoxkzZhjTqN1+3s6jaL3YcXlahkOAqLp8qwjxyvDieeedp6nw4TSvLBEBLwhIwHjRTM2q5PrrPPPMM7HzLT0q63PMCAWPqEHcuDwcNkeNGmVRFNkZZ5xhzEZy+7QMmwBT35kCTzwfgrSVdbgo7FaWdSJQbAKjil091a7ZBF588UX79a9\/bfi24IjIzCPqwPdbmHX0oQ99yOiJ6evri0UOs5A233xzY8yfXhfKKomACIiACIhAowkUSsA02lidv5IA4uT73\/++4avC1E8CcSFGmB47Z84cw78FZ1yOiqLICFL24Q9\/OBYuZ511lnEMeexXEgEREAEREIFmEpCAaSbtgl2L6Z7f\/OY3jQBjCJJrrrnGnnvuubiWxK9IBqUjM4oi22233WzRokVG7wzrURSxS0kEREAERKB1BEp5ZQmYUja7GbNH6HFBuGyxxRbxkNH1119vW2655QCR97znPQNB6QYytSICIiACIiACBSAgAVOARmhFFV5++WXjW0Y44iavT0A6PgFAHl+EZigJnxe+tEuekgiIgAhsQEAZItACAhIwLYDeyksiRJ5\/\/nnjI3v0vBDyP1mfrbfe2pJ5TI8+5ZRT9MHFJCSti4AIiIAItJyABEzLm6A5FcBhF6dchowIPMY0WJxwv\/zlL8cB6KgFZR5\/\/HF7+9vfzqaSCPhCQPUUAREoIQEJmBI0OvFczjnnnDhi6uWXX2777befEUUXJ9xjjjkmnk10ySWXxLFcEDDMSioBFpkoAiIgAiLgMQEJGI8br7rq9KDccccdxjRoHHDxZ0Go8N0aBAxfCeYYZh197GMfM75dw0yjb3\/723FoeGK8XHHFFca3XCinlJOAiomACIiACDSdgARM05E37oJ8SJGPKn71q1+1G264wZYvX24IFT4DgG\/L\/fffH0fL3XHHHe0Tn\/iE4aRLbRAse+yxh02ePDmOqkuekgiIgAiIgAgUmYAETJFbJ1\/d4lL0pixdutTwcdlkk01iJ92LLrrIenp6YqfclStX2urVq23hwoVG9NwoUvyWGJz+EQEREAER8JKABIyXzbZhpdetWxfHbElOi2amEY66RNuld4Vv1+ibNRuyU44IiIAIiIB\/BEYuYPyzOcga0+vCkFByCjSGIlzwjWFdSQREQAREQARCISABE0hLRlFkH\/jAB2LfF\/fFaIQLfi\/Tpk0LxEqZIQIiIALhEJAlIyMgATMyfoU6+m1ve5udfPLJdvzxx9vpp58eC5pnn33WmGlUqIqqMiIgAiIgAiIwQgISMCMEWLTD9957b7vzzjsNB94FCxbY3Llz7bWvfW3Rqqn6iIAItJyAKiACfhOQgPG7\/VJrP2bMmPijjPjFpBZQpgiIgAiIgAh4TkACxvMGVPVFwFcCqrcIiIAIjISABMxI6OlYERABERABERCBlhCQgGkJdl209QSKWYMpU6akVixPPmWqU9rJKJOW7\/KS+5Prbn\/Wsrqs23bLrOOy8tOOS8tLHs\/+ZEruc+vJ\/W7d7atesr86L23blateUtblse5SWp7bp6UIiEA+AhIw+TiplAg0nQAPOZeqL16dzzZliLzsEtvViXLsr87P2qYsx2TtHyyfY9nvlqznSVyPRFmWJNZdYtsll8eSPHctliTy2EdincQ6+1xieyjJnSPPMa4sS5I7hmsnt12+liIgAvkJSMDkZ1XXkjqZCOQhwIOOVF2WPJLLZ53kHm5vkz8AAAMxSURBVIos2Xb7R7LkPJxvqOcYzjFcg+uRqtfd+ZL7KENin8tn2yXy2Mc26y65PJbksb86Ze2jPPuqy2dtU56UtV\/5IiACwyMgATM8bjpKBOpKgAciiZOyJA227vYll6yT3LGsJxP5aQ9S8knJstXrWcdVl6u1Xes6HF9dxm2n1YHyw02c152T9eGep9ZxnJtUXY5rp+VXl9O2CIhABYGBDQmYARRaEYHWEuCBRg1YVieXz7I6UZY8Hoasu8Q2+bVSsjzHsF3rmDz7OQ\/nS5Z1eeSnJcq6MizdNsusxHlc2awy5FPOJcqTXL5buv1sD5Y4lrKDlXH7KEty21qKgAjUh4AETH046iwiMCICyQccD8bq5E7uyrHfrbOveps89pPPep5EecrlOYYyrrw7JrlNXlaiXFbiGM7tlqy7RN5IUvKa7jycO5nPuttXryXXINXrfDpPiwno8oUhIAFTmKZQRURgPQEeotVp\/Z7sfynPQ7I6ke+OYp39bjtrmbdc1vHJ\/OGci2M4B0uSW3dLbHD55A0ncQ4S52HpzsE6eW67HkvOR6o+VyOuVX0NbYtAyAQkYEJuXdnmJQEebNWp2pC0ByJlyHeJ7aEkrsmxtY7JW67WeRqxP2\/dsJNEHVhyHIl18qoT+6rz8m5zLClv+RrltFsEROAVAhIwr4DQQgSKQoCHaHWqV904b9rDlDz2uesk110eZUjV+9Ly3DHDXXINzkti3Z3HbbN0eexPbrt8luSzn\/WsRBn2VZdj2+1jf3ViP3mUcetsJxP5yeT2DXaMK6OlCIjA4AQkYAbno70i0HICPOzyVoKyLmUdwwOVMuxnSSKP7erEPpco09PTU12k7tvV12Obi7CkDqyzZJt1kttmyTb7SG6bvGRin0uUISX3u3XyKcfS5Q22rC7Hsa68W2dZXc6V0VIERCA\/AQmY\/KxUUgQaTiDtwUYeKe3iyXzWq1PaMeRRzi3dOtvViX0uVe9z2+x362nLWvurj6E8yeW7dbeszk\/bpizJ7atess+l6n3V25Srzktup+13eW5JebfuluQpiYAIDJ+ABMzw2enI5hPQFUVABERABEQgJvD\/AAAA\/\/+6I9tjAAAABklEQVQDAEnIzhiJ19m3AAAAAElFTkSuQmCC","height":337,"width":560}}
+%---
+%[output:4a94c8ab]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:39][INFO]  図を 3 枚表示した（上位骨格の構造、頻度の分布、ファミリー別の ALogP）\n","truncated":false}}
+%---
+%[output:638f657f]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:40][INFO]  --- A07 | セクション 6: 分子の数と多様性  [Analytics L3] ---\n","truncated":false}}
+%---
+%[output:7dc3e84d]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:40][INFO]    最初の  20 分子: ユニーク骨格  18、SDI = 0.900\n[12:33:40][INFO]    最初の  50 分子: ユニーク骨格  44、SDI = 0.880\n[12:33:40][INFO]    最初の 100 分子: ユニーク骨格  72、SDI = 0.720\n[12:33:40][INFO]    最初の 190 分子: ユニーク骨格 134、SDI = 0.705\n","truncated":false}}
+%---
+%[output:8f9e8857]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:40][INFO]  検算 5: 種 0 と種 1 で曲線は違うが、末尾はどちらも 134 種で一致\n","truncated":false}}
+%---
+%[output:1b27c262]
+%   data: {"dataType":"image","outputData":{"dataUri":"data:image\/png;base64,iVBORw0KGgoAAAANSUhEUgAAAjAAAAFRCAYAAABqsZcNAAAQAElEQVR4AeydD5AVx33nf9irYvdKOKzOK1gs6ZaVXDJW6c6KRFiVCQY7Os5O5MTKoYh1bFB8EY7kylZJ8T37Qh1LHY5FcHRBZUggWAHZgRhi6SIlF3NyZVe2XLIsJfisw7LPElCwgT3IaTmvbFBpE24\/A70ehnlv37950zPzddVX09PTM\/PrT88yX\/d093vTOf1PBERABERABERABDJG4E2m\/4mACIiACIiACNRIQMXTJiADk3YL6P4iIAIiIAIiIAI1E5CBqRmZThABERCB9AkoAhEoOgEZmKI\/Aaq\/CIiACIiACGSQgAxMBhtNIYtA+gQUgQiIgAikS0AGJl3+ursIiIAIiIAIiEAdBGRg6oCmU9InoAhEQAREQASKTUAGptjtr9qLgAiIgAiIQCYJyMDU1Ww6SQREQAREQAREIE0CMjBp0te9RUAEREAERKBIBJpYVxmYJsLUpURABERABERABFpDQAamNZx1FxEQAREQgfQJKIIcEZCByVFjqioiIAIiIAIiUBQCMjBFaWnVUwREIH0CikAERKBpBGRgmoZSFxIBERABERABEWgVARmYVpHWfUQgfQKKQAREQARyQ0AGJjdNqYqIgAiIgAiIQHEIyMAUp63Tr6kiEAEREAEREIEmEcilgent7Y3FE5dPHoo9QZkiIAIiIAIiIAJeEsidgSlnRnp7ey9pAMoeOnTIEOlLCihDBERABERABETASwK5MzCYES9JKygREAEREAERyCQBP4POnYHxE7OiEgEREAEREAERaCaBQhgYPg+pZ6aZj42uJQIiIAKtI6A7iUAcgUIYmLiK15I3MjJikhjoGdAzoGdAz0AWn4Fa3ndZKlsYA0MvDA3jtqSrEQ\/rJz\/5SVuyZIkkBnoGCvkM6G9f\/\/5l+xlYuXJl8H\/Cq3nnZalMIQwMn48QDeO2pKsRBua5556zTZs22e7du73WwMBAUCXF2vx2EtvmM+XvKUtcsxav2CbzzGbxOeAdFrwccvafQhiYcm2GmaFHBpEuV478RYsWWV9fn9ciRsWaTBulybbW506xJvMM0A5iK7ZZfQ54N+RNuTQw5cxIXD55KG8Nq\/qIgAiIgAiIQJ4J5NLA5LnBKtVt7ty59tGPftTYVipX27FkShNjVmKFQJbiVay0WDIS22S4clWxhYJUCwEZmFpoeV6WfwBWrVrleZTnw8tSrEScpXgVKy2WjMQ2Ga5cVWyhINVCwHsDU0tlVFYEREAEREAERKAYBGRgitHOqqUIiIAIiECxCOS+tjIwuW9iVVAEREAEREAE8kdABiZ\/baoaiYAIiED6BBSBCCRMQAamyYBZ+C4tjY6OGkrr\/pXu22TMupwIiIAIiEDBCcjANPEB4AWe5s8OvPe977UPf\/jDxta3pb\/zupR1Ex8fXaq5BHQ1EcgcgbG9g3bm4HDm4k4rYBmYJpLHwLBkcxaW8mc57HICCcfYRkV+rWJJc7hEr6V9ERABERCB8wQwL2P71tvEqSPnM\/TfaQnIwEyLqPYCLDfOctNZU39\/vyFWJiZ2tggCbBH5ceI8p+hxeHCNQkmVFQEREIEYAkdfPWv37XnJ3rXh2UDvH3zctn7y44Z56VyxzmYtXR1zlrLiCMjAxFEpaB4GxVWd34dyIi+cZj8sjnGuE\/vh40qLgAiIgAiYYV4+uPWAffOV07Zy4Vxb0fO63f7j\/fZLk8K8dN45KEw1EJCBqQFWhorWFaozHmwxI1wkuiVPEgEREAERqI7AnudH7fYtB+yK+4eCHhfOeuLem+yBn51hd7+8\/rx5uXOdybxApjbJwNTGK9el48wKZoZKuy1pSQREQAREYHoCG\/cfDj4XLb5utm1ZucAwLt9Ze6vN+6dRO75umU2cPGLz1g\/ps9H0KGNLJGNgYm9VvEy6C31WtEWcSXFbjseZGvIlERABERCB8gQwLxv3H7HS8p5JzbcVPWet90sfskMrZgTmhTMxL21dPSSlOgjIwNQBrdpT9jx\/IugydIO1fNvyBxZXF2daOObMjNuSJ4mACIiACMQT4P+08m8rn46ceRkf3mlH751vl02ala77\/nTyc9E6u2brYYszL\/FXVW4cARmYOCpNylu5sNvoMvRVxBeuati4kM8+iqbZD4syGBwn9sPHlRYBERCBPBPAtDCzyI1zwbysXDg36HlhevSpLXcbg3QxL8wyQnnm0aq6ycAkSPqaK9qNb5++ivjKVd+ZEbaUYYtIxwnT4hR3XHkiIAJZIKAYayWAeXEzixjnghjnUlo+3zAvbnq0BunWSnb68jIw0zMqVAlMCBVmGyeOSSIgAiIgAj+dFg0LetrpdUEsRifzApVkJQOTLF9dXQREoAYCKioCvhOgx+X4jybs7\/7hrN3y4PNBuPS40KONcUHjQzttfHhX8NlIPS8BokT+IwOTCFZdVAREQAREIG8EGJzL5yKMyz2PjQaL0WFeMC3HB5cZA3XRme89HQzUlXlJ9gmQgUmWbyav7sa6sI0qkxWqOmgVFAEREIFLCdDr8uhff8vQip7Xbe+HZtmTHzT7g\/dcZoF5ubCmS\/fgkKF5k1sN1L2UY7NzZGCaTTTD13NmhbEvVIMtiqbZj4pzo3naFwEREIGsE8CgzPrag8EaLk+e6LeVf7nMeh9eaN1b3mvHB94+taYL06I7blhqKOt1zkr8MjAetVTaoTizQhwYEqfwPumoKBfN074IiIAIZJUApsXp5Ja7g\/Es\/2bNZ4PeFXpYOj\/1NzZjzW7rWvuUMTUa85LVumY5bhmYLLdek2N3RoStMzPRbdwtXZm4Y8oTAREQgSwRwLhgWhjLgo69enZquX96V5zs2r6gt4X9LNUvT7GGDEyequVHXfhD8FlRSs6IuC3HMTPhLWlJBERABPJIgH+vMS2HfvB9W3PlQ\/aZ6\/8o6HXRirl+trYMTILtwlQ6\/hh8FesUhKsfZ1acmXHbcHmlRUAERCAvBMYvLPc\/9q9\/zT5xw2N2qrvP1t2\/2pgePW0dVSAVAjIwCWKftWx14N75ZuqjiC+u+mGzEmdq4s5RngiIgAhkhcCZg8MWFv9njuX+D\/7sgN02tiaoBtOjZV4CFN7+RwYmwaah25Hvo76K+MLVDxsX8tlH0TT7kgiIgDcEFEiVBPhExHotmJUTg8vMaXx4l21\/yypbdeqXp9Z2qfKSKpYiARmYFOH7fGt6XpyIM5xmPypndKL52hcBERCBNAhgVsK9LKSPX1ivxc0cYvYQ2vPLf2vbf2aVlZb3GL9llEa8umftBHJpYHjZRlGQh6rNj5Yryr4zImzjVBQOqmcNBFRUBDwjwCchzIrrYXHbtit7ghlF9IrTA43+4O\/P2cb9RwLzUlo+37OaKJxKBHJnYMqZFPcyDh8nHZdfCZiOiYAIiIAI+EsA88IvQM9ausroXQmLFXIxLUTP6rr8NMCe50dlXgCSQeXOwGBI0m6HkZERk37KIOH20OVFQAREIFjS35mXzhXrjN8hwqyE5TCFzcvKhXMnDYx6XhybLG1zZ2Di4LfK1Fx11VW2aNEi6+\/vtyVLlkgXGMADLvCJax\/liYAIiEAjBBjvwrIVDMZ15qXc9TAv\/CDjN185bZ+\/a4HMSzlQGcgvhIFJtB1CF+cFvWnTJtu9e3cqeuSRR+yhhx6yRx99NJX7V6o3XEKolBQBERCBphDAvLBybmBe7jzf81LuwkdfPWuYF44\/ce9Ntvi62SSljBIolIFxY17qaavwJ6GJiQkrp7lz59ott9ySmm644YbU7l2p3nApx0z55Z8nsREbPQPxz8D48E5DDNY9e\/xlu3LtU9ax+Ncv+bcZ08I4F4R5gedj99xo897SdklZjuVB4fdVPe+7Vp3T6H3e1OgFsnJ+I+aFOvIZxH0W2rBhgx07dsw78dCOjo56F1ccqyzFSvxZilexJve3KbYesP3us3Z05WXGWi5o4l\/dbDM+vttOvP7mS\/7tW\/sXL9q7Njxr9+15KVBXh9m2D821GT8+dUlZ\/s6rle\/PwY4dO6aGMPDu4h2WRxXCwDRqXmh4PoG4TySrV6+27u5u7zRnzhzr6uryLq44VlmKlfizFK9iTe5vU2zTYTv71R\/Y5T\/Yb+3f2GbnPrvEZi1dbfO+eOa8Br5k3e9ceMm\/e49+96xt\/\/ZpKy3vseO\/d2ugJ++7yW6+\/uoLZeuvi+\/PAe8o974aGBjgFZZLFcLA0HKYGCf2EYN7XR5p8sqJQah9fX2Genp6rL293Tt1dHTYzJkzvYsrjlWWYiX+LMWrWJP72xTb1rJtGx+1M088aONf+K1Ab3zry8YidIi\/y3La\/PQJ2\/z0T6dHlytXb77vzwHvKN5ViHdXufda1vNzaWCiZoT9sMKN5vLDeUqLgAiIQNIEdP14AhMnjwS\/UxRMid673saHd032uKyy3n3njDVd6H2JP9OM8S4b9x82xrvQ81LSwnTlUOUiP5cGJhcto0qIgAiIQNEIjI3YyQ23BeNbMC5vnDoSmBfWdJkORdi8aG2X6Wjl47gMTD7aUbUQgRoJqLgIeEbg1RE798f9QVDz1g8FvS3zBoeCBemCzAr\/wbwww0hru1SAlMNDMjA5bFRVSQREQASyRIC1XI4PvD0ImenQrJ4b7FTxH2deKKq1XaBQHMnAFKetvaqpghEBESgOAQzKmYPDdn5cy+BFW6ZCH713vrVdv9hmfPrrxg8uVksmal6uuaK92lNVLgcEZGBy0IiqggiIgAj4SgDzwmJzGBXGtUSFsWFWET0vtdQB88IaL5xDz4vMCySKpYIamGI1smorAiIgAmkQcOaFe7txLcwkiqrSzCLOjYpZRpiXd187276z9laTeYkSKsa+DEwx2lm1FAEREIGWEoial1rGtVQKlGnSrKxbWt5jLExXqayOJUDAo0vKwHjUGApFBERABPJAAPPCuBbqQm9LM83Lxv1HgtV1S1rjBbyFlgxMoZtflRcBERCB5hIYH95pmBc+C2FemnF1xrvQ87Jx\/xGZl2YAzck1ZGBy0pCqhgiIgAikTYBZRgzW7VyxLljyv554MCuMceEzkRPmhbzS5Gejknpe6sGay3NkYHLZrKqUCIhAIgR00bIEMC9j+9Yb5qWalXPjLnT8RxN2y4PPG4YFI+NE2c\/ftWCy92U+SUkEAgIyMAEG\/UcEREAERKAeAox3wbyMD++q2rxgTOhRcT0sbB94\/LDdvmskmFHEzCIG6DptWbnAFl83u57wdE6OCcjA5LhxVbXcEVCFRMArApiX8aGdUz+4WE3Py3nzcuKSXpZDJ1+zwV94q73wqYVe1VHB+EtABsbftlFkIiACIuANAcwKPS3HB5fZlNYtC8xL553rYn+zCLPC56DbtxwwJ36ziN4XxrK4Hha2j6+50W5fcLk39VUg\/hOQgfG\/jfyJUJGIgAgUksD4hZlFZ773tF3W1TMljAsL1DHjKAoGk8Jic2xZaM5p5cK5xsq5bKPnaF8EaiEgA1MLLZUVAREQgYIR5U9ZAQAAEABJREFUoNeFmUWYFH4dmmX\/ncgLr\/GCWXE9LYxrwaQwnoUxLE70vGBmCoZR1U2AQJYMTALV1yVFQAREQATKEcC8uJlFmJZy5dynIj4XYU4QvSyYlnLnKF8EGiUgA9MoQZ0vAiIgAjkj4Ma7OPNSaXAu5mXP8yeM3hd6XDAtSLOGfHoo8hmLDEw+21W1EgEREIG6CGBe3Myi6dZ0wbzwqQjzonVa6sKtkxogIAPTADydKgIiIAJ5IoB5Obnl7mBm0aylq8rOLMK0MEAXHRs7GwzKrdTjkidGqos\/BGRg\/GkLRSICIiACqRHAvBxft8wmTh4JfgYg7rPRMy+fNkzLN185bXwuYpwLYsxLaoHrxoUlIANT2KZXxUWgKARUz+kIOPNCOaZFd9ywlORF4jMRa7hgXJhZxGwiel1kXi7CpJ0WEpCBaSFs3UoEREAEfCMQNS\/hadEuVmYX8dmotLzHGKDr8rUVgTQJyMCkSV\/3LgQBVVIEfCWAeTl67\/kfSLxm62ErZ1427j9imJfS8vNlfa2P4ioWARmYYrW3aisCIiACAQG3ui6L0WFegszQf5hhRM8Ln45Kkz0vJZmXEB0lfSAgA+NDKyQagy4uAiIgAhcTYIE6VtdlmnTcAnWYl\/DaLjIvF\/PTnh8EZGD8aAdFIQIiIAItIYB5qbRAHeaF8S70vGhtl5Y0iW5SJ4HEDUydcek0ERABERCBJhBgWjSm5dCKGYbGh3cZPS9x06QxL8w00touTQCvSyROQAYmccS6gQiIgAikRGBsxE5uuC1YmI5PRYhp0pXMC5FqbRcopC4FMA0BGZhpAOmwCIiACGSSwKsjdu6P+4PQMS0M1kVxM43oeWGBOgrLvEBBygKBXBqY3t7eS9iTh6IHyEPRfO2LgAiIQFYJMD2anhfiv3LtU7HTozmGGOuCeXn3tbONBeqmFqbjoCQCHhPInYGJMyPkHTp0yBBp1x6kyUOkXb62IiACIpBVAmcODhtru0xMTNiMT3\/d2q7sKVsVpkkzYJfVdZ+876ay5XRABHwkkDsDgxnxEbRiEgERqImACtdAgB4XND68004MLjM+Fc17+IcVr4B5cQvUaXXdiqh00FMCuTMwnnJWWCIgAiLQdAKYFmYY8SOM9LpUWtvF3ZzxLmHzojVeHBlts0ZABqbKFhsZGTEnumalCcs1g8nud9VPbezVM3DqiGFYwhof2mljX\/uCdSz+sHWtfcrmbf6hzbpjbdm\/TcwLC9R98dkRe+B9V03q6rJlvaq7\/h5raif3rmJb5Ssuk8XelMmoUwi6v7\/flixZEmjDhg127Ngx78TDOjo66l1ccayyFCvxZylexZrc32ZqbL\/7rB393Z8PxrbQ0+I09ndftRm3Ddhrt37M\/vEt19qJ19889fcfjfW5g4ftY396wDAvv\/SOy63\/nW1TZXnG01Y03rTjqXR\/32PdsWNH8K7incW7K4VXZktuKQNTJeZNmzbZ7t27A61evdq6u7uTVF3XnjNnjnV1ddV1bqvrk6VYYZOleBVrcn+babC9\/Af77dxnl1hbW5t1Dw5dpHnrh6379k9c8jf\/xsxO++d\/8S+N7RszZwfbNY+P2qkzZqyuO\/grCy45h+c8TaXBtt76+h4r7yj3vhoYGKjyLZe9YjIwVbbZokWLrK+vL1BPT4+1t7d7p46ODps5c6Z3ccWxylKsxJ+leBVrcn+brWZ75okHbfwLvxUMyuUHFztuWGph8WxGtfnpE3bnIy\/Z4j\/8X\/bv\/\/xUsO373IHAALHGy9J3vNXLfyNazTbKrZZ932PlHeXeV7y7qnzNZa5YvIHJXDUqB8zMpN7eXkOkXWnS5CHSLl9bERABEUibAINz3W8WsYJuNfFs3H\/YmFnEtOi9v\/EO237HXHvsnhsN46I1XqohqDJZIpBLAxNnRshD0cYhD0XztS8CIiACaRBgkG7YvMQt+x8XlzMvpeU9Vlo+3xZf12k3v619cjs7UNw5yms+AV2xdQRyaWBah093EgEREIH6CWBWWHguLGYWjVf4wcXo3ZhZhHlhRd3SBfMSLaN9EcgjARmYPLaq6iQCIuA9AczLyS13BwvPsfic05nvPW2zlq6yanpewuaFz0al5fO9r7cCFIFmEZCBaRZJXUcEREAEpiGAaaG3ZXx4pzEVeuLkEWNwbljzBoeqNi8f3HrAvvnK6WBmUWnys9E0t9dhEcgVAa8MDINpp6NbTZnprqHjIiACyRDQVcsTYFwLpuXE4DIb27t+spdldWBe2rp6LKzyV\/jpEXpeMC\/kMEB38XWzSUoiUCgCXhkYyGNQwiLPiXwNuHU0tBUBEfCVAL0sYY3tHTQ3o4jelnnrh6zamUWujpiWZ14+bShsXq65ot0V0VYECkXAOwODQQkL0+JEfqFaR5WtkYCKi0C6BPhE5HpZ6GlxYlxL54p1wach19tSS6QM0sW0OL372tlGz4vMSy0UVTZvBLwzMFHAMi1RItoXARHwgQBmhbEsYWFeiI0Vc+lpcapmXAuziOKEeXFru7CWC+LXo2VeIC0VmYAXBsb1sIQbwuWxxcQg0uEyvqUVjwiIQAEIjI0Yn4QwK6e23G1OY6FxLayW63pa2Faiwqehd2141u7b81KsMDWlC9OjMS2o0vV0TASKQsALA4M5ccKkILfP1jUGaY65fW1FQAREoKUEXh2xcy98xc4882fGJ6HefefMid6Wase1YFowJgjzQh3oWXn1oWUWFfklzTACkZRfAnXVzAsDE44ck4KcUXFbV4ZjLq2tCIiACLSKAJ+MXt3+m2aTBqbzzvPjWeq5N5+EGMtCjwvp0mTvCiZFPSv10NQ5RSbghYFxJiW8DRsV8hEN5bakJREQARFoBQHMy\/F1y+zs8Zdtxsd3W8fiX6\/6tvS2MHOI3hYMixvPQk8LxqWk3pWqWSZWUBfOJAEvDEzUrIT3oco+wrywJU8SAREQgVYQcOaFe3Wtfcqs8yqSVQnzQk+L63HBxJQme1xKMi1V8VMhEahEwAsDgzFBLlDSyO1rKwIiIAJpEAibF9ZuuezKnqrDwLxgXI6NnTV6Wir0uFR9TRUUARH4KQEvDAy9KsiFRRo5E8MWhfNcWW1FQAREIAkCLETHTCOuzQDd6WYTUc7JmRf2tV4LFCQRaD4BLwwM5sRVLWxSSJPPFpGWREAEmkxAl7uEwNjeQWMRullLzy\/3f0mBChkyLxXg6JAINJGAFwbGmZPolnq6PNIouk+eJAIiIALNIoB5ccv+Vzst2t2bMS7hadGaWeTIaCsCzSfghYGJqxa9MmHFlVFeLgioEiLgDYGweem8c7CmuJhhxIDdlQvnBmNeajpZhUVABGom4J2BcaaFnpawyK+5djpBBERABKogwGBdzMv48K5ggbp6zAvTo0vLe4xl\/qu4pYqIgAg0SMA7A0N9MC5swyIvERMTvonSIiAChSGAaWGgLsZlbO96w7zMWroq+MHFWiDQ8+LMS0nTo2tBp7Ii0BABrwwMBgWjUq5GHKNMuePKFwEREIFqCGBeWJiO3zHCuHAO411q6XlhsC7mhXEvpcmel5LMCxilAhFIu6peGZi0Yej+IiAC+SfgzAs1ZW0XpkhjXvgBRvIq6fiPJuzJl16zgX0\/DH54EfPCmBeZl0rUdEwEkiHgnYGhhyWsaLXphYnmaV8EREAEqiHAJ6NG1na5Y\/uLtv3bp43eF2YYff6uBSbzUg35JMromkUn4J2BwaCEVcnMFL3xVH8REIHpCWBa+FSEGlnbhenRExMTtu1Dc+3xNTcGg3UXXzd7+gBUQgREIBECXhkYjAuGJVxT8pyix8LllBYBERCBMAE+FY3tHTSMyxunjhjiUxEKl5suzWcizAs9Li98aqHNe0tbcIr+IwIikC4BrwwMKDArGBXEviQCIiAC0xHArIwP7wzMCoYFjYVmFs0bHDLEyrrTXSt8nEG6WtslTERpEfCHgHcGBjSYGISJCYs8jksiIAIi4AhgXhjXgmGhl8WJ4\/S21DKziHOcMC9uerTWdnFUtBUBfwh4aWAcHgxLWC5fWxEQARGAAL0umJf2G5Yas4noZXHCvFQzs4jrIAbm8rmIHhfkzIsG6UJHEgH\/CHhtYMBFDwxbyS8CikYE0iYwdmF8C5+FMC2NxIN5OW9aDgczjNin10XmpRGqOlcEkiXgjYHBqKBwdd0+27DCZZQWAREoBgE+FdHjcnxwmaF6f3AxSguz8sGtB+zY2Fl74t6b7Mn7zov1XaJltS8CIuAPAW8MDEj4XIRRIc2WfdJsndg3q\/2\/XA9FzyQPRfO1LwIi4A+BwLwM7bSxvevtsq6eQN2DQzUv+x+tkTMv5GNemGlEWhIBEfCfgFcGBlwYFQwFW\/abIXc9rknaXZM0eYi0y9dWBETAHwKYF5b9Hx\/eZYxrcaplfEtcbTAvTI\/mmMwLFKRCEMhRJb0wMGHzQFqGIkdPmKoiAg0QcOaFS7Dsf6OmhesgButiXuhx+c7aW40t+ZIIiEB2CHhhYDAsyJkX8Ll90uQ7sS+JgAjkn0DUvLRNfjpqRq2ZHs2AXca4YF6acU1do2oCKigCTSPghYFxtQmbFvLYd1vSTuTVIs5zBoh0Lee6siMjI+bEcuLShImBGCT2DJw6YkyP5vpXrn3KrPOqpjxvmBemRz\/wvqts84q3N+WaxCjpb8GnZ8C9q9i6d1get14ZGACHDQamI7zP8XrkrsO1SNdzjf7+fluyZEmgDRs22LFjx7wTD+vo6Kh3ccWxylKsxJ+leDMf6+N\/GJgX611kMz79dTvx+pvrfqafO3jYtv6Pl4zPRWjj\/iN2z8\/Ntv53ttV1zcyz9fDfLf6+kNg2752yY8eO4F3FO4t3Vz3vvCyc45WBCZsL0hgOXyBu2rTJdu\/eHWj16tXW3d3tnebMmWNdXV3exRXHKkuxEn+W4s1yrO3f2Gbn9n7SOless3nrhxt6lt+Y2Wkbhk\/bI3\/\/mr3n+rfaR269yvgto8FfWVD3dbPMlufYZ4lt894pvKPc+2pgYMCX12jT4\/DCwGBWELVji8Jp9sPiWKu1aNEi6+vrC9TT02Pt7e3eqaOjw2bOnOldXHGsshQr8Tcp3pa0TaZiPfN\/beaLf2Wv\/scb7eT9C+zMkxsD88Ly\/3CvVyd\/YnbnIy\/ZifEJY4aRW5Su98rLG2qDTLHN0L8HtLPYNu+dwjvKva94d7X6fdmq+3lhYOhpQVSaLSKNSEdFfi3ifGeASLtzScflu+PaioAIJEeAQbrjj3\/Gzj212ZhdNGvpquDnADAvjdyV6dEsTMc1MC+aYQQJSQTyR8ALAxOHFXOBnMGIK1NLHtdC0XPIQ9H8XO6rUiKQMgFMy6ktdxsDdIO1Xf7n12zGnb9vnWv+xDAujc40wrww1oVqyrxAQRKB\/BLwysDEGQnyUH6bQDUTgWIQwLxgWs4cHDZ6W9C8h39odm1fUwC4tV3efe1sY3q0el6aglUXEQFvCbTSwDKTwlMAABAASURBVHgLQYGJgAgkS2B8eGfQ68Jdrtl6OOhtoceF\/WZo4\/7D5tZ24beMmnFNXUMERMBvAl4aGPfZiK3f+BSdCIjAdATGQr8ajXmZrnytxzEvrO1SWt5jDNat9XyVFwH\/CSjCOAJeGhgC5bMRIi2JgAhkkwDmZWzf+mBmEb9h1MxaMN4lbF5Ky+c38\/K6lgiIgOcEvDAw9LSEBbPwfjTNcUkERMBvAmHz0szPRdQa87Ln+RPGuJfSZM9LSeYFLIlJFxYBHwl4YWAA43pbKm3dMcpLIiACfhJgsC7mZXx4V9Dz0izzgmlhnMsV9w8FK+tiXlYunGsyL34+B4pKBJIm4I2BqbaiMjHVklI5EWg9gfPmZb1hXphl1BzzYoZ5YW2Xb75yOhjnwlgXZhrJvLS+jXVHEfCFgHcGhs9FvsBRHCIgAtUTwLy4adKMd2mmeQmv7UKvC6o+MpUUARHIIwGvDAy9KyiPoFWn7BJQ5NMTcOaFkvPWDwUr65KuV\/S4ID4TYV60tku9JHWeCOSXgFcGJr+YVTMRyC+BqHlpdDVdZhbxuQjjQrq0vMe0tkt+nx\/VTATqJeCNgeHTkROVIR3dkofIL45UUxHwjwCmxYmfBSBCel7izAs9KeV0\/EcThtxxDAu9Lnwi4qcAUEkzjMAriYAIRAh4YWD4bBQWMYb3o2mOSyIgAukQYIbRydDvGc1aujr4EcaoecGUYEhcbwo9KlHd8uDzdvuuEWPLsWdePm2YF0zL4utmm34OIJ021l1FIAsEpjUwaVWCnhaU1v11XxEQgYsJ0OOCeWFhuo53vse6B4eMXhcG7IZLYlyQW6cFQ0JPSpz2\/sY7bPsdc+2xe240jvOpCPMSvp7SIiACIhBHwEsDE+5xiQtaeSIgAq0lgHkZH9oZTI\/uXLEu+C2jjhuWWrjXBdNy+5YDRk8KojcFM4LoTYlXp938tnZzx1pbK91NBBIloIsnTMA7A1Op16XSsYQ56fIiUFgCmJexvZXXdsG88Kno2NjZoCfF9abQ+1JYcKq4CIhAogS8MzDlaot5oWem3HHli4AINJ8A5mW6tV0wL\/S4cHcWl1NvCiQ8kEIQgZwT8MrAhE0K6bBoB\/bZSiIgAskTcOaFOzHWhU9GpMNixhDmhZ4WzEv4mNIiIAIikCQBrwxMuKL0tjiR79IyMdCQRCBZAlHzEh7r4u7MDCN+m6i0vCdY3t\/lX9hqIwIiIAKJEvDKwGBSEq2tLi4CIlCWAKblzMFhQ25tl2u2Hr5ooK47GfOycf8Rw7yUtE6Lw6KtCIhACwl4ZWDUu9LCls\/7rVS\/mgiM7R00TMuJwWV2asvd5tZ2iV6E8S6YFz4dlSZ7XkoyL1FE2hcBEWgRAa8MTLk60zODuUGky5VTvgiIQPUE6GlBmBfWdmF6ND0ujHeJru3CVTEv4bVdZF6gIomACKRFwAsDgzFBQGCLSIeFcUHhPI\/TCk0EvCXAp6LjF3pa6HE5872nDfPSeedg8LkobrwL5oXxLud7XuZPfjqa7239FJgIiEAxCHhhYDAmCORsESbGiXxJBESgMQLjwyxEt9OYFj1x8ojRyxL0uAwOBQvTxV0dw4LCa7ww4yiurPJEQAREoHEC1V\/BCwMTFy4mxklGJo6Q8kSgOgJ8JmJ8C2NbUNuVPcFPADAtOq63havS43LF\/UNGrwu6urPdWJxOv00EHUkERMAHAl4ZGAxLHBTyUdwx5YmACJQnwPgWPhNhVnr3nTM0b7LHpZxx4Ur0uLi1XV59aJkhfqNI5gU6Ut4JqH7ZIeCVgXE9LeFtdlAqUhHwiwDmxQ3O5XNRNdExw4gel9Jyre1SDS+VEQERSI+AVwYGDPS0hOXMDMckERCB6gice2qzjT\/+manBudWchXnR2i7VkEqyjK4tAiJQLQHvDEw0cGdmMDLRY9oXARG4mAAzjM488aDZC1+p2rww3gXzwqcjel5KWtvlYqjaEwER8JKA9wbGUcPIyMQ4GtqKwKUEMC\/jQztt7GtfMLvlV23WHWvtmZdPG8aksk4EZZhdJPNyKVfliIAI+EkgMwYGfI2YmN7eXkNcJyzyUDhPaRHIGgHMC9Ojx4d3WeeaP7EZtw0YvSqf+POXpmYSMbYlTpicz9+1QGu7ZK3RFa8IFJyAFwYGA4FoC7aIdLPE9TA\/iLS7LmnyEGmXr21aBHTfWgmMD0\/2uOwdDNZ24VxW0R27erFte+607Tvwj0avCrOIKokZRouvm83pkgiIgAhkhoAXBgYDERWGAkVJUi6aV8t+o+fXci+VFYGkCLC2y6EVM2xs73obn+x1YZo05uX4m+dOGpdT9lfffy0wL\/oklFQL6LoiIAJpE\/DCwMRBwGigOBMTV366PK6DKpXTMRHIAoGxyR4X1nZxP7jIarpMk8a88Inoi8+O2D0\/N9seeN\/VWaiOYhQBERCBugh4a2BcbTAxLt3IlusgmZhGKOrctAlgXuLWdmEmkVvu\/7F7brTbF1yedqi6vwiIQHEIpFJTbw2Mb0ZjZGTEnCYmJkwSg5Y8A6eOGAN0MS78DADmZdaHfjeYYeTu78wL+5iXeW9p0\/Opv1E9AwV+Bty7im0qzqJFN\/XWwLSo\/lXfpr+\/35YsWRJow4YNduzYMe\/Ewzo6OupdXHGsshQr8acS73eftaOfu8uO\/u7PB1Ojx4++ZDPu3GSv3fqxqTZ+7uBh+8DDzwcvq20fmmszfnwqMNp6DpL5+0zlOajz35osxdrw31idjLhvPfKd7Y4dO4J3Fe8s3l1Vv+gyVlAGpsoG27Rpk+3evTvQ6tWrrbu72zvNmTPHurq6vIsrjlWWYiX+Vsf71je\/buf+uN\/axv+PzRscsonBF234F\/fYhtfeZxuGT0\/p9l0j1tbWZi98aqHdfP3VQdu3Olb41KssxUodsxRvlmIV2+a+T3hHuffVwMBAlW+57BUrhIFxY1\/4LEXaNRNp8hBplx+3XbRokfX19QXq6emx9vZ279TR0WEzZ870Lq44VlmKlfhbGW\/b+KiNPfj+wJgws+hk+1X2+Itj9vDXR+3kT+wilZb32HfW3npRm7cyVtg0oizFSj3LxHsRf8r5oCzFCq8sxet7rLyj3PuKd1fcOy0PeYUwMDQUBgWRDos8FM5TWgTSIsB4Fxak4\/6YFzeziJV0WdOFNVvCKmnZf1BJIiACBSRQGANTwLZVlTNGYHx4px29d34QNVOjMS9uZtET995UfqXc4Az9RwREQASKRUAGpljtrdp6RgDTwuwip1lLVxvmxc0sIlzMyzVXtJOUREAEREAELhCQgbkAQpu6CejEOgjwqYip0WN719sbp44EYjE6JPNSB1CdIgIiUDgCXhqYagbVFq6lVOHcEMC8jA\/tDH4CYNbSVcEso6d\/cY9tff09wQ8vvmvDs0FdGZyrnpcAhf4jAiIgApcQ8NLA1DSo9pIqKUME\/CWAeTm55e7AvNDb0nnnoG3cfzgwLs+8fNrofdmyckEws8jfWigyERABEUifgJcGJn0sikAEmk8A88IMo0M\/+H6wpsudwz9jt285MGlgjlhpeY+52UXMNmr+3XVFERABEbiYQNb3MmVg+LSUdeCKv5gEnHk5OnbW1nQ9ZA8dOGd8HkL0uJQ0HbqYD4ZqLQIiUDcBrwyMDErd7agTPSTAJyF+HXrNw38TTI925uWyK3uMmUUYF6QeFw8bTyG1gIBuIQKNEfDKwDRWFZ0tAv4QYFwLa7h0fvfLVvrGB6ytq8f2fPBv7aO\/2BeYF3pe\/IlWkYiACIhA9gjIwGSvzRSxRwQYdItZYSxLWBv3H7F7\/t8u+42X15tb24XeFj4Vybz40YCKQgREINsEZGCy3X6KPkUCmBd6WVjmH1MS1q6uv7R7frTLOlesM2YbpRimbi0CIiACuSQgA5PLZlWlkibgzAv3CY9n2fwLHbbhzV+2G\/5+c2BemCZNmUulHBEQAREQgUYIyMA0Qk\/nFpIA5sUtNod5oecFEMw0cgvU0fMi8wIVSQREQASSISADkwxX76+qAOsjsOf5E4Z5efe1s4PF5sLmhZ8FGB\/eZayuK\/NSH1+dJQIiIALVEvDKwGgF3mqbTeXSILDtudM2sO\/lqUXnXAz0vLBA3ZmDw8F4F5kXR0ZbERABEUiOQEoGpr4KyeDUx01n1UeAT0UM0KXHpe9zB2z7t08H5oWZRO6KzrywP2\/9kHXcsJSkJAIiIAIikDCBTBmYhFno8iIwRQDzwvRoxOeiFTe91bbfMdceeN\/VU2Wi5oW1XqYOKiECIiACSRDQNacIZMrAaKXeqXZTIkECmBemR3\/zldP2+bsWGOu3YFxuflv71F0xL0fvnR\/sX7P1cLBQXbCj\/4iACIiACLSEQKYMTEuI6CaFJuDMCxCYYbT4utkkL9L48E7DvLgF6i46qB0RyDcB1U4EvCHglYGhhyUqb0gpkNwSYJwLq+hecf9QMMOIimJe3Awj9p3G9g7aqS13B2u8aIE6R0VbERABEWg9Aa8MDNVnoG5YYUPDcUkEmkmAMS784CJmhU9FqJx5OffUZht\/\/DOBedFMo2a2Qg3XUlEREAERuEDAOwNzIa6pTdjMTGUqIQJ1EuATEaaF3hbEbxaVlvcE41xWLpxrCDPD5RnnQo\/LoRUz7PhHOsxe+IrMC2AkERABEfCAgPcGxgNGCiEnBDAvLETHJyNnWr6z9lYrLT8\/GDdcTcwLa7uMD5\/\/PaNZH\/sjm3Hn79usO9aGiyktAiIgAiKQEoE3pXRf3VYEWkIA08InInpbWM8F88LMIkxLuLeFYALTMrjMgh6XdcvIMtZ24XMRA3bt2r4gT\/8RAREQARFIn4AMTPptUH0EKlkTAcyLmw7N2BZEj0ulmUXcgMG5nXeuM02PhoYkAiIgAn4S8MrAMN7FT0yKKmsEnnn59NSMIkwLvS0orh6Mc2FmEb0s8waHjC2KK6s8ERABERABPwjUYmBSj1gGJ\/UmyEQAfCai5wXDgnmpFDTmZWzf+mBwLj0vlcrqmAiIgAiIgD8EMmVg\/MGmSHwlwAwjxryULswsKhcn413C5oVxLuXKKl8EREAEGiOgs5MgIAOTBFVdMxUCmBc3LboUM7PIBYV5GR\/aaW6GkcyLI6OtCIiACGSHQKEMTG9v7yUtQx665IAyMkOAwbqYFz4dlSZ7XkrTmJeTW+4OzMuspatM5iUzzaxAGyCgU0UgjwQKY2DiTAp5jKtBpPPYwHmvE+bFre3CmJfpzAtru0ycPGKMd5F5yfvTofqJgAjkmUBhDEyeG7GodcO8MN6Fnhe3tks5Fnw2wrxwnLVdOm5YSlJqCQHdRAREQASaT0AGpvlMdcUWEMC8MNPo2NhZ47eL4tZ2cWFEzUtbV487pK0IiIAIiEBGCRTCwPB5iM9EGW0jhR0h4MwL2ZgX99tF7EeFeTl67\/mfCtDCdFE62hcBERCB7BIohIFpRvOMjIyY08TEhEmtYYBZYVG6sPhJAPg\/ds\/ZqJZhAAAQAElEQVSNNu8tbWXbYnx4p2FeOhZ\/2OY9\/MOy5biW1Jr2FGdx1jOQ\/DPg3lVsm\/H+8\/UahTEw9MLQCG5Luhb19\/fbkiVLAm3YsMGOHTtWpVpXjod1dHTUu7jiWE0X63MHD9vav3jRPvDw88anIqePf+lFu\/lt7fbkqqtsxo9Pla3r0Ud+x1hd124bsLMf\/C9ly8XFFpc3Xbxx56SVp1iT+5sTW7Hl79r352DHjh3Bu4p3Fu+uWt51WSpbCAPD5yNEw7gt6Vq0adMm2717d6DVq1dbd3e3d5ozZ451dXV5F1ccq0qxvjGz0752ZMK++vJZ+8itV9kLn1o4JT4ZPXnfTRXr2P6NbWZPbQ5W15330Qcrlo2LLS6vUrxx5dPMU6zJ\/W2Krdjyt+37c8A7yr2vBgYGannV+VV2mmgKYWDKMcDM0CODSJcrR\/6iRYusr68vUE9Pj7W3t3unjo4OmzlzpndxxbEqF+vJn5g98Phhe\/zF08aUaNR75eUWVtz1yGsbH7UzTzxob3zry4F5YZo0+c1QuXibce1mX0OxJve3KbZiy9+r788B7yj3vuLdxTssjyqUgYkzKeShPDZu1urEeBc+FbmZRazrUm0dGKzrVtfVAnXVUlM5ERCBCgR0yHMChTIwnrdFocNz5gUIfCaqNLOIMmFhXtzqulqgLkxGaREQARHILwEZmPy2bWZq1qh5YYE6VtfVAnWZaXIFWg0BlREBEahIQAamIh4dTJoA06OZFs19vrP2Vqu15wXzwrmYFy1QBwlJBERABIpBQAamGO3sVS3pcdl34JRte+603bH9RWOsC+alliD5bMQaL5wj8wKFpksXFAEREAGvCcjAeN08+QoO47Jx\/2Gjx2Vg38v2d\/9w1krLe2zLygU1VdQtUEePi1bXrQmdCouACIhAbgjIwOSmKf2sCKaFH1s8rxPGFtNy\/Pdute13zLUH3nd1fOBlcsf2DgYL1M1autowL2WKKVsEREAERCDnBGRgct7AaVYP88K06Pv2vGSI8S6l5fMne13m1xUW5mVs3\/pgjRdmG9V1EZ0kAiIgAiKQCwIyMPHNqNwGCTjzwmUY3\/LqQ8uMFXQZ70JeLWK8S9i8sEBdLeerrAiIgAiIQP4IyMDkr01TrxHmhXEuBIJ5qWVmEeeEhXlxC9R1rlhnMi9hOkqLgAiIgG8EWhePDEzrWBfiToxxwbzQ04J5aaTSmJexvettfHiXaXXdRkjqXBEQARHIHwEZmPy1aWo1YoYRY11KdcwsigaNeWGNlzMHh43xLup5iRLSvgiIQBwB5RWHgAxMcdo60ZpiXjbuP2KYl9Ly+gbpugCdeWGfNV46blhKUhIBERABERCBKQIyMFMolKiHAONdMC98OipN9ryUmmxeWOulnrh0jgikQ0B3FQERaBUBGZhWkc7hfTAve54\/v7YLY16aYV7c6rqs8SLzksOHRlUSAREQgSYRkIFpEsiiXQbzwngXel4+f9eCyU9HjX02Gh\/eaZgXLVDX2JOks0VABESgKARkYIrS0k2sJ+aFBeqOjZ21J+69yRZfN7uhq49dWF2XadIM2G3oYjpZBERABESgEARkYArRzM2rpDMvXBHzcvEaL+TWJsyLW11XM41qY6fSIiACIlBkAjIwRW79GuuOeWGNF05r2Ly8OmLnntpsZ575s+CnAWReoCqJgAiIgAhUSyBXBqbaSqtc7QQY64J5oceFBerY1n6V82cwTfrMM18ye+ErWqDuPBL9VwREQAREoEYCMjA1AiticaZJM2CXmUaYl0YYYF5Obrnbxr72BZtx24DNumNtI5fTuSIgAiIgAo0TyOQVZGAy2WytCxrz4hao27JyQUM3xrywuu7EySPWtfYps1t+taHr6WQREAEREIHiEpCBKW7bV6w5413C5qUZa7xgXrgpq+tedmUPSUkEREAEzMRABOogIANTB7S8n4J5cQvUlbS6bt6bW\/UTAREQgUwSkIHJZLMlFzTmhZ4XBu0y5qVUw08D8ImIBemODy6zsFigjoi1ui4UJA8JKCQREIEMEpCByWCjJRUy5oUF6r75ymmrdXXdwLwM7bSxvevtsq6ei8TidJiXpOLWdUVABERABIpHQAameG0eW2NnXjjIGi+VVtfFrJzacvdFvSyMbxkf3hVMi8awhMXPA3BdqQwBZYuACIiACNRMQAamZmT5OyFqXiqt8XLm4LDxSYhtuKdl1tJVxuBcLUiXv+dDNRIBERABHwnIwPjYKi2M6eirZ40F6rgla7xUMi9jewftxOCyyV6W1cYnoXAvC8albfLTEdeRREAEREAERCBpAjIwSRP2+PoM1MW8MFgX81IpVMyL+80ijEulsjomAiIgAiIgAkkTSN\/AJF1DXT+WADONWF23tLzH4haoY5zL+PDO4HMRn4yceaGnJfaCyhQBERABERCBFhIojIHp7e01FGVLHorm53kf8+JW1y3FTJPGvATL\/e9dbx03LJ38ZLQq+GQk85Lnp0J1EwERyBqBosdbCAODQTl06JAh0q7RSZOHSLv8vG4ZrIt54dNRabLnpVTGvDCjiOX+GZTL5yKMi8a35PWpUL1EQAREIJsECmFgstk0zY0a8+JW12XMSyXzwp0xLzItkJBEQATiCShXBNIlUAgDQw9LupjTvTvmhfEu53te5ls588JYFyKVeYGCJAIiIAIi4DOBQhiYZjTAyMiIOU1MTFhWhHlhdd3Dp16zx+650Vbc9NZLYh+\/MFjXOq+yeQ\/\/0NhmpX6KMzvPYrPbStdT2+sZiH8G3LuKbTPef75eo1AGhnEu9fbG9Pf325IlSwJt2LDBjh075p14WEdHR6fieu7gYfvAw88HhmXbh+bajB+fmjrm4j\/6yO8Yq+raLb9qMz799UuOu3LN3kZjbfb1m329LMWrWJP72xRbseXfFt+fgx07dgTvKt5ZvLt8NSCNxlUYA9OIeQHypk2bbPfu3YFWr15t3d3d3mnOnDnW1dUVxPXGzE5b8\/iotbW1GT8NcPP1Vwf54bjbv7HN7KnN1rlinc0b+NIlx8Nlm50Ox9rsaydxvUvj9a\/9Xb0Va3JtI7Ziy9+Z788B7yj3vhoYGOAVlksVwsA0al5o+UWLFllfX1+gnp4ea29v904dHR02c+ZMe2HkrPV97kBgXligrvfKy4NY28ZH7cwTD9rJ+xfY8Y902Bvf+nJgXphl1Or6uFhbfd9675eleBVrcn+bYiu2\/Bvi+3PAO8q9r3h38Q7LowphYGg4TIwT+4jPSS6PNHlZUbk4tz132u7Y\/qIx0wjz4sq5tV3Gh3cF67owPRphXlwZbUVABERABEQgKwQKYWAwJ2GFG8flh\/Oymt789Anb\/u3TVlrec9HqupiX8NoumJZZS1cbi9Rlta6KWwREQAREoNgE6jQwxYbmY+1ZoI7Vde\/5udn2wPuuNkyLE+aFmDU9GgqSCIiACIhAHgjIwGS8FZkmjXlhjZeB98y1NYtm2\/jwTsO0sK4LW6oo8wIFSQREQARSJqDbN42ADEzTULb+QpiXL\/73b9mjf\/0tW9HzupUWXmbnntpsY9t+Mxjn0j04ZIxzuWbrYdOquq1vH91RBERABEQgOQIyMMmxTfTKfB46MbjMVv7lMnvyRH+wPT7w9qlp0YxzYYwLSjQQXVwERCBLBBSrCOSGgAxMhpoS0+LEp6HuiVGjl8Wp81N\/EyxGN+uOtRmqlUIVAREQAREQgdoJyMDUziyVM8LjWr7127cGMTCuhR6WsPgZgOCg\/iMCPhJQTCIgAiLQJAIyME0CmeRlxvYOBsv9n+peZGuufMj+9Np1Zhte0riWJKHr2iIgAiIgAl4TkIHxunnMMC9j+9bbV3vW2G1ja6z9nUvtCxs+btdc0e555F6Gp6BEQAREQARyQkAGxsOGPHNw2JAzL9vfssrW\/tOvBQvUPXnfTR5GrJBEQAREQAREoLUEZGBayXuaezFA9\/jgsuBzETOMznzvacO8bP+ZVYF5KS2fP80VdFgEREAEREAEikFABsaTdg7My7plNnHyiP3vf\/df7ej9B+yLtz5iMi+eNJDCEAEREAERSI1A3I1lYOKotDjPmZejY2ft\/W2\/Z7\/z3Tl2x74xe+bl879rpJ6XFjeIbicCIiACIuA9ARmYlJsI88KS\/5iXNV0P2WVX9tjn71pg\/JI0411kXlJuIN1eBERABEwIfCQgA5Niq7C2C+bleNtc+8QNjwXm5Yl7b7LF183WLKMU20W3FgEREAER8J+ADExKbcQMo1Nb7raxf\/1r9sHu3UEU9LpoenSAQv8RAREIEVBSBETgUgIyMJcySTwH8xJe22XlwrnBJ6PEb6wbiIAIiIAIiEBOCMjAtLAhGe\/izAvTo93aLltWLmhhFLqVCNRKQOVFQAREwD8CMjAtahPMy\/jQThsf3mWYF02PbhF43UYEREAERCCXBGRgWtCsmJeTW+62g49vs62vv8dkXmqDrtIiIAIiIAIiECUgAxMl0uR9zMvxdcvs0A++b19b+Fn76vw1WlW3yYx1OREQAREQgeIRkIGZts3rL+DMC2u8fOb6rfbffnL9pHmZH6j+q+pMERABERABERABGZiEnoGweWGBuhNtc401XphxlNAtdVkREAEREAER8IdAwpHIwCQAGPPCAnX0vIQXqNMaLwnA1iVFQAREQAQKSUAGpsnNPj680zAvLFCHeeHy9LzIvEBCEgEREIGWEdCNck5ABqaJDcwaL6yue\/BnB+y2sTXBlbW6boBB\/xEBERABERCBphKQgWkSTswLq+uyxsuqU79sjHXBvDTp8rqMCIhA1ggoXhEQgUQJyMA0iJfxLpiX8cgCdVpdt0GwOl0EREAEREAEKhCQgakAZ7pDmBe3uq4WqJuOlo63mIBuJwIiIAK5JiADU2fzYl7c6rqsrKsF6uoEqdNEQAREQAREoA4ChTcwvb29hmphh3lhdd2Jk0fsi7c+Ysw4Ki3XAnUXMdSOCIiACIiACCRIoNAGBuNy6NAhQ6Sr4ezMC2XnrR+ybb\/9fmO8C4N2yUtTo6OjtmvXLmObZhzV3JsYsxIr9clSvIqVFktGYpsMV64qtlCQaiGQVwNTC4Oqy2JeWOOFEzAvbV09JL0R\/wA8+uij3sRTKZAsxUo9shSvYqXFkpHYJsOVq4otFKRaCMjAVEnLmRdMyzVbDxvbKk9VMREQAREQARHICIHshCkDU2Vbjb7eZv\/8H75ob\/pP37CRkREv5aria3zhuLIUK3FnKV7Fmtzfp9iKbVb\/PXDPbp62MjDTtOZVV11lixYtsv7+fvu3v\/WfbcmSJd6KGKkOW5\/jJDZizEqsWYs3S2yzFKueg2T\/7XPPAltY+yxizMq\/X8TKO4x3GTHnSTIw07Qmjb5p0ybbvXu3JAZ6BvQM6BnQM5C5Z4B32DSvukweloGpotkwMX19fSaJgZ6BvD8Dqp+e8fw9A7zDqnjVZa5IoQ2Mmz7NFGrSmWs9BSwCZ4PlSAAABx5JREFUIiACIiACBSVQaANDm2NcEGlJBNImoPuLgAiIgAhUR6DwBqY6TColAiIgAiIgAiLgEwEZmGlag89LaJpiqR0mNhQNgDwUza+835qjcXGRh1oTQXV3IR4ULU0eiuanvU9MKBoHeSian8Z+XBzkoWg85KFofqv24+5NHorGQB6K5rdyv9z94\/LJQ62ML3yvuHuTh8LlSJOHSKeluPuTh6IxkYei+a3Y574oei\/yULX50XK+7svAVGgZGpzPS4h0haKpHCImYkOkXRCkyUOkXb4P27h4yCNWRNqXOIkHhWMiTR4i7UOsxEAsxIRIk4dIk4dIk5eW4u5PHrEh0i420uQh0i6\/Vdu4e5JHPIi0i4U0eYi0y2\/lttx94\/LJI1ZEupVxcq+4e5JHPIg05RBp8hBp8lqtuPuSR0yItIuJNHmItMtvxZb7cV9E2t2TNHmI9HT57ngWtl4ZmCwAU4zFI8AffvFq3fwaZ4ljlmKlpbIU73SxTnec+rZSvsXTyrr7fi8ZGN9bqEJ8+sOqAKcJh\/h\/K6gJl9IlckBAf2\/JNiJ\/ayjZu+T26lbE51MGJr\/Ps3c14x+nLP2RESsibu9gRgJycRIr6chh7RaQQNaeBZ5bRNy+N5eLk1hJ+x5vXuOTgclBy+qPKAeN2GAV3DPAP6akG7ycTq9AAL5wrlCkeIcKVmP3DPAckPap+sRDXD7FlFQsMjBJkW3RdbP2sBIvaNyWtCQCWSHAc5ullwPxwtZtSUv5JUA7Z+n5bLQlZGAaJZji+Vl7WPnDQiBzW9KSCDRIoCWn6++tJZh1kzoJZO35rLOaF50mA3MRjot3eMnyUCDSFx\/1Y4\/YnFxExOrySLt8X7fE6Fu85WIql58223JxlctPO153\/3Lxlct356W1dc8pWxeDr7G6+KJbH+MtF1O5\/GidWr1fLq5y+a2Kj+fSyd2zXEzl8t15WdjKwEzTSjQymqZYKoeJK6xwEC4\/nOdLmtiisZCHovlp7hMPisZAHprK9yRBTCgaDnkomp\/Gflwc5KFoPOShaH6r9qP3Zj+scBwuP5zX6jQxxN0zLp88FFe+FXlx9yYPRe9PHormt3I\/7v7koWgc5KFoftL73DOs8P1cfjiPdLl8jmVBMjBZaCXFKAIiIAIiIAIicBEBGZiLcGRyR0GLgAiIgAiIQOEIyMAUrslVYREQAREQARHIPoHGDUz2GagGIlAIAgzui1Y0Li+uDOWcosfZ5xjbahRXNi6v3mtVc164TNy94\/LC5ygtAiKQPgEZmPTbQBGIQKIEeBkjbsIWkXZiPyyX77ZuoJ\/buny27rxwOpxHflgc4zrhPNLkcYx0NaIs4rxy5TkeVrScO0Z+OM0+cnluS54kAs0koGs1RkAGpjF+OlsEvCcQfcm7fV7MpJ2oCGm21YryiPJswyIvLHe\/cF44zbmUCedF0xxHlEXR427flWGfcog8RB4ij62T26cMaSeOk2YriYAI+ENABsaftlAkIpAIAfdC5uK8iNknPZ0oV07TnRs9znW4dzQ\/uk8Zykbzw\/uUCe9H05wfVyaaFy7HMfaj18r3vmonAtkmIAOT7fZT9CIwLQFezuFC7POydtvwsXCa41FxnDy2Tu5a7JOOinx3TvRYdH+6shyPnuP2OTadiIPylCPN1ol9jrmty9dWBETATwIyMH62i6ISgaYScC9md1Fe0i5d7TZ6jbjzuG5U4XLhY+RH98lzCh9zaY65dHTLsWpipJxTtDzXdMe0FQER8JuADIzf7aPoRKBhArykuQjbsMhzIr\/Sy3u64+46Pm2ni5njxMs2LPKcyK\/ExZXTVgREoPUEZGBaz1x39IJAcYJwL2C2iJqHt7ykySunSsc55q7F+eyznU6UC583Xfkkjrv7s0XcI7wlRvIkERABPwnIwPjZLopKBLwiwIt9uhc6xynnVeCRYLIQYyRk7YqACJQhIANTBkzS2bq+CLSSAMaClzci7e7t9skj7fLdljyOuf1mbJO4pouLWLk+Iu3y2cblUYZ8RJpyyO2TR5o8SQREwC8CMjB+tYeiEYGmE+AFjHgZI9LchC37pBFp8kgj0uSRRqTJc3J5bFH0eLgcx90+5dh3KpfvjrN1ZUhPJ66PXDl3bjiPY+F8jrHv8tknjUi7Y+xLIiACqRKYurkMzBQKJUQgnwR4ASNXO5d2W5fPNpwXTnMMkefEflTuWHjryrg8t++25fLdcbauDFv2axHnoOg55CGX79Ju6\/LZxuWRL4mACKRHQAYmPfa6swiIgAiIQNYIKF5vCMjAeNMUCkQEREAEREAERKBaAjIw1ZJSOREQARFIn4AiEAERuEBABuYCCG1EQAREQAREQASyQ0AGJjttpUhFIH0CikAEREAEPCEgA+NJQygMERABERABERCB6gnIwFTPSiXTJ6AIREAEREAERCAg8P8BAAD\/\/54FzpoAAAAGSURBVAMAFfWczVqLBuMAAAAASUVORK5CYII=","height":337,"width":560}}
+%---
+%[output:3e765df2]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:41][INFO]  --- A07 | セクション 7: R 基分解  [Analytics L3] ---\n","truncated":false}}
+%---
+%[output:548c1795]
+%   data: {"dataType":"text","outputData":{"text":"        Name            R1                R2                 R3            R4    \n    ____________    __________    ___________________    __________    __________\n\n    \"DIAZEPAM\"      \"C[*:1]\"      \"Cl[*:2]\"              \"[H][*:3]\"    \"[H][*:4]\"\n    \"CLONAZEPAM\"    \"[H][*:1]\"    \"O=[N+]([O-])[*:2]\"    \"Cl[*:3]\"     \"[H][*:4]\"\n    \"OXAZEPAM\"      \"[H][*:1]\"    \"Cl[*:2]\"              \"[H][*:3]\"    \"O[*:4]\"  \n\n","truncated":false}}
+%---
+%[output:34e0d622]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:43][INFO]  検算 6: ベンゾジアゼピン骨格の 3 薬で、コア + R 基の重原子数が元の分子と一致\n","truncated":false}}
+%---
+%[output:624a335c]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:43][INFO]  --- A07 | セクション 8: まとめ  [Analytics L3] ---\n","truncated":false}}
+%---
+%[output:31be034d]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:43][INFO]  1. 骨格は SMILES の文字列にすれば数えられる。手で書いた答えと、部分構造・冪等性の恒等式で検算する。\n","truncated":false}}
+%---
+%[output:542657fc]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:43][INFO]  2. 環のない分子と塩は例外として扱う。環のない分子は別に数え、塩は最大断片で骨格が変わらないかを確かめる。\n","truncated":false}}
+%---
+%[output:6f174042]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:43][INFO]  3. 「同じ骨格」の定義（Murcko か一般化か）で、多様性の数字は変わる。数字は定義とセットで報告する。\n","truncated":false}}
+%---
+%[output:269c558e]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:43][INFO]  4. SDI は分子の数に依存する。件数の違うライブラリの SDI を、そのまま比べない。\n","truncated":false}}
+%---
+%[output:6c5ee0f6]
+%   data: {"dataType":"text","outputData":{"text":"[12:33:43][INFO]  5. R 基分解は、骨格が同じ薬の違いを「付く位置と側鎖」の表にする。\n","truncated":false}}
 %---

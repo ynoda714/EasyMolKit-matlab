@@ -8,7 +8,7 @@
 
 ## Key Takeaway
 
-This reproduction shows that the original 4-descriptor ESOL model is reproducible on EasyMolKit, and that the 9-descriptor `L05` extension gives a modest but consistent improvement in 5-fold CV on the MoleculeNet ESOL table (`RMSE 1.0166 -> 0.9798`, `R^2 0.7638 -> 0.7804`). Most of that improvement traces to `FractionCSP3` and `QED`; Delaney's own descriptor screening found `TPSA`, `HBD`, and `HBA` non-significant, and this RP's `HBD` coefficient is likewise non-significant (see Discussion).
+This reproduction shows that the original 4-descriptor ESOL model is reproducible on EasyMolKit, and that the 9-descriptor `L05` extension gives a modest but consistent improvement in 5-fold CV on the MoleculeNet ESOL table (`RMSE 1.0166 -> 0.9781`, `R^2 0.7638 -> 0.7813`). Most of that improvement traces to `FractionCSP3` and `QED`; Delaney's own descriptor screening found `TPSA`, `HBD`, and `HBA` non-significant, and this RP's `HBD` coefficient is likewise non-significant (see Discussion).
 
 One implementation detail matters for reruns: the RNG is re-seeded immediately before `cvpartition`, so the fold split remains stable even if earlier sections later start consuming RNG state.
 
@@ -16,6 +16,22 @@ One implementation detail matters for reruns: the RNG is re-seeded immediately b
 rng(42, "twister");
 cv = cvpartition(nValid, "KFold", 5);
 ```
+
+---
+
+## Run It
+
+After [setup](../../docs/quickstart.md), open MATLAB with the project root as the current folder.
+
+```matlab
+run("repro/rp01_esol/rp01_esol.m")
+```
+
+| Item | Details |
+|---|---|
+| Extra libraries | None beyond the base setup |
+| Run time on MATLAB Online (CPU only, 2026-12-26) | 18 s |
+| Main difference from the paper | Same as RP00, plus five added descriptors |
 
 ---
 
@@ -39,9 +55,9 @@ Actual runtime versions are recorded in the local runtime artifact `result/runs/
 
 | Item | Requirement |
 |---|---|
-| MATLAB | R2025a or later (validated on R2026a) |
-| Python | 3.10 (EasyMolKit Embedded Python) |
-| RDKit | 2022.03 or later (validated on 2024.03.6) |
+| MATLAB | R2026b (re-run on R2026b, Desktop and MATLAB Online, 2026-12; see [docs/repro.md](../../docs/repro.md)) |
+| Python | 3.14 (EasyMolKit Embedded Python) |
+| RDKit | 2026.09.3 (the version set up by EasyMolKit and used for the measurements) |
 | Toolbox | Statistics and Machine Learning Toolbox |
 
 ### Reproducibility Controls
@@ -72,7 +88,7 @@ Actual runtime versions are recorded in the local runtime artifact `result/runs/
 
 - **Source**: Delaney (2004) ESOL dataset, hosted by DeepChem / MoleculeNet
 - **URL**: `https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/delaney-processed.csv`
-- **License**: no explicit license statement, but widely used as a public benchmark
+- **License**: CC-BY-NC 4.0 (noncommercial) on the ACS Figshare record of the paper's supporting dataset; DeepChem labels its CSV MIT. See [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)
 - **Cache path**: `data/benchmark/esol.csv`
 - **Count**: 1,128 molecules in the public MoleculeNet table; Delaney's full training setup spans 2,874 molecules, while the often-cited 1,144 count refers only to the supporting-information "small" subset
 - **Data hash**: `dataset_sha256` in the local runtime artifact `result/runs/<ts>/lock_snapshot.json`
@@ -84,8 +100,6 @@ Actual runtime versions are recorded in the local runtime artifact `result/runs/
 ```text
 repro/rp01_esol/rp01_esol.m
 ```
-
-**How to run**: Open MATLAB with the project root as the current working directory and run section by section.
 
 | Section | Content |
 |---|---|
@@ -107,56 +121,55 @@ Section 3 includes a `TPSA` sign verification (`B2`) diagnostic. The script comp
 
 ## Result
 
-Initial run date: 2026-06-19. Representative local run for the numbers below: 2026-06-30. Local artifact path used for provenance: `result/runs/20260630_031306_rp01_esol/`.
+The values below are from a run on 2026-12-25. Its outputs are written to `result/runs/<timestamp>_rp01_esol/`.
 
 ### Expected result from a representative local run
 
 | Metric | Value | Status |
 |---|---|---|
 | Model A RMSE (full-dataset fit) | 1.0094 | reference to Delaney training RMSE |
-| Model B RMSE (full-dataset fit) | 0.9655 | reference |
+| Model B RMSE (full-dataset fit) | 0.9641 | reference |
 | Model A RMSE CV | 1.0166 +/- 0.024 | PASS (`<= 1.20`) |
 | Model A R^2 CV | 0.7638 +/- 0.022 | PASS (`>= 0.75`) |
-| Model B RMSE CV | 0.9798 +/- 0.027 | PASS (`<= 1.20`) |
-| Model B R^2 CV | 0.7804 +/- 0.023 | PASS (`>= 0.75`) |
-| L05 delta RMSE | -0.0368 | reference |
-| L05 delta R^2 | +0.0166 | reference |
+| Model B RMSE CV | 0.9781 +/- 0.024 | PASS (`<= 1.20`) |
+| Model B R^2 CV | 0.7813 +/- 0.021 | PASS (`>= 0.75`) |
+| L05 delta RMSE | -0.0385 | reference |
+| L05 delta R^2 | +0.0175 | reference |
 
 ### Direct comparison to the paper
 
 | Metric | Paper | This RP | Note |
 |---|---|---|---|
-| Training fit reference | `R^2 = 0.72`, `SE = 0.97` (larger training table) | Model A: `R^2 = 0.7664`, `RMSE = 1.0094` | similar scale, but not a like-for-like comparison because both data scope and descriptor definitions differ |
-| Training fit reference | not reported for L05 | Model B: `RMSE = 0.9655` | extension model used only in this RP |
+| Training fit reference | `R^2 = 0.72`, `SE = 0.97` (larger training table) | Model A: `R^2 = 0.7680`, `RMSE = 1.0094` | similar scale, but not a like-for-like comparison because both data scope and descriptor definitions differ |
+| Training fit reference | not reported for L05 | Model B: `RMSE = 0.9641` | extension model used only in this RP |
 
 ### Environment from the representative local run
 
 | Item | Value |
 |---|---|
-| MATLAB | R2026a |
-| Python | 3.10 |
-| RDKit | 2024.03.6 |
-| Commit | `a4e3305` |
+| MATLAB | R2026b |
+| Python | 3.14 |
+| RDKit | 2026.09.3 |
 
 ---
 
 ## Acceptance Criteria
 
-The primary acceptance check is whether both models remain within the CV thresholds below. The Model A vs Model B comparison is reference information for interpreting the `L05` extension, not a release gate by itself.
+The primary acceptance check is whether both models remain within the CV thresholds below. The Model A vs Model B comparison is reference information for interpreting the `L05` extension, not a pass/fail criterion by itself.
 
 ### Primary thresholds
 
 | Metric | Criterion | Rationale |
 |---|---|---|
-| RMSE CV | `<= 1.20` | EasyMolKit operating bound for the public MoleculeNet/RDKit workflow; intentionally looser than the representative RP00 public rerun |
-| R^2 CV | `>= 0.75` | EasyMolKit operating bound carried forward from RP00's public-dataset baseline, not a direct paper threshold |
+| RMSE CV | `<= 1.20` | Threshold set by EasyMolKit for the public MoleculeNet/RDKit workflow; intentionally looser than the representative RP00 public rerun |
+| R^2 CV | `>= 0.75` | Threshold set by EasyMolKit carried forward from RP00's public-dataset baseline, not a direct paper threshold |
 
 ### Reference comparison
 
 | Metric | Model A | Model B | Delta | t(4) | p(one-sided) |
 |---|---|---|---|---|---|
-| CV RMSE | 1.0166 | 0.9798 | -0.0368 | 6.591 | 0.001 |
-| CV R^2 | 0.7638 | 0.7804 | +0.0166 | -7.031 | 0.001 |
+| CV RMSE | 1.0166 | 0.9781 | -0.0385 | 9.263 | 0.0004 |
+| CV R^2 | 0.7638 | 0.7813 | +0.0175 | -9.634 | 0.0003 |
 
 **Interpretation**: The L05 extension reduces CV RMSE and increases CV R^2. Both effects are significant in the fold-wise paired t-test.
 
@@ -187,13 +200,13 @@ This diagnostic is not part of the primary pass/fail gate, but it is part of the
 
 Delaney's METHOD section screened nine candidate parameters and kept only four: "It was found that only the first four parameters (clogP, MWT, RB, and AP) made significant contributions to the model (absolute t-statistic > 2), and the other five parameters were discarded." The discarded set includes `H-bond donor count`, `H-bond acceptor count`, and `Polar surface area` (computed with Ertl's method, effectively the same quantity as `TPSA`) -- three of the five descriptors in this RP's `L05` extension. The paper's DISCUSSION section goes further: "Another interesting point is the complete lack of explicit H-bonding variables in the final model. They did not contribute in a significant way to the regression equation and other attempts to introduce them, such as multiplying donor and acceptor counts, failed to improve matters."
 
-In this RP's Model B, `HBD` is in fact not statistically significant (`p = 0.239`), consistent with Delaney's finding. `TPSA` (`p = 1.3e-8`) and `HBA` (`p = 6.9e-7`) are statistically significant here, but `TPSA`'s partial coefficient is sign-reversed relative to its marginal correlation, which the Section 3 diagnostic already attributes to multicollinearity rather than an isolated chemical effect. Because two of the three H-bond/PSA descriptors do not behave as genuinely new signal, the CV improvement reported above should be attributed mainly to `FractionCSP3` and `QED` -- the two `L05` descriptors Delaney's paper never tested -- rather than read as evidence against Delaney's own negative result for H-bonding/PSA descriptors.
+In this RP's Model B, `HBD` is in fact not statistically significant (`p = 0.153`), consistent with Delaney's finding. `TPSA` (`p = 3.7e-9`) and `HBA` (`p = 1.2e-7`) are statistically significant here, but `TPSA`'s partial coefficient is sign-reversed relative to its marginal correlation, which the Section 3 diagnostic already attributes to multicollinearity rather than an isolated chemical effect. Because two of the three H-bond/PSA descriptors do not behave as genuinely new signal, the CV improvement reported above should be attributed mainly to `FractionCSP3` and `QED` -- the two `L05` descriptors Delaney's paper never tested -- rather than read as evidence against Delaney's own negative result for H-bonding/PSA descriptors.
 
 ### QED overlaps structurally with six of Model B's other eight descriptors
 
 `QED` (Bickerton et al., *Nat. Chem.* 2012, "Quantifying the chemical beauty of drugs") is itself a composite desirability score computed from `MW, ALOGP, HBA, HBD, PSA, ROTB`, aromatic-ring count, and structural alerts. Six of those eight inputs (`MolWt, LogP, HBA, HBD, TPSA, RotBonds`) are already present as independent columns in Model B, so adding `QED` layers a fixed nonlinear transform of existing descriptors on top of the model rather than introducing chemistry Model B could not already access in raw form.
 
-Despite that structural overlap, `QED`'s own VIF in the representative run is `1.14` -- well below the moderate-collinearity threshold of `5` used elsewhere in this README (compare `TPSA` at `12.12` and `HBA` at `9.30`) -- and its coefficient is the most significant of the five `L05` additions (`p = 8.9e-11`). This indicates `QED` behaves mostly as a nonlinear/interaction term on Model A's descriptors rather than duplicated information, but the part of Model B's improvement attributable to `QED` should be interpreted as this composite/interaction effect, distinct from `FractionCSP3`, which is the only `L05` descriptor that is both statistically independent of the other eight and not covered by the paper's own screening.
+Despite that structural overlap, `QED`'s own VIF in the representative run is `1.14` -- well below the moderate-collinearity threshold of `5` used elsewhere in this README (compare `TPSA` at `12.12` and `HBA` at `8.72`) -- and its coefficient is the most significant of the five `L05` additions (`p = 3.0e-11`). This indicates `QED` behaves mostly as a nonlinear/interaction term on Model A's descriptors rather than duplicated information, but the part of Model B's improvement attributable to `QED` should be interpreted as this composite/interaction effect, distinct from `FractionCSP3`, which is the only `L05` descriptor that is both statistically independent of the other eight and not covered by the paper's own screening.
 
 ### Main takeaways
 
@@ -207,8 +220,8 @@ Despite that structural overlap, `QED`'s own VIF in the representative run is `1
 
 | File | Content |
 |---|---|
-| `README.md` | canonical English README |
-| `README.jp.md` | Japanese companion README |
+| `README.md` | This README (English) |
+| `README.jp.md` | Japanese README |
 | `rp01_esol.m` | main reproduction script |
 | `lock_template.json` | schema for runtime metadata and acceptance thresholds |
 | `repro/rp00_esol/` | earlier pilot RP |

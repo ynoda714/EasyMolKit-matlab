@@ -1,4 +1,4 @@
-﻿classdef TestMakeRunDir < matlab.unittest.TestCase
+classdef TestMakeRunDir < matlab.unittest.TestCase
 % TestMakeRunDir  Unit tests for src/util/makeRunDir.m
 %
 % Run with:

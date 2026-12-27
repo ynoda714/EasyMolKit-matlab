@@ -1,4 +1,4 @@
-﻿function tbl = batchCalculate(mols, descriptorNames)
+function tbl = batchCalculate(mols, descriptorNames)
 % batchCalculate  Compute descriptors for multiple molecules and return a table.
 %
 %   tbl = emk.descriptor.batchCalculate(mols)

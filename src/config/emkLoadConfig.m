@@ -1,4 +1,4 @@
-﻿function cfg = emkLoadConfig()
+function cfg = emkLoadConfig()
 % emkLoadConfig  Load EasyMolKit configuration with environment variable overrides.
 %
 %   cfg = emkLoadConfig()
@@ -10,12 +10,15 @@
 %
 %   Returns:
 %     cfg (struct) - Configuration struct with fields:
-%       .python.version         - Python version string (default: "3.10")
 %       .python.embedded_dir    - Embedded Python directory (default: "python_env")
 %       .python.execution_mode  - pyenv execution mode (default: "OutOfProcess")
 %       .python.proxy           - Proxy URL for pip (default: "")
-%       .rdkit.version          - RDKit version to install (default: "2024.03.6")
 %       .rdkit.auto_init        - Auto-init Python on setup (default: true)
+%
+%   The Python and RDKit versions are NOT configurable here: they are pinned
+%   in config/compat.json (ADR-009, ADR-012).  Old python.version and
+%   rdkit.version keys in settings.json are ignored.
+%
 %       .runtime.eval_mode      - "prod" or "ref" (default: "prod")
 %       .runtime.text_only_mode - Suppress figure output (default: true)
 %       .output.root_dir        - Intermediate output dir (default: "result/intermediate")
@@ -29,13 +32,11 @@ end
 
 % =========================================================================
 function cfg = buildDefaults()
-    cfg.python.version        = "3.10";
     cfg.python.embedded_dir   = "python_env";
     cfg.python.execution_mode = "OutOfProcess";
     cfg.python.proxy          = "";
     cfg.python.external_path  = "";   % Track 2: path to external venv python.exe (ADR-007)
 
-    cfg.rdkit.version         = "2024.03.6";
     cfg.rdkit.auto_init       = true;
 
     cfg.runtime.eval_mode       = "prod";
@@ -46,9 +47,16 @@ function cfg = buildDefaults()
     cfg.run.root_dir        = "result/runs";
     cfg.run.publish_latest  = true;
 
-    cfg.extraLibraries.pubchempy = "1.0.4";
+    cfg.extraLibraries.pubchempy = "1.0.5";
     cfg.extraLibraries.mordred   = "2.0.7";
-    cfg.extraLibraries.biopython = "1.84";
+    cfg.extraLibraries.biopython = "1.89";
+    cfg.extraLibraries.scipy        = "1.18.1";
+    cfg.extraLibraries.pandas       = "3.1.2";
+    cfg.extraLibraries.scikit_learn = "1.10.0";
+    cfg.extraLibraries.shap         = "0.54.1";
+    cfg.extraLibraries.onnx         = "1.24.0";
+    cfg.extraLibraries.onnxscript   = "0.7.2";
+    cfg.extraLibraries.torch        = "2.15.0";
 
     % Use-case group toggles (default: all off).
     % Each group expands into the corresponding cfg.optionalLibraries.* flags
@@ -57,12 +65,12 @@ function cfg = buildDefaults()
     %   bio     -> biopython
     %   ml      -> torch (CPU-only) + torch_geometric
     %   nlp     -> transformers + datasets
-    %   docking -> scipy + meeko + vina + pdbfixer  (Online only)
+    %   repro   -> everything repro/ needs (ADR-020)
     cfg.useCase.qsar    = false;
     cfg.useCase.bio     = false;
     cfg.useCase.ml      = false;
     cfg.useCase.nlp     = false;
-    cfg.useCase.docking = false;
+    cfg.useCase.repro   = false;
 
     % Optional library installation toggles (default: all off).
     % Prefer cfg.useCase.* above for group installs; set individual flags here
@@ -75,9 +83,11 @@ function cfg = buildDefaults()
     cfg.optionalLibraries.transformers    = false;
     cfg.optionalLibraries.datasets        = false;
     cfg.optionalLibraries.scipy           = false;
-    cfg.optionalLibraries.meeko           = false;
-    cfg.optionalLibraries.vina            = false;
-    cfg.optionalLibraries.pdbfixer        = false;
+    cfg.optionalLibraries.pandas          = false;
+    cfg.optionalLibraries.scikit_learn    = false;
+    cfg.optionalLibraries.shap            = false;
+    cfg.optionalLibraries.onnx            = false;
+    cfg.optionalLibraries.onnxscript      = false;
 end
 
 % =========================================================================
@@ -100,7 +110,7 @@ end
 function cfg = applyEnvVars(cfg)
 % Apply environment variable overrides.
 % Naming convention: EMK_<SECTION>_<KEY> where SECTION and KEY are UPPER_CASE.
-% Example: EMK_PYTHON_VERSION overrides cfg.python.version
+% Example: EMK_PYTHON_EXECUTION_MODE overrides cfg.python.execution_mode
 
     sections = fieldnames(cfg);
     for si = 1:numel(sections)

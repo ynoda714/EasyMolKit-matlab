@@ -10,8 +10,12 @@ function tbl = esol(varargin)
 %   measured aqueous solubility (logS) and predicted values.
 %
 %   Source: Delaney (2004), ESOL dataset hosted by DeepChem/MoleculeNet.
-%   License: Public domain (widely used benchmark; no explicit license
-%             for the Delaney data itself; see THIRD_PARTY_NOTICES.md).
+%   License: NOT public domain.  The ACS Figshare record for the paper's
+%            supporting dataset is listed as CC-BY-NC 4.0, so the original
+%            data carries a noncommercial term.  DeepChem labels its
+%            repackaged delaney-processed.csv MIT, which does not by itself
+%            lift that term.  Check both before any commercial use or
+%            redistribution.  See THIRD_PARTY_NOTICES.md.
 %
 %   Arguments:
 %     CacheDir       - string (optional)  Directory to store the cached CSV.
