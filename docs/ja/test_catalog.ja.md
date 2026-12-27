@@ -1,6 +1,6 @@
 # テストカタログ — EasyMolKit
 
-> ユニットテスト 62 クラス + スモークテスト 2 スクリプト。
+> ユニットテスト 63 クラス + スモークテスト 2 スクリプト。
 > English version → [../test_catalog.md](../test_catalog.md)
 
 ## テストの実行方法
@@ -32,7 +32,7 @@ results = runner.run(testsuite("tests/unit", Tag="Network"));
 
 ---
 
-## ユニットテスト（`tests/unit/`）— 62 クラス
+## ユニットテスト（`tests/unit/`）— 63 クラス
 
 | クラス | 対象モジュール | テスト内容 |
 |---|---|---|
@@ -56,6 +56,7 @@ results = runner.run(testsuite("tests/unit", Tag="Network"));
 | `TestDocPairs` | English/Japanese documents | 対の有無・見出し・表の行数・数値・コードブロックの一致 |
 | `TestEnsure` | `emk.setup.ensure`, `main_emk.m` | ensure の動作判定（導入は実行しない） |
 | `TestEntryFiles` | Entry scripts | `main_emk.m` と `main_setup_extra.m` の役割 |
+| `TestSectionRunPaths` | Entry and reproduction scripts | セクション実行でもスクリプトが自分のフォルダーを特定できる |
 | `TestFilter` | `emk.filter` | Lipinski / Veber / REOS / PAINS・違反カウント・合否判定・エッジケース |
 | `TestFingerprint` | `emk.fingerprint` | Morgan（radius / nBits）・`toArray` の型と形状（素の MACCS 入力を含む） |
 | `TestFingerprintBasics` | Lesson F03 | 日英のコード一致・両スクリプトの実行と結果の一致 |

@@ -17,7 +17,12 @@
 
 %% Section 0: Path Init  [RUN THIS FIRST]
 % ---------------------------------------------------------
-addpath(genpath(fullfile(fileparts(mfilename('fullpath')), "src")));
+emkRoot = fileparts(mfilename('fullpath'));
+if ~isfolder(fullfile(emkRoot, "src", "+emk")) && matlab.desktop.editor.isEditorAvailable
+    % Run Section: mfilename points to a temporary file; use the file in the Editor.
+    emkRoot = fileparts(matlab.desktop.editor.getActiveFilename);
+end
+addpath(genpath(fullfile(emkRoot, "src")));
 
 %% Section R: Show Install Recipe (reference only, no install)
 % ---------------------------------------------------------

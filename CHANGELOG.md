@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.1] - 2026-12-27
+
+### Fixed
+
+- `main_emk.m`, `main_setup_extra.m` and the reproduction scripts now find their folder when run section by section (Ctrl+Enter). Under Run Section `mfilename` points to a temporary file, so on a fresh session `main_emk.m` Section 0a stopped with an unrecognized `emkLoadConfig`. Workaround for 2.0.0: run `main_emk` as a whole.
+
+---
+
 ## [2.0.0] - 2026-12-27
 
 This release changes what the repository is for: it is now a **collection of reproductions of published chemoinformatics papers**. It also moves to MATLAB R2026b and Python 3.14.

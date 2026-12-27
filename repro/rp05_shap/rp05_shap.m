@@ -39,6 +39,10 @@
 
 %% Section 0: Setup & Environment
 thisDir = fileparts(mfilename("fullpath"));
+if ~isfile(fullfile(thisDir, "rp05_shap.m")) && matlab.desktop.editor.isEditorAvailable
+    % Run Section: mfilename points to a temporary file; use the file in the Editor.
+    thisDir = fileparts(matlab.desktop.editor.getActiveFilename);
+end
 if ~isempty(thisDir)
     cd(fullfile(thisDir, "..", ".."));
 end

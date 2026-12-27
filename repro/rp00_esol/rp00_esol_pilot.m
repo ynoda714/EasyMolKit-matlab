@@ -33,6 +33,10 @@
 %% Section 0: Setup & Environment
 % Bootstrap: navigate to project root regardless of launch directory.
 thisDir = fileparts(mfilename("fullpath"));
+if ~isfile(fullfile(thisDir, "rp00_esol_pilot.m")) && matlab.desktop.editor.isEditorAvailable
+    % Run Section: mfilename points to a temporary file; use the file in the Editor.
+    thisDir = fileparts(matlab.desktop.editor.getActiveFilename);
+end
 if ~isempty(thisDir)
     cd(fullfile(thisDir, "..", ".."));
 end

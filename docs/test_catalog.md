@@ -1,6 +1,6 @@
 # Test Catalog — EasyMolKit
 
-> 62 unit test classes + 2 smoke scripts.
+> 63 unit test classes + 2 smoke scripts.
 > Japanese version → [ja/test_catalog.ja.md](ja/test_catalog.ja.md)
 
 ## Running Tests
@@ -32,7 +32,7 @@ results = runner.run(testsuite("tests/unit", Tag="Network"));
 
 ---
 
-## Unit Tests (`tests/unit/`) — 62 classes
+## Unit Tests (`tests/unit/`) — 63 classes
 
 | Class | Target Module | Scope |
 |---|---|---|
@@ -56,6 +56,7 @@ results = runner.run(testsuite("tests/unit", Tag="Network"));
 | `TestDocPairs` | English/Japanese documents | Pairs exist; headings, table lines, numbers and code blocks match |
 | `TestEnsure` | `emk.setup.ensure`, `main_emk.m` | Ensure-action decision; no installation is triggered |
 | `TestEntryFiles` | Entry scripts | `main_emk.m` and `main_setup_extra.m` keep their roles |
+| `TestSectionRunPaths` | Entry and reproduction scripts | Sectioned scripts find their folder under Run Section |
 | `TestFilter` | `emk.filter` | Lipinski / Veber / REOS / PAINS: violation count, pass/fail, edge cases |
 | `TestFingerprint` | `emk.fingerprint` | Morgan (radius, nBits), `toArray` type/shape (incl. raw MACCS input) |
 | `TestFingerprintBasics` | Lesson F03 | Japanese/English code match; both scripts run and give equal results |

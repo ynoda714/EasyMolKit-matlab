@@ -36,6 +36,10 @@ python_ref_src = "";
 
 %% Section 0b: Environment setup
 thisDir = fileparts(mfilename("fullpath"));
+if ~isfile(fullfile(thisDir, "rp03_gnn_matlab.m")) && matlab.desktop.editor.isEditorAvailable
+    % Run Section: mfilename points to a temporary file; use the file in the Editor.
+    thisDir = fileparts(matlab.desktop.editor.getActiveFilename);
+end
 if ~isempty(thisDir)
     cd(fullfile(thisDir, "..", ".."));
 end

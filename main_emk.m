@@ -14,7 +14,12 @@
 % Edit the "User Settings" block below to choose optional libraries
 % and adjust settings.  No settings.json file is required.
 
-addpath(genpath(fullfile(fileparts(mfilename('fullpath')), "src")));
+emkRoot = fileparts(mfilename('fullpath'));
+if ~isfolder(fullfile(emkRoot, "src", "+emk")) && matlab.desktop.editor.isEditorAvailable
+    % Run Section: mfilename points to a temporary file; use the file in the Editor.
+    emkRoot = fileparts(matlab.desktop.editor.getActiveFilename);
+end
+addpath(genpath(fullfile(emkRoot, "src")));
 cfg = emkLoadConfig();   % loads defaults (+ settings.json if present)
 
 % ---- User Settings: edit this block --------------------------------
