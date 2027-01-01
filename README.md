@@ -154,6 +154,10 @@ EasyMolKit/
 └─ docs/                      # Documentation
 ```
 
+## Other projects
+
+More MATLAB tools for research by the same author: https://github.com/ynoda714
+
 ## License
 
 EasyMolKit: [MIT License](LICENSE)
