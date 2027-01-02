@@ -156,7 +156,7 @@ EasyMolKit/
 
 ## Other projects
 
-More MATLAB tools for research by the same author: https://github.com/ynoda714
+By the same author: [AnyNMR](https://github.com/ynoda714/AnyNMR-matlab) (NMR data processing) · [AnyResearch](https://github.com/ynoda714/AnyResearch-matlab) (literature trend analysis) · [ElabftwKit](https://github.com/ynoda714/ElabftwKit-matlab) (eLabFTW records, unofficial)
 
 ## License
 
